@@ -117,9 +117,7 @@ test('question numbers with a chosen ending, digit system and an attached pictur
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
     'base64'
   );
-  await q1
-    .getByLabel('إرفاق صورة: س1')
-    .setInputFiles({name: 'shape.png', mimeType: 'image/png', buffer: png});
+  await q1.getByLabel('إرفاق صورة: س1').setInputFiles({name: 'shape.png', mimeType: 'image/png', buffer: png});
   await expect(q1.getByLabel('حجم الصورة: س1')).toBeVisible();
   await showPreview(page);
   const paper = page.getByRole('region', {name: 'معاينة الورقة'});

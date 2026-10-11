@@ -69,3 +69,19 @@ test('academic server routes fail closed when services are unconfigured', async 
   expect(response.status()).toBe(503);
   expect((await response.json()).error.code).toBe('SERVICE_NOT_CONFIGURED');
 });
+test('classes and subjects can be deleted permanently; the current year is protected', async ({page}) => {
+  await page.goto('/demo/academic?tab=years');
+  const current = page.locator('article').filter({hasText: 'حالية'}).first();
+  await expect(current.getByRole('button', {name: 'حذف نهائي'})).toBeDisabled();
+  await page.goto('/demo/academic?tab=subjects');
+  const firstSubject = page.locator('article').first();
+  const subject = (await firstSubject.getByRole('heading').first().textContent())!.trim();
+  await firstSubject.getByRole('button', {name: 'حذف نهائي'}).click();
+  const confirm = page.getByRole('dialog', {name: new RegExp(`حذف المادة «${subject}» نهائيًا`)});
+  await confirm.getByRole('textbox').fill(subject);
+  await confirm.getByRole('button', {name: 'حذف نهائي'}).click();
+  await expect(page.getByText('تم الحذف نهائيًا.')).toBeVisible();
+  await expect(
+    page.locator('article').filter({has: page.getByRole('heading', {name: subject, exact: true})})
+  ).toHaveCount(0);
+});

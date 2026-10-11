@@ -13,6 +13,7 @@ import {
 } from '@/domain/students';
 import {AcademicError} from '@/domain/academic';
 import {ar} from '@/i18n/ar';
+import {DeleteDialog} from './delete-dialog';
 import {
   readStudentFile,
   previewStudents,
@@ -62,6 +63,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [conflict, setConflict] = useState(false);
+  const [deleting, setDeleting] = useState<{id: string; name: string} | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const retry = useRef<{key: string; body: string} | null>(null);
   const [now] = useState(() => Date.now());
@@ -477,6 +479,28 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
           {ar.next}
         </button>
       </div>
+      {deleting && (
+        <DeleteDialog
+          workspaceId={s.academic.workspace.id}
+          kind="student"
+          targetId={deleting.id}
+          name={deleting.name}
+          demo={demo}
+          demoCounts={{enrollments: s.enrollments.filter(e => e.studentId === deleting.id).length}}
+          onDeleted={async () => {
+            if (demo)
+              setS(st => ({
+                ...st,
+                students: st.students.filter(x => x.id !== deleting.id),
+                enrollments: st.enrollments.filter(e => e.studentId !== deleting.id),
+              }));
+            else await reload();
+            setMode(null);
+            setMessage(ar.deletedDone);
+          }}
+          onClose={() => setDeleting(null)}
+        />
+      )}
       <dialog
         ref={dialog}
         onCancel={e => {
@@ -556,6 +580,16 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
                   >
                     {selected.archived ? ar.restore : ar.archive}
                   </button>
+                  {['owner', 'admin'].includes(s.academic.workspace.role) && (
+                    <button
+                      className="min-h-11 rounded-xl border border-red-500/40 px-3 text-sm text-red-700 hover:bg-red-500/10 disabled:opacity-40 dark:text-red-300"
+                      type="button"
+                      disabled={!writable || conflict}
+                      onClick={() => setDeleting({id: selected.id, name: selected.name})}
+                    >
+                      {ar.deletePermanent}
+                    </button>
+                  )}
                   <button
                     className={button}
                     type="button"

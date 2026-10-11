@@ -144,3 +144,17 @@ test('the student code is filled in automatically, even when left empty', async 
     .filter({has: page.getByRole('heading', {name: 'طالب برمز تلقائي', exact: true})});
   await expect(card).toContainText(suggested);
 });
+test('a student can be deleted permanently after typing the name', async ({page}) => {
+  const card = page.locator('article').filter({has: page.getByRole('heading', {name: 'علي حسن', exact: true})});
+  await card.getByRole('button', {name: 'عرض الملف'}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'حذف نهائي'}).click();
+  const confirm = page.getByRole('dialog', {name: /حذف الطالب «علي حسن» نهائيًا/});
+  await expect(confirm).toContainText('سيُحذف معه أيضًا');
+  const remove = confirm.getByRole('button', {name: 'حذف نهائي'});
+  await expect(remove).toBeDisabled();
+  await confirm.getByRole('textbox').fill('علي');
+  await expect(remove).toBeDisabled();
+  await confirm.getByRole('textbox').fill('علي حسن');
+  await remove.click();
+  await expect(page.getByRole('heading', {name: 'علي حسن', exact: true})).toHaveCount(0);
+});

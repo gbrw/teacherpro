@@ -6,6 +6,7 @@ import {useRef, useEffect, useState} from 'react';
 import {useSearchParams} from 'next/navigation';
 import {academicCommandSchema, AcademicError, type AcademicCommand, type AcademicSnapshot} from '@/domain/academic';
 import {ar} from '@/i18n/ar';
+import {DeleteDialog} from './delete-dialog';
 type Draft = {
   action: AcademicCommand['action'];
   targetId?: string;
@@ -38,6 +39,21 @@ const errors: Record<string, string> = {
   INVALID_SUBJECT: ar.academicInvalid,
 };
 const btn = 'min-h-11 rounded-lg border border-border px-3 text-sm hover:bg-muted disabled:opacity-40';
+const dangerBtn =
+  'min-h-11 rounded-lg border border-red-500/40 px-3 text-sm text-red-700 hover:bg-red-500/10 disabled:opacity-40 dark:text-red-300';
+type Deleting = {kind: 'year' | 'subject' | 'class' | 'section'; id: string; name: string};
+// Demo: the same removal the server does, on the page's own data.
+function removeLocally(state: AcademicSnapshot, d: Deleting): AcademicSnapshot {
+  const years = d.kind === 'year' ? state.years.filter(y => y.id !== d.id) : state.years;
+  const classes = state.classes
+    .filter(c => !(d.kind === 'class' && c.id === d.id) && !(d.kind === 'year' && c.yearId === d.id))
+    .map(c => (d.kind === 'subject' ? {...c, subjectIds: c.subjectIds.filter(x => x !== d.id)} : c));
+  const sections = state.sections.filter(
+    x => !(d.kind === 'section' && x.id === d.id) && classes.some(c => c.id === x.classId)
+  );
+  const subjects = d.kind === 'subject' ? state.subjects.filter(x => x.id !== d.id) : state.subjects;
+  return {...state, years, classes, sections, subjects};
+}
 const field = 'control';
 export function AcademicManager({
   initial,
@@ -56,6 +72,7 @@ export function AcademicManager({
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
+  const [deleting, setDeleting] = useState<Deleting | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const retry = useRef<{body: string; command: AcademicCommand} | null>(null);
   const params = useSearchParams();
@@ -186,6 +203,13 @@ export function AcademicManager({
             </button>
           </>
         )}
+        <button
+          className={dangerBtn}
+          disabled={!canWrite || busy || conflict}
+          onClick={() => setDeleting({kind, id: row.id, name: row.name})}
+        >
+          {ar.deletePermanent}
+        </button>
       </div>
     );
   }
@@ -342,6 +366,14 @@ export function AcademicManager({
                       >
                         {ar.archive}
                       </button>
+                      <button
+                        className={dangerBtn}
+                        disabled={!canWrite || busy || conflict || y.isCurrent}
+                        title={y.isCurrent ? ar.deleteCurrentYearHint : undefined}
+                        onClick={() => setDeleting({kind: 'year', id: y.id, name: y.name})}
+                      >
+                        {ar.deletePermanent}
+                      </button>
                     </>
                   )}
                 </div>
@@ -470,6 +502,33 @@ export function AcademicManager({
             </StageGroups>
           </div>
         </>
+      )}
+      {deleting && (
+        <DeleteDialog
+          workspaceId={state.workspace.id}
+          kind={deleting.kind}
+          targetId={deleting.id}
+          name={deleting.name}
+          demo={demo}
+          demoCounts={
+            deleting.kind === 'class'
+              ? {
+                  sections: state.sections.filter(x => x.classId === deleting.id).length,
+                  enrollments: studentCounts[deleting.id] ?? 0,
+                }
+              : deleting.kind === 'section'
+                ? {enrollments: studentCounts[deleting.id] ?? 0}
+                : deleting.kind === 'year'
+                  ? {classes: state.classes.filter(c => c.yearId === deleting.id).length}
+                  : {}
+          }
+          onDeleted={async () => {
+            if (demo) setState(st => removeLocally(st, deleting));
+            else await refresh();
+            setMessage(ar.deletedDone);
+          }}
+          onClose={() => setDeleting(null)}
+        />
       )}
       <dialog
         ref={dialog}

@@ -15,6 +15,7 @@ import {membersSuite} from './members-suite.mjs';
 import {erasureSuite} from './erasure-suite.mjs';
 import {stageSuite} from './stage-suite.mjs';
 import {examSuite} from './exam-suite.mjs';
+import {deleteSuite} from './delete-suite.mjs';
 import {ownerMigrationSuite} from './owner-migration-suite.mjs';
 const db = new PGlite();
 try {
@@ -34,6 +35,7 @@ try {
   await erasureSuite(db);
   await stageSuite(db);
   await examSuite(db);
+  await deleteSuite(db);
   await ownerMigrationSuite();
 } catch (error) {
   console.error(error.message);

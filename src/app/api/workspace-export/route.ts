@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     return new Response(serializeWorkspaceExport(value), {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
-        'Content-Disposition': 'attachment; filename="teacherpro-academic-export.json"',
+        'Content-Disposition': 'attachment; filename="masar-academic-export.json"',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
       },

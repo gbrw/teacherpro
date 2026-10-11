@@ -10,7 +10,7 @@
   --border: #e2e8f0;
   --primary: #2563eb;
   --primary-foreground: #fff;
-  --sidebar: #0f172a;
+  --sidebar: #102a5c;
 }
 .dark {
   --background: #0b1120;
@@ -21,7 +21,7 @@
   --border: #243049;
   --primary: #60a5fa;
   --primary-foreground: #0b1120;
-  --sidebar: #070d1a;
+  --sidebar: #0a1a3d;
 }
 @theme inline {
   --color-background: var(--background);
@@ -33,7 +33,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-sidebar: var(--sidebar);
-  --font-sans: 'Cairo', sans-serif;
+  --font-sans: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -42,7 +42,7 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: 'Cairo', sans-serif;
+  font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
 }
 button,
 a,
@@ -231,7 +231,7 @@ button {
   --muted-foreground: #444;
   --border: #cfcfcf;
   color: #111;
-  font-family: 'Cairo', sans-serif;
+  font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
 }
 .pdf-render .report-paper {
   border: 0;

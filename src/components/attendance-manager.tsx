@@ -267,10 +267,10 @@ export function AttendanceManager({initial, demo = false}: {initial: AttendanceS
     .map(r => ({r, session: s.sessions.find(se => se.id === r.sessionId)!}))
     .sort((a, b) => b.session.date.localeCompare(a.session.date));
   const statusStyle: Record<AttendanceStatus, string> = {
-    present: 'border-emerald-600 bg-emerald-600 text-white',
-    absent: 'border-red-600 bg-red-600 text-white',
-    late: 'border-amber-500 bg-amber-500 text-white',
-    excused: 'border-sky-600 bg-sky-600 text-white',
+    present: 'border-emerald-700 bg-emerald-700 text-white',
+    absent: 'border-red-700 bg-red-700 text-white',
+    late: 'border-amber-700 bg-amber-700 text-white',
+    excused: 'border-sky-700 bg-sky-700 text-white',
   };
   function statsCards(values: ReturnType<typeof attendanceStats>) {
     return (

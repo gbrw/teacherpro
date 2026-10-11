@@ -264,11 +264,11 @@ export function ReportsManager({
     try {
       let document = buildReport(state, options, new Date().toISOString());
       if (demo) {
-        if (format === 'csv') downloadFile(reportCsv(document), 'teacherpro-report.csv', 'text/csv;charset=utf-8');
+        if (format === 'csv') downloadFile(reportCsv(document), 'masar-report.csv', 'text/csv;charset=utf-8');
         if (format === 'xlsx')
           downloadFile(
             (await reportXlsx(document)).buffer as ArrayBuffer,
-            'teacherpro-report.xlsx',
+            'masar-report.xlsx',
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
           );
       } else {
@@ -290,7 +290,7 @@ export function ReportsManager({
         else
           downloadFile(
             await r.blob(),
-            `teacherpro-report.${format}`,
+            `masar-report.${format}`,
             r.headers.get('content-type') ?? 'application/octet-stream'
           );
       }
@@ -301,7 +301,7 @@ export function ReportsManager({
         const element = window.document.getElementById('report-print');
         if (!element) throw new Error('PDF_RENDER');
         const {reportToPdf} = await import('@/lib/report-pdf');
-        const file = new File([await reportToPdf(element, document.orientation)], 'teacherpro-report.pdf', {
+        const file = new File([await reportToPdf(element, document.orientation)], 'masar-report.pdf', {
           type: 'application/pdf',
         });
         if (tapStillActive()) await deliverPdf(file);

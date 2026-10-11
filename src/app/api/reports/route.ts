@@ -83,7 +83,7 @@ export async function POST(request: Request) {
           cmd.format === 'csv'
             ? 'text/csv; charset=utf-8'
             : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="teacherpro-report.${cmd.format}"`,
+        'Content-Disposition': `attachment; filename="masar-report.${cmd.format}"`,
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
       },

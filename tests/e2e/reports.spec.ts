@@ -34,13 +34,13 @@ test('CSV and Excel downloads use local demo data without API calls and protect 
   const csvWait = page.waitForEvent('download');
   await page.getByRole('button', {name: 'تصدير CSV'}).click();
   const csv = await csvWait;
-  expect(csv.suggestedFilename()).toBe('teacherpro-report.csv');
+  expect(csv.suggestedFilename()).toBe('masar-report.csv');
   const csvText = await readFile((await csv.path())!, 'utf8');
   expect(csvText).toContain('"\'=1+1"');
   expect(csvText).toContain('علي حسن');
   const xlsxWait = page.waitForEvent('download');
   await page.getByRole('button', {name: 'تصدير Excel'}).click();
-  expect((await xlsxWait).suggestedFilename()).toBe('teacherpro-report.xlsx');
+  expect((await xlsxWait).suggestedFilename()).toBe('masar-report.xlsx');
   expect(writes).toBe(0);
 });
 test('Arabic A4 print hides controls and retains custom metadata and signatures', async ({page}, info) => {
@@ -98,7 +98,7 @@ test('PDF download builds a real A4 file that works without the print dialog (in
   const ready = page.getByRole('button', {name: 'فتح / مشاركة الملف'});
   await Promise.race([download, ready.waitFor({timeout: 30000}).then(() => ready.click())]);
   const file = await download;
-  expect(file.suggestedFilename()).toBe('teacherpro-report.pdf');
+  expect(file.suggestedFilename()).toBe('masar-report.pdf');
   const bytes = await readFile((await file.path())!);
   expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
   expect(bytes.toString('latin1')).toMatch(/\/Type \/Page /);

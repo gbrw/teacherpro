@@ -111,7 +111,7 @@ describe('authoritative report exports', () => {
     const r = await POST(req());
     expect(r.status).toBe(200);
     expect(r.headers.get('cache-control')).toBe('no-store');
-    expect(r.headers.get('content-disposition')).toContain('teacherpro-report.csv');
+    expect(r.headers.get('content-disposition')).toContain('masar-report.csv');
     expect(await r.text()).toContain('82.5');
     expect(m.get).toHaveBeenCalledWith(expect.any(String), a.workspace.id);
   });

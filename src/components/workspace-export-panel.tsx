@@ -38,7 +38,7 @@ export function WorkspaceExportPanel({
       const url = URL.createObjectURL(blob),
         link = document.createElement('a');
       link.href = url;
-      link.download = demo ? 'teacherpro-demo-academic-export.json' : 'teacherpro-academic-export.json';
+      link.download = demo ? 'masar-demo-academic-export.json' : 'masar-academic-export.json';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setMessage(

@@ -6,7 +6,7 @@ test('owner downloads an explicit fictional academic export with historical reco
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', {name: 'تنزيل بيانات المساحة JSON', exact: true}).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe('teacherpro-demo-academic-export.json');
+  expect(download.suggestedFilename()).toBe('masar-demo-academic-export.json');
   const path = await download.path();
   expect(path).toBeTruthy();
   const value = JSON.parse(await readFile(path!, 'utf8'));

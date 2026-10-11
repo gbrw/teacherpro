@@ -18,8 +18,8 @@ const js = result.outputFiles[0].contents,
   jsPath = `/offline-assets/app-${hash}.js`;
 await writeFile(`public${jsPath}`, js);
 await copyFile(
-  'node_modules/@fontsource/cairo/files/cairo-arabic-400-normal.woff2',
-  'public/offline-assets/cairo.woff2'
+  'node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2',
+  'public/offline-assets/ibm-plex-sans-arabic.woff2'
 );
 const css = await readFile('src/offline/styles.css', 'utf8'),
   cssHash = createHash('sha256').update(css).digest('hex').slice(0, 12),
@@ -31,7 +31,7 @@ const resources = [
   '/offline-shell.html',
   jsPath,
   cssPath,
-  '/offline-assets/cairo.woff2',
+  '/offline-assets/ibm-plex-sans-arabic.woff2',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

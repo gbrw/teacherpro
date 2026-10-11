@@ -75,3 +75,17 @@ test('real reports routes fail closed without configured services', async ({page
     expect((await response.json()).error.code).toBe('SERVICE_NOT_CONFIGURED');
   }
 });
+test('on phones where the tap expired, printing asks for one more tap instead of failing silently', async ({page}) => {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'userActivation', {configurable: true, get: () => ({isActive: false})});
+    window.print = () => {
+      document.body.dataset.printed = 'true';
+    };
+  });
+  await page.getByRole('button', {name: 'طباعة / حفظ PDF'}).click();
+  await expect(page.getByText('التقرير جاهز للطباعة.')).toBeVisible();
+  await expect(page.locator('body')).not.toHaveAttribute('data-printed', 'true');
+  await page.getByRole('button', {name: 'اطبع الآن'}).click();
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'true');
+  await expect(page.getByText('التقرير جاهز للطباعة.')).toHaveCount(0);
+});

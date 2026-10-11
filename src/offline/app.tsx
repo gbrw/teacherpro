@@ -382,22 +382,46 @@ function App() {
       <header>
         <div>
           <h1>TeacherPro · {ar.offlineTitle}</h1>
-          <p>
-            {online ? ar.offlineOnline : ar.offlineDisconnected} · {queue.length} {ar.offlinePending}
+          <p className={online ? 'status online' : 'status offline'}>
+            {online ? ar.offlineOnline : ar.offlineDisconnected}
+            {queue.length > 0 && ` · ${queue.length} ${ar.offlinePending}`}
           </p>
         </div>
         <a href={current?.mode === 'demo' ? '/demo' : '/dashboard'}>{ar.home}</a>
       </header>
-      <p className="notice">{ar.offlinePrivacy}</p>
+      <section className="how">
+        <h2>{ar.offlineHowTitle}</h2>
+        <p>{ar.offlineHowIntro}</p>
+        <ol>
+          <li>{ar.offlineStep1}</li>
+          <li>{ar.offlineStep2}</li>
+          <li>{ar.offlineStep3}</li>
+        </ol>
+        <p className="notice">{ar.offlinePrivacy}</p>
+      </section>
       {!loaded ? (
         <p>{ar.pending}</p>
       ) : (
         <>
           <section>
             <div className="actions">
-              <button disabled={!online || busy} onClick={() => connect(false)}>
+              <button className="primary" disabled={!online || busy} onClick={() => connect(false)}>
                 {ar.offlineConnect}
               </button>
+              {info?.spaces.map(w => (
+                <button
+                  className="primary"
+                  disabled={busy || !online || Object.keys(draft).length > 0}
+                  key={w.id}
+                  onClick={() => download(w.id)}
+                >
+                  {ar.offlineDownload} · {w.name}
+                </button>
+              ))}
+            </div>
+            <p className="muted">{ar.offlineIos}</p>
+            <div className="actions secondary">
+              <span className="muted">{ar.offlineMoreOptions}:</span>
               <button disabled={!online || busy} onClick={() => connect(true)}>
                 {ar.offlineDemo}
               </button>
@@ -424,16 +448,6 @@ function App() {
                 </button>
               )}
             </div>
-            <p>{ar.offlineIos}</p>
-            {info?.spaces.map(w => (
-              <button
-                disabled={busy || !online || Object.keys(draft).length > 0}
-                key={w.id}
-                onClick={() => download(w.id)}
-              >
-                {ar.offlineDownload} · {w.name}
-              </button>
-            ))}
           </section>
           {update && (
             <section>

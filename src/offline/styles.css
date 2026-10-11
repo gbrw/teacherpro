@@ -138,3 +138,49 @@ a {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+button.primary {
+  background: #6553d5;
+  border-color: #6553d5;
+  color: white;
+}
+.status {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.status.online {
+  background: #e7f6ee;
+  color: #166534;
+}
+.status.offline {
+  background: #fdecec;
+  color: #991b1b;
+}
+.how ol {
+  margin: 12px 0;
+  padding-inline-start: 22px;
+  line-height: 2;
+}
+.muted {
+  color: #5c6275;
+  font-size: 13px;
+}
+.actions.secondary {
+  align-items: center;
+  margin-top: 8px;
+}
+.actions.secondary button {
+  min-height: 40px;
+  font-size: 13px;
+  color: #5c6275;
+}
+@media (max-width: 640px) {
+  main {
+    padding: 14px;
+  }
+  .actions > button.primary {
+    width: 100%;
+  }
+}

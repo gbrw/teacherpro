@@ -101,6 +101,7 @@ test('actual Excel import and export work in the browser', async ({page}) => {
   await dialog.getByLabel('الصفوف', {exact: true}).selectOption({label: 'الأول'});
   await dialog.getByLabel('الشعب', {exact: true}).selectOption({label: 'ب'});
   await dialog.getByRole('button', {name: 'تأكيد الاستيراد'}).click();
+  await expect(dialog).toBeHidden();
   await page.getByLabel('البحث بالاسم أو الرمز').fill('EXCEL-1');
   await expect(page.getByRole('heading', {name: 'طالب إكسل تجريبي'})).toBeVisible();
   await expect(page.locator('article')).toHaveCount(1);

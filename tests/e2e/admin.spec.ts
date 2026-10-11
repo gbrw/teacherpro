@@ -130,5 +130,5 @@ test('admin endpoints stay protected without configured services and no admin pa
     expect(r.headers()['cache-control']).toContain('no-store');
   }
   await page.goto('/offline-shell.html');
-  await expect(page.getByRole('heading')).toContainText('العمل دون إنترنت');
+  await expect(page.getByRole('heading', {level: 1})).toContainText('العمل دون إنترنت');
 });

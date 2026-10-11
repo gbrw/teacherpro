@@ -3,21 +3,21 @@ test.beforeEach(async ({page}) => {
   test.skip(process.env.ENABLE_LOCAL_DEMO === 'false', 'Local demo is opt-in.');
   await page.goto('/offline-shell.html');
   await page.getByRole('button', {name: 'تجربة وهمية محلية', exact: true}).click();
-  await page.getByRole('button', {name: /حفظ نسخة للعمل دون إنترنت/}).click();
+  await page.getByRole('button', {name: /حفظ على هذا الجهاز/}).click();
   await expect(page.getByLabel('المساحة المحفوظة')).not.toHaveValue('');
   await page.getByLabel('سجل درجات محفوظ').selectOption({index: 1});
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-  await expect(page.getByRole('button', {name: 'تطبيق التحديث الآمن'})).not.toBeVisible();
+  await expect(page.getByRole('button', {name: 'تحديث التطبيق'})).not.toBeVisible();
 });
 test('offline edits survive reload and sync both grades and attendance after reconnection', async ({page, context}) => {
   await context.setOffline(true);
   const score = page.getByLabel('علي حسن الفصل الأول', {exact: true});
   await score.fill('43');
-  await page.getByRole('button', {name: 'حفظ التعديلات محليًا'}).click();
-  await expect(page.getByText('حُفظت محليًا، وتنتظر تأكيد الخادم.', {exact: false})).toBeVisible();
+  await page.getByRole('button', {name: 'حفظ التعديلات'}).click();
+  await expect(page.getByText('حُفظت على جهازك', {exact: false})).toBeVisible();
   await page.reload();
   await page.getByLabel('سجل درجات محفوظ').selectOption({index: 1});
   await expect(score).toHaveValue('43');
@@ -25,9 +25,9 @@ test('offline edits survive reload and sync both grades and attendance after rec
   await page.getByLabel('جلسة حضور محفوظة').selectOption({index: 1});
   await page.getByLabel('الحالة علي حسن', {exact: true}).selectOption('late');
   await page.getByLabel('ملاحظة علي حسن', {exact: true}).fill('ملاحظة دون إنترنت');
-  await page.getByRole('button', {name: 'حفظ التعديلات محليًا'}).click();
+  await page.getByRole('button', {name: 'حفظ التعديلات'}).click();
   await context.setOffline(false);
-  await expect(page.getByText('لا توجد عمليات محلية معلقة.', {exact: true})).toBeVisible({timeout: 15000});
+  await expect(page.getByText('كل التعديلات أُرسلت.', {exact: true})).toBeVisible({timeout: 15000});
   const remote = await context.request.get('/api/offline/demo'),
     data = await remote.json();
   expect(data.state.grades.cells.some((c: {score: number}) => c.score === 43)).toBe(true);
@@ -36,7 +36,7 @@ test('offline edits survive reload and sync both grades and attendance after rec
       (r: {status: string; notes: string}) => r.status === 'late' && r.notes === 'ملاحظة دون إنترنت'
     )
   ).toBe(true);
-  await expect(page.getByRole('button', {name: 'تطبيق التحديث الآمن'})).not.toBeVisible();
+  await expect(page.getByRole('button', {name: 'تحديث التطبيق'})).not.toBeVisible();
 });
 test('real conflict stops the queue and shows local versus server without overwriting', async ({page, context}) => {
   const data = await (await context.request.get('/api/offline/demo')).json(),
@@ -48,7 +48,7 @@ test('real conflict stops the queue and shows local versus server without overwr
     );
   await context.setOffline(true);
   await page.getByLabel('علي حسن الفصل الأول', {exact: true}).fill('32');
-  await page.getByRole('button', {name: 'حفظ التعديلات محليًا'}).click();
+  await page.getByRole('button', {name: 'حفظ التعديلات'}).click();
   await context.request.post('/api/offline/demo', {
     headers: {Origin: 'http://localhost:3100', 'X-TeacherPro-Actor': data.actor},
     data: {
@@ -73,7 +73,7 @@ test('real conflict stops the queue and shows local versus server without overwr
   page.once('dialog', d => d.accept());
   await page.getByRole('button', {name: 'اعتماد الخادم وإهمال العمليات المحلية'}).click();
   await expect(page.getByLabel('علي حسن الفصل الأول', {exact: true})).toHaveValue('71');
-  await expect(page.getByText('لا توجد عمليات محلية معلقة.', {exact: true})).toBeVisible();
+  await expect(page.getByText('كل التعديلات أُرسلت.', {exact: true})).toBeVisible();
 });
 test('service worker caches only public shell assets and navigates offline without caching APIs or authenticated HTML', async ({
   page,
@@ -94,14 +94,14 @@ test('service worker caches only public shell assets and navigates offline witho
   await context.setOffline(true);
   await page.goto('/grades');
   await expect(page.getByRole('heading', {name: 'TeacherPro · العمل دون إنترنت'})).toBeVisible();
-  await expect(page.getByText(/دون إنترنت ·/)).toBeVisible();
+  await expect(page.getByText('لا يوجد إنترنت', {exact: false})).toBeVisible();
 });
 test('explicit local cleanup removes stored students and pending edits', async ({page, context}) => {
   await context.setOffline(true);
   await page.getByLabel('علي حسن الفصل الأول', {exact: true}).fill('35');
-  await page.getByRole('button', {name: 'حفظ التعديلات محليًا'}).click();
+  await page.getByRole('button', {name: 'حفظ التعديلات'}).click();
   page.once('dialog', d => d.accept());
-  await page.getByRole('button', {name: 'مسح النسخة المحلية'}).click();
+  await page.getByRole('button', {name: 'مسح بيانات هذا الجهاز'}).click();
   await expect(page.getByLabel('المساحة المحفوظة')).toHaveValue('');
   await page.reload();
   await expect(page.getByLabel('المساحة المحفوظة')).toHaveValue('');

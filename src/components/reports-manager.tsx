@@ -69,7 +69,7 @@ function ReportCharts({doc}: {doc: ReportDocument}) {
 function ReportView({doc}: {doc: ReportDocument}) {
   return (
     <section id="report-print" className="panel report-paper p-5 sm:p-8" aria-label={ar.reportPreview}>
-      <style>{`@media print {@page {size:A4 ${doc.orientation};margin:12mm;} .workspace-shell{padding:0!important;} .workspace-shell>aside,.workspace-shell>header,.report-controls,.report-charts{display:none!important;} main{padding:0!important;max-width:none!important;} body{background:white!important;color:black!important;} .report-paper{border:0;border-radius:0;padding:0!important;background:white!important;color:black!important;} .report-table-wrap{overflow:visible!important;} .report-paper table{width:100%;table-layout:fixed;font-size:8pt;} .report-paper th,.report-paper td{padding:3px!important;overflow-wrap:anywhere;border:1px solid #bbb;} .report-paper thead{display:table-header-group;} .report-paper tr{break-inside:avoid;} .report-paper h2,.report-paper h3{break-after:avoid;} .report-paper .report-table{break-inside:auto;} .report-paper .report-metadata{font-size:9pt;margin:10px 0!important;gap:6px!important;} .report-paper .report-table{margin:12px 0!important;} .report-paper h2{font-size:18pt;} .report-paper h3{margin-bottom:6px!important;} .report-paper .report-metrics{margin:10px 0!important;gap:8px 16px!important;font-size:9pt;} .report-paper .report-notes{font-size:8pt;line-height:1.6;} .report-paper .report-signatures{margin-top:12px!important;padding-top:8px!important;} .report-paper .report-signatures{break-inside:avoid;} .report-paper .text-muted-foreground{color:#333!important;} }`}</style>
+      <style>{`@media print {@page {size:A4 ${doc.orientation};margin:12mm;} .workspace-shell{padding:0!important;} .workspace-shell>aside,.workspace-shell>header,.workspace-shell>nav,.demo-banner,.report-controls,.report-charts{display:none!important;} main{padding:0!important;max-width:none!important;} body{background:white!important;color:black!important;} .report-paper{border:0;border-radius:0;padding:0!important;background:white!important;color:black!important;} .report-table-wrap{overflow:visible!important;} .report-paper table{width:100%;table-layout:fixed;font-size:8pt;} .report-paper th,.report-paper td{padding:3px!important;overflow-wrap:anywhere;border:1px solid #bbb;} .report-paper thead{display:table-header-group;} .report-paper tr{break-inside:avoid;} .report-paper h2,.report-paper h3{break-after:avoid;} .report-paper .report-table{break-inside:auto;} .report-paper .report-metadata{font-size:9pt;margin:10px 0!important;gap:6px!important;} .report-paper .report-table{margin:12px 0!important;} .report-paper h2{font-size:18pt;} .report-paper h3{margin-bottom:6px!important;} .report-paper .report-metrics{margin:10px 0!important;gap:8px 16px!important;font-size:9pt;} .report-paper .report-notes{font-size:8pt;line-height:1.6;} .report-paper .report-signatures{margin-top:12px!important;padding-top:8px!important;} .report-paper .report-signatures{break-inside:avoid;} .report-paper .text-muted-foreground{color:#333!important;} }`}</style>
       {doc.header && <p className="mb-3 whitespace-pre-wrap text-center text-sm">{doc.header}</p>}
       <h2 className="text-center text-2xl font-bold">{doc.title}</h2>
       <dl className="report-metadata my-6 grid gap-3 text-sm sm:grid-cols-2">
@@ -198,7 +198,8 @@ export function ReportsManager({
   const [stamp, setStamp] = useState(generatedAt),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
-    [printDoc, setPrintDoc] = useState<ReportDocument | null>(null);
+    [printDoc, setPrintDoc] = useState<ReportDocument | null>(null),
+    [printReady, setPrintReady] = useState(false);
   const update = (patch: Partial<ReportOptions>) => {
     setOptions(o => ({...o, ...patch}));
     setPrintDoc(null);
@@ -291,7 +292,9 @@ export function ReportsManager({
         setPrintDoc(document);
         await documentFontsReady();
         await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-        window.print();
+        // Phones only allow printing during the tap itself. If preparing took longer, ask for one more tap.
+        if (tapStillActive()) window.print();
+        else setPrintReady(true);
       }
     } catch (e) {
       setError(
@@ -563,6 +566,25 @@ export function ReportsManager({
           {ar.reportRefresh}
         </button>
       </div>
+      {printReady && (
+        <div
+          role="status"
+          className="report-controls sticky bottom-20 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-card p-4 shadow-lg lg:bottom-4"
+        >
+          <p className="text-sm font-semibold">{ar.reportPrintReady}</p>
+          <button
+            className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm text-white"
+            onClick={() => {
+              setPrintReady(false);
+              window.print();
+            }}
+          >
+            <Printer className="size-4" />
+            {ar.reportPrintNow}
+          </button>
+          {inAppBrowser() && <p className="w-full text-xs leading-6 text-muted-foreground">{ar.reportInAppBrowser}</p>}
+        </div>
+      )}
       {error && (
         <p className="report-controls text-sm text-red-600" role="alert">
           {error}
@@ -581,6 +603,15 @@ export function ReportsManager({
       )}
     </div>
   );
+}
+// navigator.userActivation tells whether the original tap still allows window.print(); unknown means "ask again".
+function tapStillActive() {
+  const activation = (navigator as Navigator & {userActivation?: {isActive: boolean}}).userActivation;
+  return activation?.isActive ?? false;
+}
+// Browsers inside WhatsApp, Instagram or Facebook usually cannot print at all.
+function inAppBrowser() {
+  return /FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/i.test(navigator.userAgent);
 }
 async function documentFontsReady() {
   await document.fonts.ready;

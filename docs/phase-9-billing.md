@@ -1,5 +1,7 @@
 # Phase 9 — entitlements and sandbox billing
 
+> Update 2026-10-11: the UI no longer offers Wayl checkout. Customers request a plan through WhatsApp and a platform admin activates it manually (migration 0015). See [subscriptions-whatsapp.md](subscriptions-whatsapp.md). The Wayl sandbox code below remains on the server, unused by the UI.
+
 Implemented locally: subscription/usage/plan comparison pages, owner/admin cancellation with explicit reason and version checks, database-provisioned commercial plans, trial features, a durable checkout snapshot and a Wayl sandbox adapter. `/demo/subscription` uses clearly labeled fictitious prices and in-page state; it performs no payment API calls and never changes other demo pages.
 
 ## Entitlements

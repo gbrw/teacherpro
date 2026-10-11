@@ -11,3 +11,7 @@ public/offline-assets/
 public/offline-shell.html
 public/sw.js
 tmp/
+.vercel
+
+.vercel
+.env*

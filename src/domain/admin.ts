@@ -3,7 +3,7 @@ import {planConfigSchema} from './billing';
 import {AcademicError} from './academic';
 import {trialDaysCompatibility} from './subscription-policy';
 
-export const adminPermissions=['overview.read','users.read','users.suspend','workspaces.read','workspaces.suspend','plans.read','plans.write','subscriptions.read','trials.extend','payments.read','audit.read','flags.read','flags.write','support.read'] as const;
+export const adminPermissions=['overview.read','users.read','users.suspend','workspaces.read','workspaces.suspend','plans.read','plans.write','subscriptions.read','trials.extend','subscriptions.activate','payments.read','audit.read','flags.read','flags.write','support.read'] as const;
 export type AdminPermission=typeof adminPermissions[number];
 export const adminTabs=['overview','users','workspaces','plans','subscriptions','payments','audit','flags','support'] as const;
 export type AdminTab=typeof adminTabs[number];
@@ -11,6 +11,8 @@ export const tabPermission:Record<AdminTab,AdminPermission>={overview:'overview.
 export const operationalFlags=['allow_trial_onboarding','allow_checkout','allow_offline_download','allow_report_export','allow_promotion'] as const;
 export type OperationalFlag=typeof operationalFlags[number];
 export const adminQuerySchema=z.object({tab:z.enum(adminTabs).default('overview'),page:z.coerce.number().int().min(1).max(10000).default(1),q:z.string().trim().max(80).default('')}).strict();
+// Payments are confirmed outside the platform (WhatsApp request), then recorded with a reference on activation.
+export const paymentMethods=['cash','zain_cash','bank_transfer','other'] as const;
 const sensitive={operationId:z.uuid(),reason:z.string().trim().min(5).max(500),confirmed:z.literal(true)};
 const target={targetId:z.uuid(),baseVersion:z.int().positive()};
 export const adminCommandSchema=z.discriminatedUnion('action',[
@@ -21,9 +23,10 @@ export const adminCommandSchema=z.discriminatedUnion('action',[
  z.object({...sensitive,...target,action:z.literal('trial.configure'),name:z.string().trim().min(2).max(100),trialDays:z.literal(trialDaysCompatibility),features:planConfigSchema.shape.features,limits:planConfigSchema.shape.limits}).strict(),
  z.object({...sensitive,...target,action:z.literal('trial.extend'),days:z.int().min(1).max(90)}).strict(),
  z.object({...sensitive,...target,action:z.literal('flag.update'),enabled:z.boolean()}).strict(),
+ z.object({...sensitive,...target,action:z.literal('subscription.activate'),planId:z.uuid(),paymentMethod:z.enum(paymentMethods),paymentReference:z.string().trim().min(2).max(100)}).strict(),
 ]);
 export type AdminCommand=z.infer<typeof adminCommandSchema>;
-export const actionPermission:Record<AdminCommand['action'],AdminPermission>={'user.status':'users.suspend','workspace.status':'workspaces.suspend','plan.create':'plans.write','plan.update':'plans.write','trial.configure':'plans.write','trial.extend':'trials.extend','flag.update':'flags.write'};
+export const actionPermission:Record<AdminCommand['action'],AdminPermission>={'user.status':'users.suspend','workspace.status':'workspaces.suspend','plan.create':'plans.write','plan.update':'plans.write','trial.configure':'plans.write','trial.extend':'trials.extend','flag.update':'flags.write','subscription.activate':'subscriptions.activate'};
 export function requireAdminPermission(permissions:AdminPermission[],permission:AdminPermission){if(!permissions.includes(permission))throw new AcademicError('FORBIDDEN');}
 export type AdminIdentity={actorId:string;roleName:string;permissions:AdminPermission[]};
 export type AdminUser={id:string;version:number;name:string;status:string;createdAt:string;workspaceCount:number;centralAdmin?:boolean};

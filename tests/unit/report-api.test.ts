@@ -147,7 +147,7 @@ describe('authoritative report exports', () => {
       orientation: 'portrait',
       includeInactive: false,
       absenceLimit: null,
-      layout: {...defaultReportLayout, columns: [{name: 'اسم الطالب', hidden: false, width: 24}]},
+      layout: {...defaultReportLayout, columns: [{name: 'اسم الطالب', hidden: false, width: 24, label: ''}]},
     };
     const req = (body: unknown, origin = 'http://localhost:3000') =>
       new Request('http://localhost:3000/api/reports/templates', {

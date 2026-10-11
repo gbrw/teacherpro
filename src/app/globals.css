@@ -261,3 +261,37 @@ button {
 :root:not(.dark) .text-primary {
   color: #1d4ed8;
 }
+/* Report sheet: spreadsheet letters, row numbers and cell editing (screen only). */
+.report-grid .excel-letter,
+.report-grid .excel-corner,
+.report-grid .excel-rownum {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: center;
+  padding: 2px 6px;
+  min-width: 2.25rem;
+  width: 2.25rem;
+}
+.report-grid [contenteditable] {
+  cursor: cell;
+}
+.report-grid [contenteditable]:focus {
+  outline: 2px solid #217346;
+  outline-offset: -2px;
+  background: var(--card);
+}
+.report-grid .cell-edited {
+  background: #fef9c3;
+}
+.dark .report-grid .cell-edited {
+  background: rgb(250 204 21 / 0.18);
+}
+.pdf-render .excel-chrome {
+  display: none !important;
+}
+.pdf-render .cell-edited {
+  background: none !important;
+}

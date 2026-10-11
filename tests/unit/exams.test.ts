@@ -9,6 +9,7 @@ import {
   examCommandSchema,
   examDocumentSchema,
   newExam,
+  paperDigits,
   nodeMarks,
   pointLabel,
   questionLabel,
@@ -48,7 +49,7 @@ describe('exam papers', () => {
     expect(questionLabel(2, {...defaultExamStyle, questionNumbering: 'short'})).toBe('س٣');
     expect(branchLabel(1, defaultExamStyle)).toBe('ب');
     expect(branchLabel(4, defaultExamStyle)).toBe('هـ');
-    expect(pointLabel(2, defaultExamStyle)).toBe('3');
+    expect(pointLabel(2, defaultExamStyle)).toBe('٣');
     expect(pointLabel(2, {...defaultExamStyle, pointNumbering: 'arabic'})).toBe('٣');
     const en = {...defaultExamStyle, language: 'en' as const};
     expect(questionLabel(0, en)).toBe('Question 1');
@@ -124,5 +125,33 @@ describe('exams API', () => {
     expect((await GET(new Request(`http://localhost:3000/api/exams?workspace=bad`))).status).toBe(400);
     m.list.mockResolvedValue([]);
     expect((await GET(new Request(`http://localhost:3000/api/exams?workspace=${ws}`))).status).toBe(200);
+  });
+});
+describe('numbering suffixes and digit systems', () => {
+  it('formats labels and marks with the chosen digits', () => {
+    const latin = {...defaultExamStyle, digits: 'latn' as const, questionNumbering: 'short' as const};
+    expect(questionLabel(2, latin)).toBe('س3');
+    expect(questionLabel(2, {...latin, digits: 'arab'})).toBe('س٣');
+    expect(pointLabel(1, {...defaultExamStyle, digits: 'arab'})).toBe('٢');
+    expect(pointLabel(1, {...defaultExamStyle, digits: 'latn'})).toBe('2');
+    expect(paperDigits(defaultExamStyle, 'latn')).toBe('latn');
+    expect(paperDigits({...defaultExamStyle, digits: 'arab'}, 'latn')).toBe('arab');
+    expect(paperDigits({...defaultExamStyle, language: 'en'}, 'arab')).toBe('latn');
+  });
+  it('papers saved before pictures, suffixes and digits existed still open', () => {
+    const doc = newExam(info);
+    const old = JSON.parse(JSON.stringify(doc));
+    for (const k of ['questionSuffix', 'branchSuffix', 'pointSuffix', 'digits']) delete old.style[k];
+    for (const q of old.questions) {
+      delete q.image;
+      delete q.imageWidth;
+    }
+    const parsed = examDocumentSchema.safeParse(old);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.style.questionSuffix).toBe(':');
+    expect(parsed.data?.questions[0].imageWidth).toBe(60);
+    expect(
+      examDocumentSchema.safeParse({...doc, questions: [{...doc.questions[0], image: 'https://x/y.png'}]}).success
+    ).toBe(false);
   });
 });

@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import {AlertTriangle, CalendarCheck, ClipboardList, FileText, ShieldCheck, UserPlus, Users} from 'lucide-react';
 import {ar} from '@/i18n/ar';
+import {numberLocale} from '@/lib/digits';
+import {getDigits} from '@/server/digits';
 import {adminAr} from '@/i18n/admin-ar';
 import {StageGroups} from './class-options';
 
@@ -19,7 +21,7 @@ export type DashboardData = {
 };
 
 // Home: the four daily tasks first, then a compact summary. Subscription only appears when it needs attention.
-export function DashboardView({
+export async function DashboardView({
   data,
   now,
   demo = false,
@@ -38,7 +40,7 @@ export function DashboardView({
     const q = query.toString();
     return `${demo ? '/demo' : ''}${path}${q ? `?${q}` : ''}`;
   };
-  const num = new Intl.NumberFormat('ar-IQ');
+  const num = new Intl.NumberFormat(numberLocale(await getDigits()));
   const date = new Intl.DateTimeFormat('ar-IQ', {dateStyle: 'medium', timeZone: 'Asia/Baghdad'});
   const daysLeft = Math.ceil((Date.parse(data.periodEnd) - now) / 86400000);
   const expired = !['trialing', 'active'].includes(data.status) || daysLeft <= 0;

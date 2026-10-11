@@ -10,6 +10,8 @@ import './globals.css';
 import {ar} from '@/i18n/ar';
 import {headers} from 'next/headers';
 import {LocalAccountGuard} from '@/components/local-account-guard';
+import {DigitsProvider} from '@/components/digits-provider';
+import {getDigits} from '@/server/digits';
 export const metadata: Metadata = {
   title: {default: 'مسار · نظام ذكي لإدارة ومتابعة الطلبة', template: '%s · مسار'},
   description: ar.tagline,
@@ -19,6 +21,7 @@ export const metadata: Metadata = {
 };
 export default async function RootLayout({children}: {children: React.ReactNode}) {
   const nonce = (await headers()).get('x-nonce') ?? undefined;
+  const digits = await getDigits();
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
       <head>
@@ -31,7 +34,7 @@ export default async function RootLayout({children}: {children: React.ReactNode}
       </head>
       <body>
         <LocalAccountGuard />
-        {children}
+        <DigitsProvider value={digits}>{children}</DigitsProvider>
       </body>
     </html>
   );

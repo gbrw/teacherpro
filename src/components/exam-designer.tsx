@@ -8,6 +8,7 @@ import {
   Copy,
   FileDown,
   ImageDown,
+  ImagePlus,
   Lock,
   Mic,
   Plus,
@@ -19,6 +20,10 @@ import {
 } from 'lucide-react';
 import {
   branchLabel,
+  examNumber,
+  itemSuffixes,
+  paperDigits,
+  questionSuffixes,
   emptyBranch,
   emptyPoint,
   emptyQuestion,
@@ -40,6 +45,7 @@ import {
   type QuestionKind,
 } from '@/domain/exams';
 import {ExamPaper} from './exam-paper';
+import {useDigits} from './digits-provider';
 import {ar} from '@/i18n/ar';
 
 type Defaults = {school: string; year: string; classes: string[]; subjects: string[]};
@@ -439,7 +445,9 @@ function ExamEditor({
       setExporting(false);
     }
   }
-  const s = doc.style;
+  const platformDigits = useDigits();
+  // Labels and totals use the paper's digit system (its own choice or the platform setting).
+  const s = {...doc.style, digits: paperDigits(doc.style, platformDigits)};
   return (
     <div className="space-y-4">
       <div className="panel sticky top-2 z-20 flex flex-wrap items-center gap-2 p-3">
@@ -510,7 +518,7 @@ function ExamEditor({
           </details>
           <details className="panel group">
             <summary className="cursor-pointer list-none px-5 py-4 font-bold">{ar.examFormat}</summary>
-            <StylePanel style={s} setStyle={setStyle} />
+            <StylePanel style={doc.style} setStyle={setStyle} />
           </details>
           <section className="space-y-3" aria-label={ar.examQuestions}>
             <div className="flex items-center justify-between gap-3">
@@ -518,7 +526,7 @@ function ExamEditor({
                 {ar.examQuestions} ({doc.questions.length})
               </h2>
               <span className="text-sm text-muted-foreground">
-                {ar.examTotal}: <b>{totalMarks(doc).toLocaleString('ar-IQ')}</b>
+                {ar.examTotal}: <b>{examNumber(totalMarks(doc), s)}</b>
               </span>
             </div>
             {doc.questions.map((q, qi) => (
@@ -545,13 +553,14 @@ function ExamEditor({
       </div>
       {/* Full-size copy used for PDF and PNG, outside the visible scaled preview. */}
       <div aria-hidden="true" style={{position: 'fixed', left: -10000, top: 0, pointerEvents: 'none'}}>
-        <ExamPaper doc={doc} id="exam-export" />
+        <ExamPaper doc={doc} id="exam-export" digits={platformDigits} />
       </div>
     </div>
   );
 }
 
 function Preview({doc}: {doc: ExamDocument}) {
+  const digits = useDigits();
   const box = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(0.5);
   const [zoom, setZoom] = useState(1);
@@ -610,7 +619,7 @@ function Preview({doc}: {doc: ExamDocument}) {
             style={{transform: `scale(${scale})`, transformOrigin: 'top left', width: 794}}
             className="shadow-lg"
           >
-            <ExamPaper doc={doc} />
+            <ExamPaper doc={doc} digits={digits} />
           </div>
         </div>
       </div>
@@ -780,8 +789,10 @@ function NodeCard({
         value={node.text}
         placeholder={node.kind === 'blank' ? ar.examBlankHint : ar.examTextPlaceholder}
         onChange={text => ops.update(path, {text})}
+        onImage={image => ops.update(path, {image})}
         dir={style.language === 'en' ? 'ltr' : 'rtl'}
       />
+      <PictureField node={node} label={label} onChange={patch => ops.update(path, patch)} />
       {node.kind === 'mcq' && (
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {node.options.map((o, k) => (
@@ -864,7 +875,11 @@ function NodeCard({
               key={c.id}
               node={c}
               path={[...path, k]}
-              label={level === 1 ? `${branchLabel(k, style)}-` : `${pointLabel(k, style)}-`}
+              label={
+                level === 1
+                  ? `${branchLabel(k, style)}${style.branchSuffix}`
+                  : `${pointLabel(k, style)}${style.pointSuffix}`
+              }
               count={children.length}
               ops={ops}
               style={style}
@@ -902,8 +917,10 @@ function DictatedText({
   value,
   placeholder,
   onChange,
+  onImage,
   dir,
 }: {
+  onImage?: (dataUrl: string) => void;
   label: string;
   value: string;
   placeholder: string;
@@ -953,6 +970,17 @@ function DictatedText({
         dir={dir}
         value={value}
         onChange={e => onChange(e.target.value)}
+        // A picture pasted into the text box is attached to the question.
+        onPaste={async e => {
+          const file = [...e.clipboardData.files].find(f => f.type.startsWith('image/'));
+          if (!file || !onImage) return;
+          e.preventDefault();
+          try {
+            onImage(await shrinkPicture(file));
+          } catch {
+            /* An unusable picture is ignored; the text stays. */
+          }
+        }}
       />
       {supported && (
         <button
@@ -1191,15 +1219,34 @@ function StylePanel({style: s, setStyle}: {style: ExamStyle; setStyle: (p: Parti
         ['words', 'السؤال الأول'],
         ['short', 'س١'],
       ])}
+      {select(
+        'questionSuffix',
+        ar.examQuestionSuffix,
+        questionSuffixes.map(x => [x, `${s.questionNumbering === 'words' ? 'السؤال الأول' : 'س١'}${x}`])
+      )}
       {select('branchNumbering', ar.examBranchNumbering, [
         ['abjad', 'أ ب ج'],
         ['latin', 'a b c'],
-        ['numbers', '١ ٢ ٣'],
+        ['numbers', ar.examNumbers],
       ])}
+      {select(
+        'branchSuffix',
+        ar.examBranchSuffix,
+        itemSuffixes.map(x => [x, `أ${x}`])
+      )}
       {select('pointNumbering', ar.examPointNumbering, [
-        ['numbers', '1 2 3'],
-        ['arabic', '١ ٢ ٣'],
+        ['numbers', ar.examNumbers],
         ['abjad', 'أ ب ج'],
+      ])}
+      {select(
+        'pointSuffix',
+        ar.examPointSuffix,
+        itemSuffixes.map(x => [x, `1${x}`])
+      )}
+      {select('digits', ar.digitsTitle, [
+        ['auto', ar.examDigitsAuto],
+        ['arab', ar.digitsArab],
+        ['latn', ar.digitsLatn],
       ])}
       {select('language', ar.examLanguage, [
         ['ar', 'العربية'],
@@ -1210,6 +1257,102 @@ function StylePanel({style: s, setStyle}: {style: ExamStyle; setStyle: (p: Parti
         {toggle('showTotal', ar.examShowTotal)}
         {toggle('questionFrames', ar.examQuestionFrames)}
       </div>
+    </div>
+  );
+}
+
+// Pictures are resized in the browser so an exam with several of them stays small enough to save.
+async function shrinkPicture(file: File): Promise<string> {
+  if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type) || file.size > 15_000_000)
+    throw new Error('PICTURE_TYPE');
+  const url = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('PICTURE_READ'));
+    reader.readAsDataURL(file);
+  });
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  for (let max = 1100; max >= 300; max = Math.round(max * 0.75)) {
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL('image/jpeg', 0.82);
+    if (data.length <= 380000) return data;
+  }
+  throw new Error('PICTURE_TOO_BIG');
+}
+function PictureField({
+  node,
+  label,
+  onChange,
+}: {
+  node: ExamNode;
+  label: string;
+  onChange: (p: Partial<ExamNode>) => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      {node.image ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={node.image}
+            alt={`${ar.examPicture}: ${label}`}
+            className="h-14 max-w-24 rounded-lg border border-border object-contain"
+          />
+          <label className="flex items-center gap-2 text-xs">
+            {ar.examPictureWidth}: <b>{node.imageWidth}%</b>
+            <input
+              type="range"
+              min={15}
+              max={100}
+              step={5}
+              aria-label={`${ar.examPictureWidth}: ${label}`}
+              value={node.imageWidth}
+              onChange={e => onChange({imageWidth: Number(e.target.value)})}
+            />
+          </label>
+          <button type="button" className={btn} onClick={() => onChange({image: ''})}>
+            <Trash2 className="size-4" />
+            {ar.examPictureRemove}
+          </button>
+        </>
+      ) : (
+        <label className={`${btn} cursor-pointer`}>
+          <ImagePlus className="size-4" />
+          {ar.examPictureAdd}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            className="sr-only"
+            aria-label={`${ar.examPictureAdd}: ${label}`}
+            onChange={async e => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              try {
+                onChange({image: await shrinkPicture(file)});
+                setFailed(false);
+              } catch {
+                setFailed(true);
+              }
+            }}
+          />
+        </label>
+      )}
+      {failed && (
+        <p role="alert" className="text-xs text-red-600">
+          {ar.examPictureFailed}
+        </p>
+      )}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
 } from './grades';
 import {attendanceStats, type AttendanceSnapshot} from './attendance';
 import {ar} from '@/i18n/ar';
+import {formatNumber, type Digits} from '@/lib/digits';
 import {applyReportLayout, reportLayoutSchema, type ReportSection} from './report-layout';
 
 export const reportKinds = [
@@ -64,6 +65,8 @@ export type ReportTable = {
   columns: string[];
   rows: ReportCell[][];
   widths?: number[];
+  // The builder's own column names, when a template renamed the headings.
+  sources?: string[];
   passRates?: (number | null)[];
 };
 export type ReportDocument = {
@@ -99,8 +102,8 @@ const overallNames: Record<OverallStatus, string> = {
   incomplete: 'غير مكتمل',
 };
 const columnName = (c: GradeSnapshot['columns'][number]) => (c.name === c.kind ? ar.gradeKinds[c.kind] : c.name);
-export const displayReportCell = (v: ReportCell) =>
-  v === null ? '—' : typeof v === 'number' ? new Intl.NumberFormat('ar-IQ', {maximumFractionDigits: 2}).format(v) : v;
+export const displayReportCell = (v: ReportCell, digits: Digits = 'arab') =>
+  v === null ? '—' : typeof v === 'number' ? formatNumber(v, digits, {maximumFractionDigits: 2}) : v;
 
 // The same builder powers preview and server exports. No submitted grades or totals are trusted.
 export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt: string): ReportDocument {

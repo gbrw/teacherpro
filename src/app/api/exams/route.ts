@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     if (!u) return apiError('UNAUTHENTICATED', 401);
     // Autosave writes often, so exams share the larger bucket used for grade entry (120 a minute).
     if (!(await rateLimit(request, `exams:${u.id}`, true))) return apiError('RATE_LIMITED', 429);
-    const parsed = examCommandSchema.safeParse(await readJson(request, 400000));
+    const parsed = examCommandSchema.safeParse(await readJson(request, 3000000));
     if (!parsed.success) return apiError('INVALID_INPUT', 400);
     return NextResponse.json({result: await saveExam(u.id, parsed.data)}, {headers: {'Cache-Control': 'no-store'}});
   } catch (e) {

@@ -1,5 +1,7 @@
 'use client';
 import {useState} from 'react';
+import {useDigits} from '@/components/digits-provider';
+import {numberLocale} from '@/lib/digits';
 import {Users, GraduationCap, CalendarCheck, RotateCcw, FlaskConical} from 'lucide-react';
 import {WorkspaceShell} from '@/components/workspace-shell';
 import {Button} from '@/components/ui/button';
@@ -13,7 +15,7 @@ export function DemoWorkspace() {
   const [message, setMessage] = useState('');
   const grades = students.flatMap(s => (s.score === null ? [] : [s.score]));
   const average = grades.length ? grades.reduce((a, b) => a + b, 0) / grades.length : 0;
-  const number = new Intl.NumberFormat('ar-IQ', {maximumFractionDigits: 1});
+  const number = new Intl.NumberFormat(numberLocale(useDigits()), {maximumFractionDigits: 1});
   function add(event: React.FormEvent) {
     event.preventDefault();
     if (name.trim().length < 2 || name.trim().length > 100) {

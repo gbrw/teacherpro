@@ -13,7 +13,8 @@ import {
 import {subscriptionRequestMessage, whatsappLink} from '@/domain/subscription-request';
 import {planCode, toPricedTiers} from '@/domain/plan-tiers';
 import {PricingTable} from './pricing-table';
-const number = (v: number) => v.toLocaleString('ar-IQ');
+import {useDigits} from './digits-provider';
+import {formatNumber} from '@/lib/digits';
 export function BillingManager({
   initial,
   contact,
@@ -23,6 +24,8 @@ export function BillingManager({
   contact: {name: string; email: string};
   demo?: boolean;
 }) {
+  const digits = useDigits();
+  const number = (v: number) => formatNumber(v, digits);
   const [state, setState] = useState(initial),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),

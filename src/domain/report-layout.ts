@@ -35,7 +35,19 @@ export const reportLayoutSchema = z
     hiddenMetrics: z.array(name).max(40),
     hiddenTables: z.array(name).max(20),
     // Ordered. Width is in characters (0 = automatic), the unit spreadsheets use for column widths too.
-    columns: z.array(z.object({name, hidden: z.boolean(), width: z.int().min(0).max(60)}).strict()).max(60),
+    // label: a heading the teacher typed over the original one (empty keeps the original).
+    columns: z
+      .array(
+        z
+          .object({
+            name,
+            hidden: z.boolean(),
+            width: z.int().min(0).max(60),
+            label: z.string().trim().max(80).default(''),
+          })
+          .strict()
+      )
+      .max(60),
     // Like a spreadsheet: row height in pixels (0 = automatic).
     rowHeight: z.int().min(0).max(80).default(0),
     // Official-sheet header and footer: three zones each (right, center, left), several lines, with placeholders.
@@ -159,6 +171,30 @@ export function addLayoutColumns(doc: ReportDocument, layout: ReportLayout): Rep
   };
 }
 
+// Cell edits typed on the report sheet, keyed «table|row|original column». They change only this printout or file,
+// never the saved grades. Numbers typed in either digit system stay numbers.
+export const cellKey = (table: number, row: number, column: string) => `${table}|${row}|${column}`;
+export function parseCellText(text: string): ReportCell {
+  const t = text.trim();
+  const latin = t.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٫,]/g, '.');
+  return t === '' ? '' : /^-?\d+(\.\d+)?$/.test(latin) ? Number(latin) : t;
+}
+export function applyCellEdits(doc: ReportDocument, edits: Record<string, string>): ReportDocument {
+  if (!Object.keys(edits).length) return doc;
+  return {
+    ...doc,
+    tables: doc.tables.map((t, ti) => ({
+      ...t,
+      rows: t.rows.map((r, ri) =>
+        r.map((v, ci) => {
+          const key = cellKey(ti, ri, t.sources?.[ci] ?? t.columns[ci]);
+          return key in edits ? parseCellText(edits[key]) : v;
+        })
+      ),
+    })),
+  };
+}
+
 // Share of recorded values reaching the pass mark, for columns headed «… / maximum». Other columns get null.
 function passRates(columns: string[], rows: ReportCell[][], passing: number): (number | null)[] {
   return columns.map((c, i) => {
@@ -182,7 +218,8 @@ export function applyReportLayout(doc: ReportDocument, layout: ReportLayout): Re
       const rates = layout.passRateRow && rows.length ? passRates(columns, rows, doc.passingScore ?? 50) : null;
       return {
         title: t.title,
-        columns,
+        columns: columns.map(c => settings.get(c)?.label || c),
+        sources: columns,
         rows,
         widths: order.map(i => settings.get(t.columns[i])?.width || 0),
         ...(rates && rates.some(r => r !== null) ? {passRates: rates} : {}),

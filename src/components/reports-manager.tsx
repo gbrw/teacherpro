@@ -1,5 +1,6 @@
 'use client';
 import {ClassOptions} from './class-options';
+import {useDigits} from './digits-provider';
 import {requireReportFeatures, type Entitlements} from '@/domain/billing';
 import {useState, useSyncExternalStore, type ComponentProps, type CSSProperties} from 'react';
 import {Download, FileDown, Printer, RefreshCw, BarChart3} from 'lucide-react';
@@ -13,7 +14,11 @@ import {
   type ReportSnapshot,
 } from '@/domain/reports';
 import {
+  addLayoutColumns,
+  applyCellEdits,
   applyReportLayout,
+  cellKey,
+  orderColumns,
   defaultReportLayout,
   reportTemplateSchema,
   type ReportLayout,
@@ -29,6 +34,7 @@ import {ar} from '@/i18n/ar';
 const field = 'control';
 const demoTemplatesKey = 'masar-report-templates';
 function ReportCharts({doc}: {doc: ReportDocument}) {
+  const digits = useDigits();
   const columns = doc.tables.find(t => t.title === 'مقارنة أعمدة الدرجات والفصول');
   const yearly = doc.tables.find(t => t.title === 'إحصائيات الصفوف والمواد');
   const metrics = [
@@ -56,7 +62,7 @@ function ReportCharts({doc}: {doc: ReportDocument}) {
             <p className="mb-2 flex justify-between gap-3 text-xs">
               <span>{m.label}</span>
               <b className="shrink-0">
-                {displayReportCell(m.value)}
+                {displayReportCell(m.value, digits)}
                 {m.value === null ? '' : m.suffix}
               </b>
             </p>
@@ -116,7 +122,23 @@ function Zones({
     </div>
   );
 }
-function ReportView({doc}: {doc: ReportDocument}) {
+// Spreadsheet column letters: A … Z, AA, AB …
+const columnLetter = (i: number): string =>
+  (i < 26 ? '' : columnLetter(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26));
+type SheetEditing = {
+  onCell: (key: string, text: string) => void;
+  onHeader: (source: string, text: string) => void;
+  edited: Set<string>;
+};
+// Enter moves to the cell below, like a spreadsheet.
+function nextCellDown(td: HTMLTableCellElement) {
+  const row = td.parentElement as HTMLTableRowElement | null;
+  const index = td.cellIndex;
+  const below = row?.nextElementSibling as HTMLTableRowElement | null;
+  (below?.cells[index] as HTMLElement | undefined)?.focus();
+}
+function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing}) {
+  const digits = useDigits();
   const show = (section: ReportSection) => !doc.style?.hidden.includes(section);
   const style = doc.style
     ? ({'--report-pad': padding[doc.style.density], '--report-font': `${doc.style.fontSize}pt`} as CSSProperties)
@@ -128,7 +150,7 @@ function ReportView({doc}: {doc: ReportDocument}) {
       style={style}
       aria-label={ar.reportPreview}
     >
-      <style>{`@media print {@page {size:A4 ${doc.orientation};margin:12mm;} .workspace-shell{padding:0!important;} .workspace-shell>aside,.workspace-shell>header,.workspace-shell>nav,.demo-banner,.report-controls,.report-charts{display:none!important;} main{padding:0!important;max-width:none!important;} body{background:white!important;color:black!important;} .report-paper{border:0;border-radius:0;padding:0!important;background:white!important;color:black!important;} .report-table-wrap{overflow:visible!important;} .report-paper table{width:100%;table-layout:fixed;font-size:var(--report-font,8pt)!important;} .report-paper th,.report-paper td{padding:var(--report-pad,3px)!important;overflow-wrap:anywhere;border:1px solid #bbb;} .report-paper thead{display:table-header-group;} .report-paper tr{break-inside:avoid;} .report-paper h2,.report-paper h3{break-after:avoid;} .report-paper .report-table{break-inside:auto;} .report-paper .report-metadata{font-size:9pt;margin:10px 0!important;gap:6px!important;} .report-paper .report-table{margin:12px 0!important;} .report-paper h2{font-size:18pt;} .report-paper h3{margin-bottom:6px!important;} .report-paper .report-metrics{margin:10px 0!important;gap:8px 16px!important;font-size:9pt;} .report-paper .report-notes{font-size:8pt;line-height:1.6;} .report-paper .report-signatures{margin-top:12px!important;padding-top:8px!important;} .report-paper .report-signatures{break-inside:avoid;} .report-paper .text-muted-foreground{color:#333!important;} }`}</style>
+      <style>{`@media print {@page {size:A4 ${doc.orientation};margin:12mm;} .workspace-shell{padding:0!important;} .workspace-shell>aside,.workspace-shell>header,.workspace-shell>nav,.demo-banner,.report-controls,.report-charts{display:none!important;} main{padding:0!important;max-width:none!important;} body{background:white!important;color:black!important;} .report-paper{border:0;border-radius:0;padding:0!important;background:white!important;color:black!important;} .report-table-wrap{overflow:visible!important;} .report-paper table{width:100%;table-layout:fixed;font-size:var(--report-font,8pt)!important;} .report-paper th,.report-paper td{padding:var(--report-pad,3px)!important;overflow-wrap:anywhere;border:1px solid #bbb;} .report-paper thead{display:table-header-group;} .report-paper tr{break-inside:avoid;} .report-paper h2,.report-paper h3{break-after:avoid;} .report-paper .report-table{break-inside:auto;} .report-paper .report-metadata{font-size:9pt;margin:10px 0!important;gap:6px!important;} .report-paper .report-table{margin:12px 0!important;} .report-paper h2{font-size:18pt;} .report-paper h3{margin-bottom:6px!important;} .report-paper .report-metrics{margin:10px 0!important;gap:8px 16px!important;font-size:9pt;} .report-paper .report-notes{font-size:8pt;line-height:1.6;} .report-paper .report-signatures{margin-top:12px!important;padding-top:8px!important;} .report-paper .report-signatures{break-inside:avoid;} .report-paper .text-muted-foreground{color:#333!important;} .report-paper .excel-chrome{display:none!important;} .report-paper .cell-edited{background:none!important;} }`}</style>
       {show('header') && (
         <Zones
           zones={doc.style?.headerZones}
@@ -170,7 +192,7 @@ function ReportView({doc}: {doc: ReportDocument}) {
             <div key={m.label}>
               <dt className="inline">{m.label}: </dt>
               <dd className="inline font-bold">
-                {displayReportCell(m.value)}
+                {displayReportCell(m.value, digits)}
                 {m.value !== null ? m.suffix : ''}
               </dd>
             </div>
@@ -195,13 +217,37 @@ function ReportView({doc}: {doc: ReportDocument}) {
                 aria-label={t.title}
               >
                 <thead className="bg-muted">
+                  {/* Screen only: spreadsheet letters and row numbers, hidden when printing or saving PDF. */}
+                  <tr className="excel-chrome" aria-hidden="true">
+                    <th className="excel-corner" />
+                    {t.columns.map((_, j) => (
+                      <th key={j} className="excel-letter">
+                        {columnLetter(j)}
+                      </th>
+                    ))}
+                  </tr>
                   <tr>
+                    <th className="excel-chrome excel-rownum" aria-hidden="true" />
                     {t.columns.map((c, j) => (
                       <th
                         key={j}
                         scope="col"
                         className={(t.widths?.[j] ? '' : 'min-w-20 ') + 'border border-border px-3 py-4 font-bold'}
                         style={t.widths?.[j] ? {width: `${t.widths[j]}ch`} : undefined}
+                        contentEditable={editing ? 'plaintext-only' : undefined}
+                        suppressContentEditableWarning
+                        spellCheck={false}
+                        onBlur={
+                          editing
+                            ? e => {
+                                const text = (e.currentTarget.textContent ?? '').trim();
+                                if (text !== c) editing.onHeader(t.sources?.[j] ?? c, text);
+                              }
+                            : undefined
+                        }
+                        onKeyDown={
+                          editing ? e => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur()) : undefined
+                        }
                       >
                         {c}
                       </th>
@@ -211,21 +257,56 @@ function ReportView({doc}: {doc: ReportDocument}) {
                 <tbody>
                   {t.rows.map((row, j) => (
                     <tr key={j} style={doc.style?.rowHeight ? {height: doc.style.rowHeight} : undefined}>
-                      {row.map((v, k) => (
-                        <td key={k} className="border border-border px-3 py-3">
-                          {v === '' ? '' : displayReportCell(v)}
-                        </td>
-                      ))}
+                      <th scope="row" className="excel-chrome excel-rownum" aria-hidden="true">
+                        {j + 1}
+                      </th>
+                      {row.map((v, k) => {
+                        const key = cellKey(i, j, t.sources?.[k] ?? t.columns[k]);
+                        const shown = v === '' ? '' : displayReportCell(v, digits);
+                        return (
+                          <td
+                            key={`${k}:${shown}`}
+                            className={
+                              'border border-border px-3 py-3' + (editing?.edited.has(key) ? ' cell-edited' : '')
+                            }
+                            contentEditable={editing ? 'plaintext-only' : undefined}
+                            suppressContentEditableWarning
+                            spellCheck={false}
+                            onBlur={
+                              editing
+                                ? e => {
+                                    const text = e.currentTarget.textContent ?? '';
+                                    if (text.trim() !== String(shown).trim()) editing.onCell(key, text);
+                                  }
+                                : undefined
+                            }
+                            onKeyDown={
+                              editing
+                                ? e => {
+                                    if (e.key !== 'Enter') return;
+                                    e.preventDefault();
+                                    const td = e.currentTarget;
+                                    td.blur();
+                                    nextCellDown(td);
+                                  }
+                                : undefined
+                            }
+                          >
+                            {shown}
+                          </td>
+                        );
+                      })}
                     </tr>
                   ))}
                 </tbody>
                 {t.passRates && (
                   <tfoot className="bg-muted font-bold">
                     <tr>
+                      <th className="excel-chrome excel-rownum" aria-hidden="true" />
                       {t.passRates.map((rate, k) => (
                         <td key={k} className="border border-border px-3 py-2">
                           {rate !== null
-                            ? `${displayReportCell(rate)}%`
+                            ? `${displayReportCell(rate, digits)}%`
                             : k === t.passRates!.findIndex(r => r !== null) - 1
                               ? ar.reportPassRate
                               : ''}
@@ -360,10 +441,13 @@ function ReportsWorkspace({
     [printDoc, setPrintDoc] = useState<ReportDocument | null>(null),
     [printReady, setPrintReady] = useState(false),
     [pdfFile, setPdfFile] = useState<File | null>(null);
+  // Cells typed over on the sheet; they apply to this printout or file only and reset when the report changes.
+  const [edits, setEdits] = useState<Record<string, string>>({});
   const update = (patch: Partial<ReportOptions>) => {
     setOptions(o => ({...o, ...patch}));
     setPrintDoc(null);
     setError('');
+    setEdits({});
   };
   const year = a.years.find(y => y.id === options.yearId)!,
     classes = a.classes.filter(c => c.yearId === options.yearId),
@@ -406,6 +490,21 @@ function ReportsWorkspace({
     setPrintDoc(null);
     setSaveState('idle');
   }
+  // A heading typed over on the sheet becomes the column's label in the customization (saved with it).
+  function renameColumn(source: string, text: string) {
+    const label = text === source ? '' : text.slice(0, 80);
+    const table = base ? addLayoutColumns(base, layout).tables.find(t => t.columns.includes(source)) : undefined;
+    const names = table ? orderColumns(table.columns, layout).map(i => table.columns[i]) : [source];
+    const get = (n: string) => layout.columns.find(c => c.name === n) ?? {name: n, hidden: false, width: 0, label: ''};
+    const current = names.map(n => (n === source ? {...get(n), label} : get(n)));
+    const others = layout.columns.filter(c => !names.includes(c.name));
+    changeLayout({...layout, columns: [...current, ...others].slice(0, 60)});
+  }
+  const editing = {
+    onCell: (key: string, text: string) => setEdits(e => ({...e, [key]: text})),
+    onHeader: renameColumn,
+    edited: new Set(Object.keys(edits)),
+  };
   async function saveTemplate(reset: boolean) {
     const kind = options.kind;
     const parsed = reportTemplateSchema.safeParse(current);
@@ -472,7 +571,8 @@ function ReportsWorkspace({
     setBusy(true);
     setError('');
     try {
-      let document = buildReport(state, {...options, layout}, new Date().toISOString());
+      let document = applyCellEdits(buildReport(state, {...options, layout}, new Date().toISOString()), edits);
+      const edited = Object.keys(edits).length > 0;
       if (demo) {
         if (format === 'csv') downloadFile(reportCsv(document), 'masar-report.csv', 'text/csv;charset=utf-8');
         if (format === 'xlsx')
@@ -482,13 +582,16 @@ function ReportsWorkspace({
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
           );
       } else {
+        // With typed-over cells the server still builds and authorizes the report; the file is then made here with
+        // the edits applied.
+        const serverFormat = format === 'pdf' || edited ? 'print' : format;
         const r = await fetch('/api/reports', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({
             workspaceId: ws.id,
             workspaceVersion: ws.version,
-            format: format === 'pdf' ? 'print' : format,
+            format: serverFormat,
             options: {...options, layout},
           }),
         });
@@ -496,8 +599,17 @@ function ReportsWorkspace({
           const body = await r.json();
           throw new Error(body.error?.code);
         }
-        if (format === 'print' || format === 'pdf') document = (await r.json()).document;
-        else
+        if (serverFormat === 'print') {
+          document = (await r.json()).document;
+          if (format === 'csv')
+            downloadFile(reportCsv(applyCellEdits(document, edits)), 'masar-report.csv', 'text/csv;charset=utf-8');
+          if (format === 'xlsx')
+            downloadFile(
+              (await reportXlsx(applyCellEdits(document, edits))).buffer as ArrayBuffer,
+              'masar-report.xlsx',
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            );
+        } else
           downloadFile(
             await r.blob(),
             `masar-report.${format}`,
@@ -864,7 +976,19 @@ function ReportsWorkspace({
       ) : (
         <>
           {(demo || entitlements?.features.advanced_analytics) && <ReportCharts doc={doc} />}
-          <ReportView doc={doc} />
+          <div className="report-controls flex flex-wrap items-center gap-3 text-xs leading-6 text-muted-foreground">
+            <span>{ar.reportEditHint}</span>
+            {Object.keys(edits).length > 0 && (
+              <button
+                type="button"
+                className="rounded-lg border border-border px-3 py-1.5 text-foreground"
+                onClick={() => setEdits({})}
+              >
+                {ar.reportEditsReset} ({Object.keys(edits).length})
+              </button>
+            )}
+          </div>
+          <ReportView doc={applyCellEdits(doc, edits)} editing={editing} />
         </>
       )}
     </div>

@@ -2,6 +2,7 @@
 import {useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent} from 'react';
 import {ChevronLeft, ChevronRight, RotateCcw, Save, SlidersHorizontal} from 'lucide-react';
 import {HeaderFooterEditor, TableOptions} from './report-sheet-settings';
+import {useDigits} from './digits-provider';
 import {
   addLayoutColumns,
   baseTableTitle,
@@ -90,6 +91,7 @@ function ColumnSheet({
   }
   // While dragging, the width lives here and is saved once on release, so the preview below is not rebuilt per pixel.
   const [drag, setDrag] = useState<{name: string; width: number} | null>(null);
+  const digits = useDigits();
   const widthOf = (name: string) => (drag?.name === name ? drag.width : setting(name).width);
   const sample = (name: string) => {
     const table = base.tables.find(t => t.columns.includes(name));
@@ -214,7 +216,7 @@ function ColumnSheet({
                 >
                   {sample(name)[r] === undefined || sample(name)[r] === ''
                     ? ''
-                    : displayReportCell(sample(name)[r] ?? null)}
+                    : displayReportCell(sample(name)[r] ?? null, digits)}
                   {r === 0 && c === 0 && (
                     <span
                       role="separator"
@@ -300,7 +302,8 @@ export function ReportCustomizer({
   const sheetBase = addLayoutColumns(base, layout);
   const all = [...new Set(sheetBase.tables.flatMap(t => t.columns))];
   const ordered = orderColumns(all, layout).map(i => all[i]);
-  const setting = (name: string) => layout.columns.find(c => c.name === name) ?? {name, hidden: false, width: 0};
+  const setting = (name: string) =>
+    layout.columns.find(c => c.name === name) ?? {name, hidden: false, width: 0, label: ''};
   // Writes every visible column in its current order, so later changes never shuffle the others.
   const saveColumns = (
     names: string[],

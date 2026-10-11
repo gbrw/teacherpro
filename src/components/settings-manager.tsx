@@ -1,6 +1,10 @@
 'use client';
 import {useSyncExternalStore, useRef, useState} from 'react';
 import Link from 'next/link';
+import {ar} from '@/i18n/ar';
+import {useRouter} from 'next/navigation';
+import {useDigits} from './digits-provider';
+import {saveDigits, type Digits} from '@/lib/digits';
 import {z} from 'zod';
 import {applyDemoSettings, type SettingsCommand, type SettingsSnapshot} from '@/domain/settings';
 import {WorkspaceShell} from './workspace-shell';
@@ -343,6 +347,7 @@ function SettingsContent({
             <span className="text-sm">التبديل بين الوضع الفاتح والداكن</span>
             <ThemeToggle />
           </div>
+          <DigitsSetting />
         </section>
         {state.workspace.role === 'owner' && (
           <section className="rounded-2xl border border-red-500/30 bg-card p-6">
@@ -395,5 +400,39 @@ function SettingsContent({
         </section>
       </div>
     </WorkspaceShell>
+  );
+}
+// Number system for the whole platform on this browser: Hindi digits (١٢٣) or Latin digits (123).
+function DigitsSetting() {
+  const current = useDigits();
+  const router = useRouter();
+  const choose = (value: Digits) => {
+    saveDigits(value);
+    router.refresh();
+  };
+  return (
+    <fieldset className="mt-6">
+      <legend className="text-sm font-semibold">{ar.digitsTitle}</legend>
+      <p className="mt-1 text-xs text-muted-foreground">{ar.digitsHint}</p>
+      <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label={ar.digitsTitle}>
+        {(
+          [
+            ['arab', ar.digitsArab],
+            ['latn', ar.digitsLatn],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={current === value}
+            onClick={() => choose(value)}
+            className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${current === value ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-card hover:bg-muted'}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
 }

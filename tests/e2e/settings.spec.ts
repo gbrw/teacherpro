@@ -83,3 +83,17 @@ test('the owner can request workspace deletion through WhatsApp with the workspa
   expect(text).toContain('أطلب حذف مساحتي');
   expect(text).toContain('10000000-0000-4000-8000-000000000001');
 });
+test('number system setting switches the platform between Hindi and Latin digits', async ({page}) => {
+  test.skip(process.env.ENABLE_LOCAL_DEMO === 'false', 'Local demo is opt-in.');
+  await page.goto('/demo/settings');
+  await page.getByRole('radio', {name: /123/}).click();
+  await expect(page.getByRole('radio', {name: /123/})).toHaveAttribute('aria-checked', 'true');
+  await page.goto('/demo/reports');
+  const table = page.getByRole('table', {name: 'كشف درجات الصف', exact: true});
+  await expect(table.locator('tbody')).toContainText('80');
+  await expect(table.locator('tbody')).not.toContainText('٨٠');
+  await page.goto('/demo/settings');
+  await page.getByRole('radio', {name: /١٢٣/}).click();
+  await page.goto('/demo/reports');
+  await expect(page.getByRole('table', {name: 'كشف درجات الصف', exact: true}).locator('tbody')).toContainText('٨٠');
+});

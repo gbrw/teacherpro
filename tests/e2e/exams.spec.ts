@@ -31,8 +31,8 @@ test('teacher designs an exam: header, questions, branches, points, ready types,
   await q1.getByLabel('الدرجة: أ-').fill('4');
   await q1.getByLabel('أسطر الإجابة: أ-').fill('2');
   await q1.getByRole('article', {name: 'أ-'}).getByRole('button', {name: 'إضافة نقطة'}).click();
-  await q1.getByLabel('نص: 1-').fill('مثال واحد');
-  await q1.getByLabel('الدرجة: 1-').fill('2');
+  await q1.getByLabel('نص: ١-').fill('مثال واحد');
+  await q1.getByLabel('الدرجة: ١-').fill('2');
   // A ready type: multiple choice with its options.
   await page.getByLabel('نوع السؤال: إضافة سؤال').selectOption('mcq');
   await page.getByRole('button', {name: 'إضافة سؤال'}).click();
@@ -103,4 +103,32 @@ test('the exam editor is accessible', async ({page}) => {
   await page.evaluate(() => document.fonts.ready);
   const results = await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+});
+test('question numbers with a chosen ending, digit system and an attached picture', async ({page}) => {
+  await page.getByRole('button', {name: 'امتحان جديد'}).click();
+  await page.getByText('تنسيق الورقة').click();
+  await page.getByLabel('ترقيم الأسئلة').selectOption('short');
+  await page.getByLabel('ما بعد رقم السؤال').selectOption('/');
+  await page.getByLabel('نظام الأرقام').selectOption('latn');
+  // With short numbering and Latin digits the card is named «س1».
+  const q1 = page.getByRole('article', {name: 'س1'});
+  await q1.getByLabel('نص: س1').fill('لاحظ الشكل ثم أجب:');
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64'
+  );
+  await q1
+    .getByLabel('إرفاق صورة: س1')
+    .setInputFiles({name: 'shape.png', mimeType: 'image/png', buffer: png});
+  await expect(q1.getByLabel('حجم الصورة: س1')).toBeVisible();
+  await showPreview(page);
+  const paper = page.getByRole('region', {name: 'معاينة الورقة'});
+  await expect(paper).toContainText('س1/');
+  await expect(paper.locator('img[src^="data:image/jpeg"]')).toHaveCount(1);
+  await showEditor(page);
+  await page.getByLabel('نظام الأرقام').selectOption('arab');
+  await page.getByLabel('ما بعد رقم السؤال').selectOption(':-');
+  await page.getByLabel('ترقيم الأسئلة').selectOption('words');
+  await showPreview(page);
+  await expect(paper).toContainText('السؤال الأول:-');
 });

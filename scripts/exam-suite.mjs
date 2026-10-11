@@ -79,7 +79,7 @@ export async function examSuite(db) {
     );
     await rejects(
       exam,
-      [JSON.stringify({action: 'create', workspaceId: wid, title: 'x', document: {x: 'y'.repeat(270000)}})],
+      [JSON.stringify({action: 'create', workspaceId: wid, title: 'x', document: {x: 'y'.repeat(2200000)}})],
       /INVALID_INPUT/
     );
     await rejects(

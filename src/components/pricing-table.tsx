@@ -3,6 +3,8 @@ import {useState, type ReactNode} from 'react';
 import Link from 'next/link';
 import {Check, Minus} from 'lucide-react';
 import {limitNames} from '@/domain/billing';
+import {formatNumber} from '@/lib/digits';
+import {useDigits} from './digits-provider';
 import {billingPeriods} from '@/domain/subscription-policy';
 import {
   featureDescriptions,
@@ -13,8 +15,6 @@ import {
   type Period,
   type PricedTier,
 } from '@/domain/plan-tiers';
-
-const number = (v: number) => v.toLocaleString('ar-IQ');
 
 // Three plan cards with a duration switch. `cta` renders each card's action (e.g. a WhatsApp request);
 // without it the card links to `ctaHref`.
@@ -31,6 +31,8 @@ export function PricingTable({
   ctaLabel?: string;
   current?: string;
 }) {
+  const digits = useDigits();
+  const number = (v: number) => formatNumber(v, digits);
   const periods = billingPeriods.filter(p => tiers.some(t => t.prices[p] !== undefined));
   const [months, setMonths] = useState<Period>(periods.includes(1) ? 1 : (periods[0] ?? 1));
   if (!tiers.length) return null;

@@ -4,6 +4,9 @@ import {buildReport, type ReportOptions} from '@/domain/reports';
 import {
   defaultReportLayout,
   officialSheetPreset,
+  applyCellEdits,
+  cellKey,
+  parseCellText,
   orderColumns,
   reportLayoutSchema,
   reportTemplateSchema,
@@ -48,9 +51,9 @@ describe('saved report layouts', () => {
         ...o,
         layout: layout({
           columns: [
-            {name: 'اسم الطالب', hidden: false, width: 30},
-            {name: 'رمز الطالب', hidden: false, width: 0},
-            {name: 'حالة الالتحاق', hidden: true, width: 0},
+            {name: 'اسم الطالب', hidden: false, width: 30, label: ''},
+            {name: 'رمز الطالب', hidden: false, width: 0, label: ''},
+            {name: 'حالة الالتحاق', hidden: true, width: 0, label: ''},
           ],
         }),
       },
@@ -66,8 +69,8 @@ describe('saved report layouts', () => {
   it('keeps columns the template does not know in their place', () => {
     const l = layout({
       columns: [
-        {name: 'C', hidden: false, width: 0},
-        {name: 'A', hidden: false, width: 0},
+        {name: 'C', hidden: false, width: 0, label: ''},
+        {name: 'A', hidden: false, width: 0, label: ''},
       ],
     });
     expect(orderColumns(['A', 'X', 'C', 'Y'], l)).toEqual([2, 1, 0, 3]);
@@ -108,7 +111,7 @@ describe('saved report layouts', () => {
     const {s, o} = setup();
     const d = buildReport(
       s,
-      {...o, layout: layout({columns: [{name: 'رمز الطالب', hidden: false, width: 12}]})},
+      {...o, layout: layout({columns: [{name: 'رمز الطالب', hidden: false, width: 12, label: ''}]})},
       stamp
     );
     const Excel = await import('exceljs'),
@@ -123,7 +126,7 @@ describe('saved report layouts', () => {
     expect(
       reportLayoutSchema.safeParse({
         ...defaultReportLayout,
-        columns: Array.from({length: 61}, (_, i) => ({name: `c${i}`, hidden: false, width: 0})),
+        columns: Array.from({length: 61}, (_, i) => ({name: `c${i}`, hidden: false, width: 0, label: ''})),
       }).success
     ).toBe(false);
     expect(
@@ -150,7 +153,7 @@ describe('official sheet layout', () => {
         layout: layout({
           rowNumbers: true,
           extraColumns: ['الملاحظات'],
-          columns: [{name: 'الملاحظات', hidden: false, width: 30}],
+          columns: [{name: 'الملاحظات', hidden: false, width: 30, label: ''}],
         }),
       },
       stamp
@@ -205,5 +208,29 @@ describe('official sheet layout', () => {
     expect(parsed.success).toBe(true);
     expect(parsed.data).toEqual(defaultReportLayout);
     expect(reportLayoutSchema.safeParse({...defaultReportLayout, logo: 'javascript:alert(1)'}).success).toBe(false);
+  });
+});
+describe('report sheet editing', () => {
+  it('parses typed numbers in either digit system and applies cell edits by original column', () => {
+    expect(parseCellText(' ٨٥ ')).toBe(85);
+    expect(parseCellText('72.5')).toBe(72.5);
+    expect(parseCellText('غائب')).toBe('غائب');
+    const {s, o} = setup();
+    const d = buildReport(
+      s,
+      {...o, layout: layout({columns: [{name: 'اسم الطالب', hidden: false, width: 0, label: 'الاسم الكامل'}]})},
+      stamp
+    );
+    const t = d.tables[0];
+    expect(t.columns).toContain('الاسم الكامل');
+    expect(t.sources).toContain('اسم الطالب');
+    const edited = applyCellEdits(d, {
+      [cellKey(0, 0, 'اسم الطالب')]: 'اسم معدّل',
+      [cellKey(0, 1, 'الفصل الأول / 100')]: '٩٩',
+    });
+    const name = t.columns.indexOf('الاسم الكامل');
+    expect(edited.tables[0].rows[0][name]).toBe('اسم معدّل');
+    expect(edited.tables[0].rows[1][t.sources!.indexOf('الفصل الأول / 100')]).toBe(99);
+    expect(d.tables[0].rows[0][name]).not.toBe('اسم معدّل');
   });
 });

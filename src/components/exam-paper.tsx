@@ -2,6 +2,8 @@ import type {CSSProperties, ReactNode} from 'react';
 import {
   blankParts,
   branchLabel,
+  examNumber,
+  paperDigits,
   fontFamilies,
   marksText,
   nodeMarks,
@@ -88,7 +90,7 @@ function Extras({n, style}: {n: ExamNode; style: ExamStyle}) {
           {n.pairs.map((p, i) => (
             <tr key={i}>
               <td style={{padding: '2px 8px', width: '50%'}}>
-                {i + 1}- {p.a}
+                {examNumber(i + 1, style)}- {p.a}
               </td>
               <td style={{padding: '2px 8px'}}>
                 {optionLabel(i, style)}- {p.b}
@@ -101,14 +103,28 @@ function Extras({n, style}: {n: ExamNode; style: ExamStyle}) {
   return null;
 }
 
+// An attached picture, centred under the text at the chosen width.
+function Picture({n}: {n: ExamNode}) {
+  if (!n.image) return null;
+  return (
+    <div className="exam-cut" style={{textAlign: 'center', margin: '6px 0'}}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={n.image}
+        alt=""
+        style={{width: `${n.imageWidth}%`, maxHeight: 520, objectFit: 'contain', display: 'inline-block'}}
+      />
+    </div>
+  );
+}
 function Marks({n, style}: {n: ExamNode; style: ExamStyle}) {
   const m = n.marks;
   if (!style.showMarks || m === null) return null;
   return <b style={{whiteSpace: 'nowrap', marginInlineStart: 12}}>{marksText(m, style)}</b>;
 }
 
-export function ExamPaper({doc, id}: {doc: ExamDocument; id?: string}) {
-  const s = doc.style,
+export function ExamPaper({doc, id, digits = 'arab'}: {doc: ExamDocument; id?: string; digits?: 'arab' | 'latn'}) {
+  const s = {...doc.style, digits: paperDigits(doc.style, digits)},
     h = doc.header;
   const total = totalMarks(doc);
   const zones = [h.right, h.center, h.left];
@@ -178,7 +194,7 @@ export function ExamPaper({doc, id}: {doc: ExamDocument; id?: string}) {
           >
             <span style={{whiteSpace: 'pre-line'}}>{h.note}</span>
             {s.showTotal && total > 0 && (
-              <b>{s.language === 'en' ? `Total: ${total} marks` : `الدرجة الكلية: ${total.toLocaleString('ar-IQ')}`}</b>
+              <b>{s.language === 'en' ? `Total: ${total} marks` : `الدرجة الكلية: ${examNumber(total, s)}`}</b>
             )}
           </div>
         )}
@@ -193,7 +209,10 @@ export function ExamPaper({doc, id}: {doc: ExamDocument; id?: string}) {
             }}
           >
             <div style={{display: 'flex', gap: 6, alignItems: 'baseline'}}>
-              <b style={{whiteSpace: 'nowrap'}}>{questionLabel(qi, s)}:</b>
+              <b style={{whiteSpace: 'nowrap'}}>
+                {questionLabel(qi, s)}
+                {s.questionSuffix}
+              </b>
               <Body n={q} />
               {s.showMarks && q.marks === null && nodeMarks(q) !== null ? (
                 <b style={{whiteSpace: 'nowrap', marginInlineStart: 12}}>{marksText(nodeMarks(q)!, s)}</b>
@@ -201,24 +220,33 @@ export function ExamPaper({doc, id}: {doc: ExamDocument; id?: string}) {
                 <Marks n={q} style={s} />
               )}
             </div>
+            <Picture n={q} />
             <Extras n={q} style={s} />
             <Lines count={q.lines} style={s} />
             {q.children.map((b, bi) => (
               <div key={b.id} className="exam-cut" style={{marginInlineStart: '1.4em', marginTop: 4}}>
                 <div style={{display: 'flex', gap: 6, alignItems: 'baseline'}}>
-                  <b>{branchLabel(bi, s)}-</b>
+                  <b>
+                    {branchLabel(bi, s)}
+                    {s.branchSuffix}
+                  </b>
                   <Body n={b} />
                   <Marks n={b} style={s} />
                 </div>
+                <Picture n={b} />
                 <Extras n={b} style={s} />
                 <Lines count={b.lines} style={s} />
                 {b.children.map((p, pi) => (
                   <div key={p.id} className="exam-cut" style={{marginInlineStart: '1.4em', marginTop: 2}}>
                     <div style={{display: 'flex', gap: 6, alignItems: 'baseline'}}>
-                      <span>{pointLabel(pi, s)}-</span>
+                      <span>
+                        {pointLabel(pi, s)}
+                        {s.pointSuffix}
+                      </span>
                       <Body n={p} />
                       <Marks n={p} style={s} />
                     </div>
+                    <Picture n={p} />
                     <Extras n={p} style={s} />
                     <Lines count={p.lines} style={s} />
                   </div>

@@ -108,7 +108,7 @@ test('PDF download builds a real A4 file that works without the print dialog (in
 });
 test('each report kind keeps its own saved customization: columns, order, width and sections', async ({page}) => {
   const table = page.getByRole('table', {name: 'كشف درجات الصف', exact: true});
-  await expect(table.locator('thead th').first()).toHaveText('رمز الطالب');
+  await expect(table.locator('thead th[scope=col]').first()).toHaveText('رمز الطالب');
   await page.getByText('تخصيص التقرير').click();
   await page.getByRole('checkbox', {name: 'حالة الالتحاق'}).uncheck();
   await page.getByRole('button', {name: 'تقديم العمود: اسم الطالب'}).click();
@@ -137,8 +137,8 @@ test('each report kind keeps its own saved customization: columns, order, width 
   await page.getByRole('checkbox', {name: 'الملاحظات التوضيحية'}).uncheck();
   await page.getByLabel('عنوان التقرير').fill('كشف الصف الأول');
   await expect(page.getByText('تغييرات غير محفوظة')).toBeVisible();
-  await expect(table.locator('thead th').first()).toHaveText('اسم الطالب');
-  await expect(table.locator('thead th', {hasText: 'حالة الالتحاق'})).toHaveCount(0);
+  await expect(table.locator('thead th[scope=col]').first()).toHaveText('اسم الطالب');
+  await expect(table.locator('thead th[scope=col]', {hasText: 'حالة الالتحاق'})).toHaveCount(0);
   await page.getByRole('button', {name: 'حفظ التخصيص'}).click();
   await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible();
   // Another kind starts from its own (default) layout; coming back restores the saved one, also after a reload.
@@ -146,8 +146,8 @@ test('each report kind keeps its own saved customization: columns, order, width 
   await expect(page.getByRole('heading', {name: 'تقرير الحضور'})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', {name: 'كشف الصف الأول'})).toBeVisible();
-  await expect(table.locator('thead th').first()).toHaveText('اسم الطالب');
-  await expect(table.locator('thead th').first()).toHaveAttribute('style', /width: 33ch/);
+  await expect(table.locator('thead th[scope=col]').first()).toHaveText('اسم الطالب');
+  await expect(table.locator('thead th[scope=col]').first()).toHaveAttribute('style', /width: 33ch/);
   await expect(page.locator('#report-print .report-notes')).toHaveCount(0);
   const csvWait = page.waitForEvent('download');
   await page.getByRole('button', {name: 'تصدير CSV'}).click();
@@ -156,7 +156,7 @@ test('each report kind keeps its own saved customization: columns, order, width 
   expect(csvText).not.toContain('حالة الالتحاق');
   await page.getByText('تخصيص التقرير').click();
   await page.getByRole('button', {name: 'استعادة الافتراضي'}).click();
-  await expect(table.locator('thead th').first()).toHaveText('رمز الطالب');
+  await expect(table.locator('thead th[scope=col]').first()).toHaveText('رمز الطالب');
 });
 test('official sheet: header and footer zones, logo, row numbers, blank columns, pass-rate row and row height', async ({
   page,
@@ -170,8 +170,8 @@ test('official sheet: header and footer zones, logo, row numbers, blank columns,
   await expect(head).toContainText('مدرسة المستقبل');
   await expect(paper.getByLabel('تذييل التقرير')).toContainText('مدرس المادة');
   const table = page.getByRole('table', {name: 'كشف درجات الصف', exact: true});
-  await expect(table.locator('thead th').first()).toHaveText('ت');
-  await expect(table.locator('thead th').last()).toHaveText('الملاحظات');
+  await expect(table.locator('thead th[scope=col]').first()).toHaveText('ت');
+  await expect(table.locator('thead th[scope=col]').last()).toHaveText('الملاحظات');
   await expect(table.locator('tfoot')).toContainText('نسبة النجاح');
   // Zones are free text; placeholders are replaced.
   await page.getByLabel('الترويسة · وسط').fill('سجل درجات المادة\nالمادة: {المادة}');
@@ -201,4 +201,43 @@ test('official sheet: header and footer zones, logo, row numbers, blank columns,
   const csvText = await readFile((await (await csvWait).path())!, 'utf8');
   expect(csvText).toContain('جمهورية العراق');
   expect(csvText).toContain('نسبة النجاح');
+});
+test('report sheet works like Excel: letters and row numbers on screen, editable cells and headings', async ({
+  page,
+}) => {
+  const table = page.getByRole('table', {name: 'كشف درجات الصف', exact: true});
+  // Spreadsheet letters and row numbers are shown on screen only.
+  await expect(table.locator('.excel-letter').first()).toHaveText('A');
+  await expect(table.locator('tbody .excel-rownum').first()).toHaveText('1');
+  const name = table.locator('tbody tr').first().locator('td').nth(1);
+  const original = await name.textContent();
+  await name.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('اسم معدّل للطباعة');
+  await page.keyboard.press('Enter');
+  await expect(table.locator('tbody tr').first().locator('td').nth(1)).toHaveText('اسم معدّل للطباعة');
+  await expect(table.locator('tbody tr').first().locator('td').nth(1)).toHaveClass(/cell-edited/);
+  // Typed-over cells reach the files too, but never the saved data.
+  const csvWait = page.waitForEvent('download');
+  await page.getByRole('button', {name: 'تصدير CSV'}).click();
+  const csv = await readFile((await (await csvWait).path())!, 'utf8');
+  expect(csv).toContain('اسم معدّل للطباعة');
+  await page.getByRole('button', {name: /إلغاء تعديلات الخلايا/}).click();
+  await expect(table.locator('tbody tr').first().locator('td').nth(1)).toHaveText(original!);
+  // A heading typed over becomes the column's saved label.
+  const head = table.locator('thead th[scope=col]').nth(1);
+  await head.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('الاسم الكامل');
+  await page.keyboard.press('Enter');
+  await expect(table.locator('thead th[scope=col]').nth(1)).toHaveText('الاسم الكامل');
+  await page.getByText('تخصيص التقرير').click();
+  await page.getByRole('button', {name: 'حفظ التخصيص'}).click();
+  await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole('table', {name: 'كشف درجات الصف', exact: true}).locator('thead th[scope=col]').nth(1)
+  ).toHaveText('الاسم الكامل');
+  await page.emulateMedia({media: 'print'});
+  await expect(page.locator('.excel-letter').first()).toBeHidden();
 });

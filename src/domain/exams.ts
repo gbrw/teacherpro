@@ -22,6 +22,13 @@ const node = {
   lines: z.int().min(0).max(30),
   options: z.array(z.string().max(300)).max(8),
   pairs: z.array(z.object({a: z.string().max(300), b: z.string().max(300)}).strict()).max(12),
+  // An attached picture (resized in the browser) and its width as a share of the line.
+  image: z
+    .string()
+    .max(400000)
+    .regex(/^(data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+)?$/)
+    .default(''),
+  imageWidth: z.int().min(15).max(100).default(60),
 };
 const pointSchema = z.object({...node}).strict();
 const branchSchema = z.object({...node, children: z.array(pointSchema).max(20)}).strict();
@@ -42,6 +49,8 @@ export const fontNames: Record<(typeof examFonts)[number], string> = {
   naskh: 'نسخ تقليدي',
   tahoma: 'Tahoma',
 };
+export const questionSuffixes = [':', ':-', '/', '-', ')', '.', ''] as const;
+export const itemSuffixes = ['-', ')', '/', '.', ':', ''] as const;
 export const examStyleSchema = z
   .object({
     font: z.enum(examFonts),
@@ -57,6 +66,12 @@ export const examStyleSchema = z
     language: z.enum(['ar', 'en']),
     showMarks: z.boolean(),
     showTotal: z.boolean(),
+    // What follows a number: «س١/», «السؤال الأول:-», «أ-», «1)»…
+    questionSuffix: z.enum(questionSuffixes).default(':'),
+    branchSuffix: z.enum(itemSuffixes).default('-'),
+    pointSuffix: z.enum(itemSuffixes).default('-'),
+    // Digits on the paper: the platform setting, Hindi (١٢٣) or Latin (123).
+    digits: z.enum(['auto', 'arab', 'latn']).default('auto'),
   })
   .strict();
 export type ExamStyle = z.infer<typeof examStyleSchema>;
@@ -119,6 +134,8 @@ export const emptyNode = (kind: QuestionKind = 'text') => ({
           {a: '', b: ''},
         ]
       : [],
+  image: '',
+  imageWidth: 60,
 });
 export const emptyQuestion = (kind: QuestionKind = 'text'): ExamQuestion => ({...emptyNode(kind), children: []});
 export const emptyBranch = (kind: QuestionKind = 'text'): ExamBranch => ({...emptyNode(kind), children: []});
@@ -138,7 +155,14 @@ export const defaultExamStyle: ExamStyle = {
   language: 'ar',
   showMarks: true,
   showTotal: true,
+  questionSuffix: ':',
+  branchSuffix: '-',
+  pointSuffix: '-',
+  digits: 'auto',
 };
+// The paper's digits: its own choice, or the platform setting (English papers default to Latin digits).
+export const paperDigits = (style: ExamStyle, platform: 'arab' | 'latn'): 'arab' | 'latn' =>
+  style.digits !== 'auto' ? style.digits : style.language === 'en' ? 'latn' : platform;
 // A new paper, its header filled from the workspace (school, class, subject and year).
 export function newExam(info: {school: string; className: string; subject: string; year: string}): ExamDocument {
   return {
@@ -180,20 +204,24 @@ const arabicOrdinals = [
 ];
 const abjad = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي', 'ك', 'ل', 'م', 'ن', 'س', 'ع', 'ف', 'ص', 'ق', 'ر'];
 const latin = 'abcdefghijklmnopqrst'.split('');
-const arabicDigits = (n: number) => n.toLocaleString('ar-IQ');
+const numberIn = (n: number, style: ExamStyle) =>
+  (style.digits === 'latn' || (style.digits === 'auto' && style.language === 'en')
+    ? n
+    : n.toLocaleString('ar-IQ')
+  ).toString();
 const pick = (list: string[], i: number) => list[i] ?? String(i + 1);
 
 export function questionLabel(i: number, style: ExamStyle) {
   if (style.language === 'en') return style.questionNumbering === 'words' ? `Question ${i + 1}` : `Q${i + 1}`;
-  return style.questionNumbering === 'words' ? `السؤال ${pick(arabicOrdinals, i)}` : `س${arabicDigits(i + 1)}`;
+  return style.questionNumbering === 'words' ? `السؤال ${pick(arabicOrdinals, i)}` : `س${numberIn(i + 1, style)}`;
 }
 export function branchLabel(i: number, style: ExamStyle) {
-  if (style.branchNumbering === 'numbers') return style.language === 'en' ? `${i + 1}` : arabicDigits(i + 1);
+  if (style.branchNumbering === 'numbers') return numberIn(i + 1, style);
   return style.branchNumbering === 'latin' || style.language === 'en' ? pick(latin, i) : pick(abjad, i);
 }
 export function pointLabel(i: number, style: ExamStyle) {
   if (style.pointNumbering === 'abjad') return style.language === 'en' ? pick(latin, i) : pick(abjad, i);
-  return style.pointNumbering === 'arabic' && style.language === 'ar' ? arabicDigits(i + 1) : String(i + 1);
+  return numberIn(i + 1, style);
 }
 export const optionLabel = (i: number, style: ExamStyle) => (style.language === 'en' ? pick(latin, i) : pick(abjad, i));
 
@@ -212,7 +240,9 @@ export const marksText = (m: number, style: ExamStyle) =>
     ? `(${m} ${m === 1 ? 'mark' : 'marks'})`
     : m === 2
       ? '(درجتان)'
-      : `(${arabicDigits(m)} ${marksWord(m)})`;
+      : `(${numberIn(m, style)} ${marksWord(m)})`;
 
 // Turns «...» or «___» in fill-in text into a long blank line.
 export const blankParts = (text: string) => text.split(/(?:\.{3,}|…+|_{3,})/);
+
+export const examNumber = numberIn;

@@ -20,7 +20,9 @@
     "db:configure-rollover": "node --env-file=.env.local scripts/configure-rollover.mjs",
     "db:migrate": "node --env-file=.env.local scripts/migrate.mjs",
     "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
-    "setup:check": "node scripts/check-setup.mjs"
+    "setup:check": "node scripts/check-setup.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@fontsource/cairo": "5.3.0",
@@ -55,6 +57,7 @@
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.0",
     "fake-indexeddb": "6.2.5",
+    "prettier": "3.6.2",
     "tailwindcss": "4.3.3",
     "typescript": "6.0.3",
     "vitest": "5.0.3"

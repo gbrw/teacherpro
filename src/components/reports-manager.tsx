@@ -1,69 +1,587 @@
 'use client';
-import {requireReportFeatures,type Entitlements} from '@/domain/billing';
+import {requireReportFeatures, type Entitlements} from '@/domain/billing';
 import {useState} from 'react';
-import {Download,Printer,RefreshCw,BarChart3} from 'lucide-react';
-import {buildReport,displayReportCell,reportKinds,reportNames,type ReportDocument,type ReportOptions,type ReportSnapshot} from '@/domain/reports';
-import {reportCsv,reportXlsx} from '@/lib/report-files';
+import {Download, Printer, RefreshCw, BarChart3} from 'lucide-react';
+import {
+  buildReport,
+  displayReportCell,
+  reportKinds,
+  reportNames,
+  type ReportDocument,
+  type ReportOptions,
+  type ReportSnapshot,
+} from '@/domain/reports';
+import {reportCsv, reportXlsx} from '@/lib/report-files';
 import {downloadFile} from '@/lib/student-files';
 import {ar} from '@/i18n/ar';
 
-const field='min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm';
-function ReportCharts({doc}:{doc:ReportDocument}){
- const columns=doc.tables.find(t=>t.title==='مقارنة أعمدة الدرجات والفصول');const yearly=doc.tables.find(t=>t.title==='إحصائيات الصفوف والمواد');
- const metrics=[...doc.metrics.filter(m=>m.suffix==='%'),...(columns?.rows??[]).map(r=>({label:`${ar.reportNormalizedAverage} · ${r[0]}`,value:r[4] as number|null,suffix:' / 100'})),...(yearly?.rows??[]).map(r=>({label:`${r[0]} · ${r[1]} · ${ar.reportFinalAverage}`,value:r[7] as number|null,suffix:' / 100'}))];
- return <div className="report-charts panel p-5"><h2 className="mb-4 flex items-center gap-2 text-sm font-bold"><BarChart3 className="size-4"/>{ar.reportChart}</h2><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{metrics.map((m,i)=><div key={i}><p className="mb-2 flex justify-between gap-3 text-xs"><span>{m.label}</span><b className="shrink-0">{displayReportCell(m.value)}{m.value===null?'':m.suffix}</b></p><div role="meter" aria-label={m.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={m.value??undefined} aria-valuetext={m.value===null?ar.reportMissing:undefined} className="h-3 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{width:`${m.value??0}%`}}/></div></div>)}</div>{!metrics.length&&<p className="text-xs text-muted-foreground">{ar.reportChartHint}</p>}</div>;
+const field = 'min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm';
+function ReportCharts({doc}: {doc: ReportDocument}) {
+  const columns = doc.tables.find(t => t.title === 'مقارنة أعمدة الدرجات والفصول');
+  const yearly = doc.tables.find(t => t.title === 'إحصائيات الصفوف والمواد');
+  const metrics = [
+    ...doc.metrics.filter(m => m.suffix === '%'),
+    ...(columns?.rows ?? []).map(r => ({
+      label: `${ar.reportNormalizedAverage} · ${r[0]}`,
+      value: r[4] as number | null,
+      suffix: ' / 100',
+    })),
+    ...(yearly?.rows ?? []).map(r => ({
+      label: `${r[0]} · ${r[1]} · ${ar.reportFinalAverage}`,
+      value: r[7] as number | null,
+      suffix: ' / 100',
+    })),
+  ];
+  return (
+    <div className="report-charts panel p-5">
+      <h2 className="mb-4 flex items-center gap-2 text-sm font-bold">
+        <BarChart3 className="size-4" />
+        {ar.reportChart}
+      </h2>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {metrics.map((m, i) => (
+          <div key={i}>
+            <p className="mb-2 flex justify-between gap-3 text-xs">
+              <span>{m.label}</span>
+              <b className="shrink-0">
+                {displayReportCell(m.value)}
+                {m.value === null ? '' : m.suffix}
+              </b>
+            </p>
+            <div
+              role="meter"
+              aria-label={m.label}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={m.value ?? undefined}
+              aria-valuetext={m.value === null ? ar.reportMissing : undefined}
+              className="h-3 overflow-hidden rounded-full bg-muted"
+            >
+              <div className="h-full rounded-full bg-primary" style={{width: `${m.value ?? 0}%`}} />
+            </div>
+          </div>
+        ))}
+      </div>
+      {!metrics.length && <p className="text-xs text-muted-foreground">{ar.reportChartHint}</p>}
+    </div>
+  );
 }
-function ReportView({doc}:{doc:ReportDocument}){return <section id="report-print" className="panel report-paper p-5 sm:p-8" aria-label={ar.reportPreview}>
- <style>{`@media print {@page {size:A4 ${doc.orientation};margin:12mm;} .workspace-shell{padding:0!important;} .workspace-shell>aside,.workspace-shell>header,.report-controls,.report-charts{display:none!important;} main{padding:0!important;max-width:none!important;} body{background:white!important;color:black!important;} .report-paper{border:0;border-radius:0;padding:0!important;background:white!important;color:black!important;} .report-table-wrap{overflow:visible!important;} .report-paper table{width:100%;table-layout:fixed;font-size:8pt;} .report-paper th,.report-paper td{padding:3px!important;overflow-wrap:anywhere;border:1px solid #bbb;} .report-paper thead{display:table-header-group;} .report-paper tr{break-inside:avoid;} .report-paper h2,.report-paper h3{break-after:avoid;} .report-paper .report-table{break-inside:auto;} .report-paper .report-metadata{font-size:9pt;margin:10px 0!important;gap:6px!important;} .report-paper .report-table{margin:12px 0!important;} .report-paper h2{font-size:18pt;} .report-paper h3{margin-bottom:6px!important;} .report-paper .report-metrics{margin:10px 0!important;gap:8px 16px!important;font-size:9pt;} .report-paper .report-notes{font-size:8pt;line-height:1.6;} .report-paper .report-signatures{margin-top:12px!important;padding-top:8px!important;} .report-paper .report-signatures{break-inside:avoid;} .report-paper .text-muted-foreground{color:#333!important;} }`}</style>
- {doc.header&&<p className="mb-3 whitespace-pre-wrap text-center text-sm">{doc.header}</p>}<h2 className="text-center text-2xl font-bold">{doc.title}</h2>
- <dl className="report-metadata my-6 grid gap-3 text-sm sm:grid-cols-2">{doc.metadata.map(([label,value])=><div key={label} className="flex gap-2"><dt className="font-bold">{label}:</dt><dd><bdi dir={/^[0-9]/.test(value)?'ltr':'auto'}>{value}</bdi></dd></div>)}<div className="flex gap-2"><dt className="font-bold">{ar.reportTeacher}:</dt><dd>{doc.teacher||'—'}</dd></div><div className="flex gap-2"><dt className="font-bold">{ar.reportGenerated}:</dt><dd><bdi>{new Date(doc.generatedAt).toLocaleString('ar-IQ',{timeZone:'Asia/Baghdad'})}</bdi></dd></div></dl>
- {doc.metrics.length>0&&<dl className="report-metrics my-5 flex flex-wrap gap-x-6 gap-y-3 text-sm">{doc.metrics.map(m=><div key={m.label}><dt className="inline">{m.label}: </dt><dd className="inline font-bold">{displayReportCell(m.value)}{m.value!==null?m.suffix:''}</dd></div>)}</dl>}
- {doc.tables.map((t,i)=><div className="report-table my-7" key={i}><h3 className="mb-3 text-base font-bold">{t.title}</h3>{!t.rows.length?<p className="py-4 text-sm text-muted-foreground">{ar.reportEmpty}</p>:<div tabIndex={0} role="region" aria-label={t.title} className="report-table-wrap overflow-x-auto rounded-xl border border-border"><table className="w-full text-right text-xs" aria-label={t.title}><thead className="bg-muted"><tr>{t.columns.map((c,j)=><th key={j} scope="col" className="min-w-20 px-3 py-4 font-bold">{c}</th>)}</tr></thead><tbody>{t.rows.map((row,j)=><tr key={j} className="border-t border-border">{row.map((v,k)=><td key={k} className="px-3 py-3">{displayReportCell(v)}</td>)}</tr>)}</tbody></table></div>}</div>)}
- <div className="report-notes space-y-2 text-xs leading-6 text-muted-foreground">{doc.notes.map(n=><p key={n}>{n}</p>)}</div><div className="report-signatures mt-8 grid grid-cols-2 gap-8 border-t border-border pt-5 text-sm"><p>{ar.reportTeacher}: {doc.teacher||'________________'}</p><p>{ar.reportSignature}: {doc.signature||'________________'}</p></div>{doc.footer&&<p className="mt-6 whitespace-pre-wrap text-center text-sm">{doc.footer}</p>}
- </section>;}
-export function ReportsManager({initial,demo=false,teacher='',generatedAt,initialEntitlements}:{initial:ReportSnapshot;demo?:boolean;teacher?:string;generatedAt:string;initialEntitlements?:Entitlements}){
- const[entitlements,setEntitlements]=useState(initialEntitlements);const[state,setState]=useState(initial);const a=state.grades.roster.academic,ws=a.workspace;
- const start=a.years.find(y=>y.isCurrent)??a.years[0],firstClass=a.classes.find(c=>c.yearId===start.id&&!c.archived);
- const[options,setOptions]=useState<ReportOptions>({kind:'grades',yearId:start.id,classId:firstClass?.id??null,sectionId:null,bookId:state.grades.books.find(b=>b.yearId===start.id&&b.classId===firstClass?.id)?.id??null,studentId:null,from:start.startsOn,to:start.endsOn,includeInactive:false,header:'',footer:'',teacher:teacher||(demo?'مدرّس تجريبي':''),signature:'',orientation:'landscape'});
- const[stamp,setStamp]=useState(generatedAt),[error,setError]=useState(''),[busy,setBusy]=useState(false),[printDoc,setPrintDoc]=useState<ReportDocument|null>(null);
- const update=(patch:Partial<ReportOptions>)=>{setOptions(o=>({...o,...patch}));setPrintDoc(null);setError('');};
- const year=a.years.find(y=>y.id===options.yearId)!,classes=a.classes.filter(c=>c.yearId===options.yearId),sections=a.sections.filter(s=>s.classId===options.classId),books=state.grades.books.filter(b=>b.yearId===options.yearId&&(!options.classId||b.classId===options.classId));
- const students=state.grades.roster.students.filter(st=>state.grades.roster.enrollments.some(e=>e.studentId===st.id&&e.yearId===options.yearId&&(!options.classId||e.classId===options.classId)&&(!options.sectionId||e.sectionId===options.sectionId)));
- let doc:ReportDocument|null=null;try{doc=printDoc??buildReport(state,options,stamp);}catch{/* Incomplete scope is represented by the prompt below. */}
- async function refresh(){if(demo){setStamp(new Date().toISOString());return;}setBusy(true);setError('');try{const r=await fetch(`/api/reports?workspace=${ws.id}`,{cache:'no-store'});if(!r.ok)throw new Error();const body=await r.json();setState(body.state);setEntitlements(body.entitlements);setPrintDoc(null);setStamp(new Date().toISOString());}catch{setError(ar.servicesUnavailable);}finally{setBusy(false);}}
- async function exportReport(format:'csv'|'xlsx'|'print'){
-  if(!doc)return;if(!demo){try{if(!entitlements)throw new Error();requireReportFeatures(entitlements,format,options.kind);}catch{setError('هذه الميزة غير متاحة ضمن الباقة الحالية. راجع صفحة الاشتراك.');return;}}setBusy(true);setError('');try{
-   let document=buildReport(state,options,new Date().toISOString());
-   if(demo){if(format==='csv')downloadFile(reportCsv(document),'teacherpro-report.csv','text/csv;charset=utf-8');if(format==='xlsx')downloadFile((await reportXlsx(document)).buffer as ArrayBuffer,'teacherpro-report.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');}
-   else{const r=await fetch('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({workspaceId:ws.id,workspaceVersion:ws.version,format,options})});if(!r.ok){const body=await r.json();throw new Error(body.error?.code);}if(format==='print')document=(await r.json()).document;else downloadFile(await r.blob(),`teacherpro-report.${format}`,r.headers.get('content-type')??'application/octet-stream');}
-   if(format==='print'){setPrintDoc(document);await documentFontsReady();await new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));window.print();}
-  }catch(e){setError(e instanceof Error&&e.message==='VERSION_CONFLICT'?ar.reportStale:e instanceof Error&&['SUBSCRIPTION_READ_ONLY','FEATURE_NOT_ENABLED'].includes(e.message)?ar.reportReadOnly:ar.reportExportError);}finally{setBusy(false);}
- }
- function setYear(id:string){const y=a.years.find(y=>y.id===id)!,c=a.classes.find(c=>c.yearId===id&&!c.archived),b=state.grades.books.find(b=>b.yearId===id&&b.classId===c?.id);update({yearId:id,classId:c?.id??null,sectionId:null,bookId:b?.id??null,studentId:null,from:y.startsOn,to:y.endsOn});}
- function setClass(id:string){update({classId:id||null,sectionId:null,studentId:null,bookId:state.grades.books.find(b=>b.yearId===options.yearId&&(!id||b.classId===id))?.id??null});}
- return <div className="reports-manager space-y-6"><div className="report-controls"><h1 className="text-2xl font-bold">{ar.reports}</h1><p className="mt-2 text-sm leading-7 text-muted-foreground">{ar.reportsDescription}</p>{demo&&<p className="mt-2 text-xs text-muted-foreground">{ar.reportDemoHint}</p>}</div>
- <div className="report-controls panel grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
-  <label className="field"><span>{ar.reportType}</span><select className={field} value={options.kind} onChange={e=>{const kind=e.target.value as ReportOptions['kind'];update({kind,bookId:['attendance','monthly','year','student','results'].includes(kind)?null:options.bookId,studentId:kind==='student'?students[0]?.id??null:options.studentId});}}>{reportKinds.map(k=><option key={k} value={k} disabled={!demo&&(['student','monthly','results','year','official'].includes(k)?!entitlements?.features.advanced_reports:k==='passFail'?!entitlements?.features.advanced_analytics:false)}>{reportNames[k]}</option>)}</select></label>
-  <label className="field"><span>{ar.years}</span><select className={field} value={options.yearId} onChange={e=>setYear(e.target.value)}>{a.years.map(y=><option key={y.id} value={y.id}>{y.name}</option>)}</select></label>
-  <label className="field"><span>{ar.sourceClass}</span><select className={field} value={options.classId??''} onChange={e=>setClass(e.target.value)}><option value="">{ar.reportAllClasses}</option>{classes.map(c=><option key={c.id} value={c.id}>{c.name}{c.archived?' (مؤرشف)':''}</option>)}</select></label>
-  <label className="field"><span>{ar.sourceSection}</span><select className={field} value={options.sectionId??''} onChange={e=>update({sectionId:e.target.value||null,studentId:null})}><option value="">{ar.reportAllSections}</option>{sections.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-  <label className="field"><span>{ar.reportBook}</span><select className={field} value={options.bookId??''} onChange={e=>update({bookId:e.target.value||null})}><option value="">{ar.reportAllSubjects}</option>{books.map(b=><option key={b.id} value={b.id}>{a.subjects.find(s=>s.id===b.subjectId)?.name} · {a.classes.find(c=>c.id===b.classId)?.name}</option>)}</select></label>
-  {options.kind==='student'&&<label className="field"><span>{ar.reportStudent}</span><select className={field} value={options.studentId??''} onChange={e=>update({studentId:e.target.value||null})}><option value="">{ar.reportChooseStudent}</option>{students.map(s=><option key={s.id} value={s.id}>{s.name} · {s.code}</option>)}</select></label>}
-  <label className="field"><span>{ar.periodFrom}</span><input type="date" className={field} min={year.startsOn} max={year.endsOn} value={options.from} onChange={e=>update({from:e.target.value})}/></label><label className="field"><span>{ar.periodTo}</span><input type="date" className={field} min={year.startsOn} max={year.endsOn} value={options.to} onChange={e=>update({to:e.target.value})}/></label>
-  <label className="field"><span>{ar.reportOrientation}</span><select className={field} value={options.orientation} onChange={e=>update({orientation:e.target.value as ReportOptions['orientation']})}><option value="portrait">{ar.reportPortrait}</option><option value="landscape">{ar.reportLandscape}</option></select></label>
-  <label className="field"><span>{ar.reportHeader}</span><textarea className={field+' py-2'} maxLength={300} value={options.header} onChange={e=>update({header:e.target.value})}/></label><label className="field"><span>{ar.reportFooter}</span><textarea className={field+' py-2'} maxLength={300} value={options.footer} onChange={e=>update({footer:e.target.value})}/></label>
-  <label className="field"><span>{ar.reportTeacher}</span><input className={field} maxLength={100} value={options.teacher} onChange={e=>update({teacher:e.target.value})}/></label><label className="field"><span>{ar.reportSignature}</span><input className={field} maxLength={100} value={options.signature} onChange={e=>update({signature:e.target.value})}/></label>
-  {['attendance','monthly','student','year'].includes(options.kind)&&<label className="field"><span>{ar.reportAbsenceLimit}</span><input className={field} type="number" min={1} max={100} step={1} placeholder={ar.reportAbsenceLimitOff} value={options.absenceLimit??''} onChange={e=>update({absenceLimit:e.target.value===''?null:Math.min(100,Math.max(1,Math.trunc(Number(e.target.value))))})}/></label>}
-  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={options.includeInactive} onChange={e=>update({includeInactive:e.target.checked})}/>{ar.reportIncludeInactive}</label>
- </div>
- <div className="report-controls flex flex-wrap gap-3"><button className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm text-white disabled:opacity-50" disabled={busy||!doc||(!demo&&!entitlements?.features.export_pdf)} onClick={()=>exportReport('print')}><Printer className="size-4"/>{ar.reportPrint}</button>{(['xlsx','csv'] as const).map(format=><button key={format} className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm disabled:opacity-50" disabled={busy||!doc||(!demo&&!entitlements?.features.export_excel)} onClick={()=>exportReport(format)}><Download className="size-4"/>{format==='xlsx'?ar.reportExcel:ar.reportCsv}</button>)}<button className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm" disabled={busy} onClick={refresh}><RefreshCw className="size-4"/>{ar.reportRefresh}</button></div>
- {error&&<p className="report-controls text-sm text-red-600" role="alert">{error}</p>}<p className="report-controls text-xs leading-6 text-muted-foreground">{ar.reportPrintHint}</p>
- {!doc?<p className="report-controls panel p-6 text-sm" role="status">{ar.reportScopeHint}</p>:<>{(demo||entitlements?.features.advanced_analytics)&&<ReportCharts doc={doc}/>}<ReportView doc={doc}/></>}
- </div>;
+function ReportView({doc}: {doc: ReportDocument}) {
+  return (
+    <section id="report-print" className="panel report-paper p-5 sm:p-8" aria-label={ar.reportPreview}>
+      <style>{`@media print {@page {size:A4 ${doc.orientation};margin:12mm;} .workspace-shell{padding:0!important;} .workspace-shell>aside,.workspace-shell>header,.report-controls,.report-charts{display:none!important;} main{padding:0!important;max-width:none!important;} body{background:white!important;color:black!important;} .report-paper{border:0;border-radius:0;padding:0!important;background:white!important;color:black!important;} .report-table-wrap{overflow:visible!important;} .report-paper table{width:100%;table-layout:fixed;font-size:8pt;} .report-paper th,.report-paper td{padding:3px!important;overflow-wrap:anywhere;border:1px solid #bbb;} .report-paper thead{display:table-header-group;} .report-paper tr{break-inside:avoid;} .report-paper h2,.report-paper h3{break-after:avoid;} .report-paper .report-table{break-inside:auto;} .report-paper .report-metadata{font-size:9pt;margin:10px 0!important;gap:6px!important;} .report-paper .report-table{margin:12px 0!important;} .report-paper h2{font-size:18pt;} .report-paper h3{margin-bottom:6px!important;} .report-paper .report-metrics{margin:10px 0!important;gap:8px 16px!important;font-size:9pt;} .report-paper .report-notes{font-size:8pt;line-height:1.6;} .report-paper .report-signatures{margin-top:12px!important;padding-top:8px!important;} .report-paper .report-signatures{break-inside:avoid;} .report-paper .text-muted-foreground{color:#333!important;} }`}</style>
+      {doc.header && <p className="mb-3 whitespace-pre-wrap text-center text-sm">{doc.header}</p>}
+      <h2 className="text-center text-2xl font-bold">{doc.title}</h2>
+      <dl className="report-metadata my-6 grid gap-3 text-sm sm:grid-cols-2">
+        {doc.metadata.map(([label, value]) => (
+          <div key={label} className="flex gap-2">
+            <dt className="font-bold">{label}:</dt>
+            <dd>
+              <bdi dir={/^[0-9]/.test(value) ? 'ltr' : 'auto'}>{value}</bdi>
+            </dd>
+          </div>
+        ))}
+        <div className="flex gap-2">
+          <dt className="font-bold">{ar.reportTeacher}:</dt>
+          <dd>{doc.teacher || '—'}</dd>
+        </div>
+        <div className="flex gap-2">
+          <dt className="font-bold">{ar.reportGenerated}:</dt>
+          <dd>
+            <bdi>{new Date(doc.generatedAt).toLocaleString('ar-IQ', {timeZone: 'Asia/Baghdad'})}</bdi>
+          </dd>
+        </div>
+      </dl>
+      {doc.metrics.length > 0 && (
+        <dl className="report-metrics my-5 flex flex-wrap gap-x-6 gap-y-3 text-sm">
+          {doc.metrics.map(m => (
+            <div key={m.label}>
+              <dt className="inline">{m.label}: </dt>
+              <dd className="inline font-bold">
+                {displayReportCell(m.value)}
+                {m.value !== null ? m.suffix : ''}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {doc.tables.map((t, i) => (
+        <div className="report-table my-7" key={i}>
+          <h3 className="mb-3 text-base font-bold">{t.title}</h3>
+          {!t.rows.length ? (
+            <p className="py-4 text-sm text-muted-foreground">{ar.reportEmpty}</p>
+          ) : (
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label={t.title}
+              className="report-table-wrap overflow-x-auto rounded-xl border border-border"
+            >
+              <table className="w-full text-right text-xs" aria-label={t.title}>
+                <thead className="bg-muted">
+                  <tr>
+                    {t.columns.map((c, j) => (
+                      <th key={j} scope="col" className="min-w-20 px-3 py-4 font-bold">
+                        {c}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {t.rows.map((row, j) => (
+                    <tr key={j} className="border-t border-border">
+                      {row.map((v, k) => (
+                        <td key={k} className="px-3 py-3">
+                          {displayReportCell(v)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ))}
+      <div className="report-notes space-y-2 text-xs leading-6 text-muted-foreground">
+        {doc.notes.map(n => (
+          <p key={n}>{n}</p>
+        ))}
+      </div>
+      <div className="report-signatures mt-8 grid grid-cols-2 gap-8 border-t border-border pt-5 text-sm">
+        <p>
+          {ar.reportTeacher}: {doc.teacher || '________________'}
+        </p>
+        <p>
+          {ar.reportSignature}: {doc.signature || '________________'}
+        </p>
+      </div>
+      {doc.footer && <p className="mt-6 whitespace-pre-wrap text-center text-sm">{doc.footer}</p>}
+    </section>
+  );
 }
-async function documentFontsReady(){await document.fonts.ready;}
-
-
-
-
-
+export function ReportsManager({
+  initial,
+  demo = false,
+  teacher = '',
+  generatedAt,
+  initialEntitlements,
+}: {
+  initial: ReportSnapshot;
+  demo?: boolean;
+  teacher?: string;
+  generatedAt: string;
+  initialEntitlements?: Entitlements;
+}) {
+  const [entitlements, setEntitlements] = useState(initialEntitlements);
+  const [state, setState] = useState(initial);
+  const a = state.grades.roster.academic,
+    ws = a.workspace;
+  const start = a.years.find(y => y.isCurrent) ?? a.years[0],
+    firstClass = a.classes.find(c => c.yearId === start.id && !c.archived);
+  const [options, setOptions] = useState<ReportOptions>({
+    kind: 'grades',
+    yearId: start.id,
+    classId: firstClass?.id ?? null,
+    sectionId: null,
+    bookId: state.grades.books.find(b => b.yearId === start.id && b.classId === firstClass?.id)?.id ?? null,
+    studentId: null,
+    from: start.startsOn,
+    to: start.endsOn,
+    includeInactive: false,
+    header: '',
+    footer: '',
+    teacher: teacher || (demo ? 'مدرّس تجريبي' : ''),
+    signature: '',
+    orientation: 'landscape',
+  });
+  const [stamp, setStamp] = useState(generatedAt),
+    [error, setError] = useState(''),
+    [busy, setBusy] = useState(false),
+    [printDoc, setPrintDoc] = useState<ReportDocument | null>(null);
+  const update = (patch: Partial<ReportOptions>) => {
+    setOptions(o => ({...o, ...patch}));
+    setPrintDoc(null);
+    setError('');
+  };
+  const year = a.years.find(y => y.id === options.yearId)!,
+    classes = a.classes.filter(c => c.yearId === options.yearId),
+    sections = a.sections.filter(s => s.classId === options.classId),
+    books = state.grades.books.filter(
+      b => b.yearId === options.yearId && (!options.classId || b.classId === options.classId)
+    );
+  const students = state.grades.roster.students.filter(st =>
+    state.grades.roster.enrollments.some(
+      e =>
+        e.studentId === st.id &&
+        e.yearId === options.yearId &&
+        (!options.classId || e.classId === options.classId) &&
+        (!options.sectionId || e.sectionId === options.sectionId)
+    )
+  );
+  let doc: ReportDocument | null = null;
+  try {
+    doc = printDoc ?? buildReport(state, options, stamp);
+  } catch {
+    /* Incomplete scope is represented by the prompt below. */
+  }
+  async function refresh() {
+    if (demo) {
+      setStamp(new Date().toISOString());
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const r = await fetch(`/api/reports?workspace=${ws.id}`, {cache: 'no-store'});
+      if (!r.ok) throw new Error();
+      const body = await r.json();
+      setState(body.state);
+      setEntitlements(body.entitlements);
+      setPrintDoc(null);
+      setStamp(new Date().toISOString());
+    } catch {
+      setError(ar.servicesUnavailable);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function exportReport(format: 'csv' | 'xlsx' | 'print') {
+    if (!doc) return;
+    if (!demo) {
+      try {
+        if (!entitlements) throw new Error();
+        requireReportFeatures(entitlements, format, options.kind);
+      } catch {
+        setError('هذه الميزة غير متاحة ضمن الباقة الحالية. راجع صفحة الاشتراك.');
+        return;
+      }
+    }
+    setBusy(true);
+    setError('');
+    try {
+      let document = buildReport(state, options, new Date().toISOString());
+      if (demo) {
+        if (format === 'csv') downloadFile(reportCsv(document), 'teacherpro-report.csv', 'text/csv;charset=utf-8');
+        if (format === 'xlsx')
+          downloadFile(
+            (await reportXlsx(document)).buffer as ArrayBuffer,
+            'teacherpro-report.xlsx',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          );
+      } else {
+        const r = await fetch('/api/reports', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({workspaceId: ws.id, workspaceVersion: ws.version, format, options}),
+        });
+        if (!r.ok) {
+          const body = await r.json();
+          throw new Error(body.error?.code);
+        }
+        if (format === 'print') document = (await r.json()).document;
+        else
+          downloadFile(
+            await r.blob(),
+            `teacherpro-report.${format}`,
+            r.headers.get('content-type') ?? 'application/octet-stream'
+          );
+      }
+      if (format === 'print') {
+        setPrintDoc(document);
+        await documentFontsReady();
+        await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+        window.print();
+      }
+    } catch (e) {
+      setError(
+        e instanceof Error && e.message === 'VERSION_CONFLICT'
+          ? ar.reportStale
+          : e instanceof Error && ['SUBSCRIPTION_READ_ONLY', 'FEATURE_NOT_ENABLED'].includes(e.message)
+            ? ar.reportReadOnly
+            : ar.reportExportError
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  function setYear(id: string) {
+    const y = a.years.find(y => y.id === id)!,
+      c = a.classes.find(c => c.yearId === id && !c.archived),
+      b = state.grades.books.find(b => b.yearId === id && b.classId === c?.id);
+    update({
+      yearId: id,
+      classId: c?.id ?? null,
+      sectionId: null,
+      bookId: b?.id ?? null,
+      studentId: null,
+      from: y.startsOn,
+      to: y.endsOn,
+    });
+  }
+  function setClass(id: string) {
+    update({
+      classId: id || null,
+      sectionId: null,
+      studentId: null,
+      bookId: state.grades.books.find(b => b.yearId === options.yearId && (!id || b.classId === id))?.id ?? null,
+    });
+  }
+  return (
+    <div className="reports-manager space-y-6">
+      <div className="report-controls">
+        <h1 className="text-2xl font-bold">{ar.reports}</h1>
+        <p className="mt-2 text-sm leading-7 text-muted-foreground">{ar.reportsDescription}</p>
+        {demo && <p className="mt-2 text-xs text-muted-foreground">{ar.reportDemoHint}</p>}
+      </div>
+      <div className="report-controls panel grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+        <label className="field">
+          <span>{ar.reportType}</span>
+          <select
+            className={field}
+            value={options.kind}
+            onChange={e => {
+              const kind = e.target.value as ReportOptions['kind'];
+              update({
+                kind,
+                bookId: ['attendance', 'monthly', 'year', 'student', 'results'].includes(kind) ? null : options.bookId,
+                studentId: kind === 'student' ? (students[0]?.id ?? null) : options.studentId,
+              });
+            }}
+          >
+            {reportKinds.map(k => (
+              <option
+                key={k}
+                value={k}
+                disabled={
+                  !demo &&
+                  (['student', 'monthly', 'results', 'year', 'official'].includes(k)
+                    ? !entitlements?.features.advanced_reports
+                    : k === 'passFail'
+                      ? !entitlements?.features.advanced_analytics
+                      : false)
+                }
+              >
+                {reportNames[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{ar.years}</span>
+          <select className={field} value={options.yearId} onChange={e => setYear(e.target.value)}>
+            {a.years.map(y => (
+              <option key={y.id} value={y.id}>
+                {y.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{ar.sourceClass}</span>
+          <select className={field} value={options.classId ?? ''} onChange={e => setClass(e.target.value)}>
+            <option value="">{ar.reportAllClasses}</option>
+            {classes.map(c => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+                {c.archived ? ' (مؤرشف)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{ar.sourceSection}</span>
+          <select
+            className={field}
+            value={options.sectionId ?? ''}
+            onChange={e => update({sectionId: e.target.value || null, studentId: null})}
+          >
+            <option value="">{ar.reportAllSections}</option>
+            {sections.map(s => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{ar.reportBook}</span>
+          <select
+            className={field}
+            value={options.bookId ?? ''}
+            onChange={e => update({bookId: e.target.value || null})}
+          >
+            <option value="">{ar.reportAllSubjects}</option>
+            {books.map(b => (
+              <option key={b.id} value={b.id}>
+                {a.subjects.find(s => s.id === b.subjectId)?.name} · {a.classes.find(c => c.id === b.classId)?.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {options.kind === 'student' && (
+          <label className="field">
+            <span>{ar.reportStudent}</span>
+            <select
+              className={field}
+              value={options.studentId ?? ''}
+              onChange={e => update({studentId: e.target.value || null})}
+            >
+              <option value="">{ar.reportChooseStudent}</option>
+              {students.map(s => (
+                <option key={s.id} value={s.id}>
+                  {s.name} · {s.code}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="field">
+          <span>{ar.periodFrom}</span>
+          <input
+            type="date"
+            className={field}
+            min={year.startsOn}
+            max={year.endsOn}
+            value={options.from}
+            onChange={e => update({from: e.target.value})}
+          />
+        </label>
+        <label className="field">
+          <span>{ar.periodTo}</span>
+          <input
+            type="date"
+            className={field}
+            min={year.startsOn}
+            max={year.endsOn}
+            value={options.to}
+            onChange={e => update({to: e.target.value})}
+          />
+        </label>
+        <label className="field">
+          <span>{ar.reportOrientation}</span>
+          <select
+            className={field}
+            value={options.orientation}
+            onChange={e => update({orientation: e.target.value as ReportOptions['orientation']})}
+          >
+            <option value="portrait">{ar.reportPortrait}</option>
+            <option value="landscape">{ar.reportLandscape}</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>{ar.reportHeader}</span>
+          <textarea
+            className={field + ' py-2'}
+            maxLength={300}
+            value={options.header}
+            onChange={e => update({header: e.target.value})}
+          />
+        </label>
+        <label className="field">
+          <span>{ar.reportFooter}</span>
+          <textarea
+            className={field + ' py-2'}
+            maxLength={300}
+            value={options.footer}
+            onChange={e => update({footer: e.target.value})}
+          />
+        </label>
+        <label className="field">
+          <span>{ar.reportTeacher}</span>
+          <input
+            className={field}
+            maxLength={100}
+            value={options.teacher}
+            onChange={e => update({teacher: e.target.value})}
+          />
+        </label>
+        <label className="field">
+          <span>{ar.reportSignature}</span>
+          <input
+            className={field}
+            maxLength={100}
+            value={options.signature}
+            onChange={e => update({signature: e.target.value})}
+          />
+        </label>
+        {['attendance', 'monthly', 'student', 'year'].includes(options.kind) && (
+          <label className="field">
+            <span>{ar.reportAbsenceLimit}</span>
+            <input
+              className={field}
+              type="number"
+              min={1}
+              max={100}
+              step={1}
+              placeholder={ar.reportAbsenceLimitOff}
+              value={options.absenceLimit ?? ''}
+              onChange={e =>
+                update({
+                  absenceLimit:
+                    e.target.value === '' ? null : Math.min(100, Math.max(1, Math.trunc(Number(e.target.value)))),
+                })
+              }
+            />
+          </label>
+        )}
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={options.includeInactive}
+            onChange={e => update({includeInactive: e.target.checked})}
+          />
+          {ar.reportIncludeInactive}
+        </label>
+      </div>
+      <div className="report-controls flex flex-wrap gap-3">
+        <button
+          className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm text-white disabled:opacity-50"
+          disabled={busy || !doc || (!demo && !entitlements?.features.export_pdf)}
+          onClick={() => exportReport('print')}
+        >
+          <Printer className="size-4" />
+          {ar.reportPrint}
+        </button>
+        {(['xlsx', 'csv'] as const).map(format => (
+          <button
+            key={format}
+            className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm disabled:opacity-50"
+            disabled={busy || !doc || (!demo && !entitlements?.features.export_excel)}
+            onClick={() => exportReport(format)}
+          >
+            <Download className="size-4" />
+            {format === 'xlsx' ? ar.reportExcel : ar.reportCsv}
+          </button>
+        ))}
+        <button
+          className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm"
+          disabled={busy}
+          onClick={refresh}
+        >
+          <RefreshCw className="size-4" />
+          {ar.reportRefresh}
+        </button>
+      </div>
+      {error && (
+        <p className="report-controls text-sm text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+      <p className="report-controls text-xs leading-6 text-muted-foreground">{ar.reportPrintHint}</p>
+      {!doc ? (
+        <p className="report-controls panel p-6 text-sm" role="status">
+          {ar.reportScopeHint}
+        </p>
+      ) : (
+        <>
+          {(demo || entitlements?.features.advanced_analytics) && <ReportCharts doc={doc} />}
+          <ReportView doc={doc} />
+        </>
+      )}
+    </div>
+  );
+}
+async function documentFontsReady() {
+  await document.fonts.ready;
+}

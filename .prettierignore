@@ -1,0 +1,10 @@
+# Migrations are checksummed by scripts/migrate.mjs: never reformat them.
+db/migrations/
+*.md
+pnpm-lock.yaml
+public/
+.next/
+.cache/
+node_modules/
+test-results/
+tmp/

@@ -1,71 +1,946 @@
 'use client';
-import {useEffect,useRef,useState,type FormEvent} from 'react';import Link from 'next/link';import {ShieldCheck,Search,RefreshCw,X} from 'lucide-react';
-import {Brand} from './brand';import {ThemeToggle} from './theme-toggle';import {adminAr as a} from '@/i18n/admin-ar';
-import {adminTabs,tabPermission,adminCommandSchema,actionPermission,paymentMethods,type AdminSnapshot,type AdminTab,type AdminRow,type AdminCommand,type AdminPlan,type AdminFlag,type AdminAudit,type AdminUser,type AdminWorkspace,type AdminSubscription} from '@/domain/admin';
-import {featureKeys,featureNames,limitKeys,limitNames,type FeatureKey,type LimitKey} from '@/domain/billing';
+import {useEffect, useRef, useState, type FormEvent} from 'react';
+import Link from 'next/link';
+import {ShieldCheck, Search, RefreshCw, X} from 'lucide-react';
+import {Brand} from './brand';
+import {ThemeToggle} from './theme-toggle';
+import {adminAr as a} from '@/i18n/admin-ar';
+import {
+  adminTabs,
+  tabPermission,
+  adminCommandSchema,
+  actionPermission,
+  paymentMethods,
+  type AdminSnapshot,
+  type AdminTab,
+  type AdminRow,
+  type AdminCommand,
+  type AdminPlan,
+  type AdminFlag,
+  type AdminAudit,
+  type AdminUser,
+  type AdminWorkspace,
+  type AdminSubscription,
+} from '@/domain/admin';
+import {featureKeys, featureNames, limitKeys, limitNames, type FeatureKey, type LimitKey} from '@/domain/billing';
 import {ar} from '@/i18n/ar';
-import {billingPeriods,periodLabels,trialDaysCompatibility} from '@/domain/subscription-policy';
-import {demoAdminSnapshot,mutateDemoAdmin,type AdminDemoData} from '@/demo/admin-fixtures';
+import {billingPeriods, periodLabels, trialDaysCompatibility} from '@/domain/subscription-policy';
+import {demoAdminSnapshot, mutateDemoAdmin, type AdminDemoData} from '@/demo/admin-fixtures';
 
-const field='min-h-11 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm';
-type Editor={action:AdminCommand['action'];row:AdminRow|null;operationId:string;plans?:AdminPlan[]};
-const statuses:Record<string,string>={active:a.active,suspended:a.suspended,archived:a.archived,deleted:a.deleted,deleting:a.deleting,trialing:a.trialing,past_due:a.past_due,canceled:a.canceled,expired:a.expired,creating:a.creating,pending:a.pending,verified:a.verified,failed:a.failed};
-const date=(value:string)=>new Date(value).toLocaleDateString('ar-IQ',{timeZone:'Asia/Baghdad'});
-const number=(value:number)=>value.toLocaleString('ar-IQ');
-function errorMessage(code:string){return ['VERSION_CONFLICT','OPERATION_CONFLICT'].includes(code)?a.conflict:code==='FORBIDDEN'?a.denied:code==='PROTECTED_ADMIN'?a.protectedAdmin:code==='NO_CHANGE'?a.noChange:code==='PLAN_UNAVAILABLE'?a.planUnavailable:['NOT_TRIAL','TRIAL_EXTENSION_LIMIT'].includes(code)?a.notTrial:['INVALID_INPUT','INVALID_CONFIGURATION','INVALID_TRANSITION','DUPLICATE_CODE'].includes(code)?a.invalid:a.error;}
-function AdminEditor({editor,busy,serverError,onSubmit,onClose}:{editor:Editor;busy:boolean;serverError:string;onSubmit:(command:AdminCommand)=>Promise<void>;onClose:()=>void}){
- const dialog=useRef<HTMLDialogElement>(null),plan=editor.row as AdminPlan|null;
- const isPlan=['plan.create','plan.update','trial.configure'].includes(editor.action),isTrial=editor.action==='trial.configure';
- const[name,setName]=useState(isPlan?plan?.name??'':''),[code,setCode]=useState(isPlan?plan?.code??'':''),[price,setPrice]=useState(isPlan&&plan?.priceIqd!==null?String(plan?.priceIqd??''):''),[period,setPeriod]=useState(isPlan&&plan?.periodMonths!==null?String(plan?.periodMonths??''):''),[published,setPublished]=useState(isPlan?plan?.published??false:false),[days,setDays]=useState(''),[planId,setPlanId]=useState(''),[method,setMethod]=useState<typeof paymentMethods[number]>('zain_cash'),[reference,setReference]=useState(''),[confirmName,setConfirmName]=useState(''),[reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false),[error,setError]=useState('');
- const[features,setFeatures]=useState(()=>Object.fromEntries(featureKeys.map(k=>[k,isPlan?plan?.features[k]??false:false])) as Record<FeatureKey,boolean>);
- const[limits,setLimits]=useState(()=>Object.fromEntries(limitKeys.map(k=>[k,isPlan?String(plan?.limits[k]??''):''])) as Record<LimitKey,string>);
- useEffect(()=>{dialog.current?.showModal();},[]);
- async function submit(e:FormEvent){e.preventDefault();const base={operationId:editor.operationId,reason,confirmed},target={targetId:editor.row?.id,baseVersion:editor.row?.version};let raw:unknown;
-  if(editor.action==='plan.create'||editor.action==='plan.update')raw={...base,...(editor.action==='plan.update'?target:{}),action:editor.action,config:{code,name,priceIqd:price===''?null:Number(price),periodMonths:period===''?null:Number(period),published,features,limits:Object.fromEntries(limitKeys.map(k=>[k,limits[k]===''?null:Number(limits[k])]))}};
-  else if(isTrial)raw={...base,...target,action:'trial.configure',name,trialDays:trialDaysCompatibility,features,limits:Object.fromEntries(limitKeys.map(k=>[k,limits[k]===''?null:Number(limits[k])]))};
-  else if(editor.action==='trial.extend')raw={...base,...target,action:editor.action,days:days===''?null:Number(days)};
-  else if(editor.action==='workspace.erase')raw={...base,...target,action:editor.action,confirmName};
-  else if(editor.action==='subscription.activate')raw={...base,...target,action:editor.action,planId,paymentMethod:method,paymentReference:reference};
-  else if(editor.action==='flag.update')raw={...base,...target,action:editor.action,enabled:!(editor.row as AdminFlag).enabled};
-  else raw={...base,...target,action:editor.action,status:(editor.row as AdminUser|AdminWorkspace).status==='active'?'suspended':'active'};
-  const parsed=adminCommandSchema.safeParse(raw);if(!parsed.success||(parsed.data.action==='trial.configure'&&Object.values(parsed.data.limits).some(v=>v<1))){setError(a.invalid);return;}setError('');await onSubmit(parsed.data);
- }
- const title=editor.action==='plan.create'?a.createPlan:editor.action==='trial.extend'?a.extend:editor.action==='subscription.activate'?a.activate:editor.action==='workspace.erase'?a.erase:editor.action==='flag.update'?a.flags[(editor.row as AdminFlag).key]:isPlan?a.edit:(editor.row as AdminUser|AdminWorkspace)?.status==='active'?a.suspend:a.restore;
- return <dialog ref={dialog} aria-label={title} onCancel={e=>{if(busy)e.preventDefault();else onClose();}} className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-0 text-foreground backdrop:bg-black/45"><form onSubmit={submit} className="space-y-5 p-5 sm:p-7"><div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{title}</h2><button type="button" className="icon-button" disabled={busy} aria-label={a.close} onClick={onClose}><X className="size-4"/></button></div>
- <p className="rounded-xl bg-muted p-4 text-sm leading-7">{isTrial?a.trialHint:isPlan?a.planHint:editor.action==='trial.extend'?a.extensionHint:editor.action==='subscription.activate'?a.activateHint:editor.action==='workspace.erase'?a.eraseHint:editor.action==='flag.update'?a.flagsHint:a.suspensionHint}</p>
- {isPlan&&<><div className="grid gap-4 sm:grid-cols-2"><label className="field"><span>{a.name}</span><input className={field} value={name} onChange={e=>setName(e.target.value)} maxLength={100} required/></label><label className="field"><span>{a.code}</span><input className={field} dir="ltr" value={code} onChange={e=>setCode(e.target.value)} disabled={editor.action!=='plan.create'} maxLength={40} required/></label>
- {isTrial?<p className="rounded-xl bg-muted p-4 text-sm">التجربة الأولى: 3 أشهر تقويمية ثابتة من إنشاء المساحة.</p>:<><label className="field"><span>{a.price}</span><input className={field} type="number" min={1} max={100000000} step={1} value={price} onChange={e=>setPrice(e.target.value)} required/></label><label className="field"><span>{a.period}</span><select className={field} value={period} onChange={e=>setPeriod(e.target.value)} required><option value="">اختر مدة الباقة</option>{billingPeriods.map(months=><option key={months} value={months}>{periodLabels[months]}</option>)}</select></label></>}</div>
- <div className="grid gap-4 sm:grid-cols-3">{limitKeys.map(k=><label key={k} className="field"><span>{limitNames[k]}</span><input className={field} type="number" min={isTrial?1:0} max={1000000} step={1} value={limits[k]} onChange={e=>setLimits(s=>({...s,[k]:e.target.value}))} required/></label>)}</div><div className="grid gap-2 sm:grid-cols-2">{featureKeys.map(k=><label key={k} className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={features[k]} onChange={e=>setFeatures(s=>({...s,[k]:e.target.checked}))}/>{featureNames[k]}</label>)}</div>{!isTrial&&<label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={published} onChange={e=>setPublished(e.target.checked)}/>{a.published}</label>}</>}
- {editor.action==='workspace.erase'&&<label className="field"><span>{a.confirmName}: <b>{(editor.row as AdminWorkspace).name}</b></span><input className={field} value={confirmName} onChange={e=>setConfirmName(e.target.value)} required autoComplete="off"/></label>}
- {editor.action==='subscription.activate'&&<div className="grid gap-4 sm:grid-cols-2"><p className="text-sm sm:col-span-2">{(editor.row as AdminSubscription).workspaceName} · <bdi dir="ltr">{(editor.row as AdminSubscription).workspaceId}</bdi></p><label className="field sm:col-span-2"><span>{a.plan}</span><select className={field} value={planId} onChange={e=>setPlanId(e.target.value)} required><option value="">{a.choosePlan}</option>{(editor.plans??[]).filter(p=>p.active&&p.code!=='trial'&&p.priceIqd!==null&&p.periodMonths!==null).map(p=><option key={p.id} value={p.id}>{p.name} · {number(p.priceIqd!)} د.ع{p.name===periodLabels[p.periodMonths!]?'':` · ${periodLabels[p.periodMonths!]}`}</option>)}</select></label><label className="field"><span>{a.paymentMethod}</span><select className={field} value={method} onChange={e=>setMethod(e.target.value as typeof paymentMethods[number])}>{paymentMethods.map(m=><option key={m} value={m}>{a.paymentMethods[m]}</option>)}</select></label><label className="field"><span>{a.paymentReference}</span><input className={field} value={reference} onChange={e=>setReference(e.target.value)} minLength={2} maxLength={100} required/></label></div>}
- {editor.action==='trial.extend'&&<label className="field"><span>{a.extendDays}</span><input className={field} type="number" min={1} max={90} step={1} value={days} onChange={e=>setDays(e.target.value)} required/></label>}
- <label className="field"><span>{a.reason}</span><textarea className={field} value={reason} onChange={e=>setReason(e.target.value)} minLength={5} maxLength={500} required rows={3}/></label><label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} required/>{a.confirmation}</label>{(error||serverError)&&<p role="alert" className="text-sm text-red-600">{error||serverError}</p>}
- <div className="flex flex-wrap gap-3"><button className="btn-primary" type="submit" disabled={busy}>{busy?a.loading:a.save}</button><button className="btn-secondary" type="button" disabled={busy} onClick={onClose}>{a.cancel}</button></div></form></dialog>;
+const field = 'min-h-11 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm';
+type Editor = {action: AdminCommand['action']; row: AdminRow | null; operationId: string; plans?: AdminPlan[]};
+const statuses: Record<string, string> = {
+  active: a.active,
+  suspended: a.suspended,
+  archived: a.archived,
+  deleted: a.deleted,
+  deleting: a.deleting,
+  trialing: a.trialing,
+  past_due: a.past_due,
+  canceled: a.canceled,
+  expired: a.expired,
+  creating: a.creating,
+  pending: a.pending,
+  verified: a.verified,
+  failed: a.failed,
+};
+const date = (value: string) => new Date(value).toLocaleDateString('ar-IQ', {timeZone: 'Asia/Baghdad'});
+const number = (value: number) => value.toLocaleString('ar-IQ');
+function errorMessage(code: string) {
+  return ['VERSION_CONFLICT', 'OPERATION_CONFLICT'].includes(code)
+    ? a.conflict
+    : code === 'FORBIDDEN'
+      ? a.denied
+      : code === 'PROTECTED_ADMIN'
+        ? a.protectedAdmin
+        : code === 'NO_CHANGE'
+          ? a.noChange
+          : code === 'PLAN_UNAVAILABLE'
+            ? a.planUnavailable
+            : ['NOT_TRIAL', 'TRIAL_EXTENSION_LIMIT'].includes(code)
+              ? a.notTrial
+              : ['INVALID_INPUT', 'INVALID_CONFIGURATION', 'INVALID_TRANSITION', 'DUPLICATE_CODE'].includes(code)
+                ? a.invalid
+                : a.error;
 }
-const columns:Partial<Record<AdminTab,[string,string][]>>={users:[['name',a.name],['status',a.status],['workspaceCount',a.memberships],['createdAt',a.createdAt]],workspaces:[['name',a.workspace],['schoolName',a.school],['ownerName',a.owner],['status',a.status],['students',a.students],['classes',a.classes],['years',a.years]],plans:[['name',a.name],['code',a.code],['priceIqd',a.price],['periodMonths',a.period],['published',a.published]],subscriptions:[['workspaceName',a.workspace],['workspaceId',a.workspaceId],['planName',a.plan],['status',a.status],['endsAt',a.endsAt]],payments:[['workspaceName',a.workspace],['planName',a.plan],['amountIqd',a.amount],['environment',a.environment],['status',a.status],['createdAt',a.createdAt]],audit:[['actorName',a.actor],['action',a.action],['reason',a.reason],['createdAt',a.createdAt]],flags:[['key',a.name],['enabled',a.status],['version',a.version]]};
-function display(row:AdminRow,key:string){const value=Reflect.get(row,key);if(value===null||value===undefined)return '—';if(typeof value==='boolean')return value?a.enabled:a.disabled;if(typeof value==='number')return number(value);if(['createdAt','endsAt'].includes(key))return date(String(value));if(key==='workspaceId')return String(value).slice(0,8);if(key==='status')return statuses[String(value)]??String(value);if(key==='key')return a.flags[value as AdminFlag['key']];if(key==='environment')return a.test;return String(value);}
-export function AdminManager({initial,demoData}:{initial:AdminSnapshot;demoData?:AdminDemoData}){
- const[state,setState]=useState(initial),[dataset,setDataset]=useState(demoData),[q,setQ]=useState(''),[appliedQ,setAppliedQ]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[editor,setEditor]=useState<Editor|null>(null),[audit,setAudit]=useState<AdminAudit|null>(null),[details,setDetails]=useState<AdminPlan|null>(null);
- const allowed=(permission:typeof actionPermission[keyof typeof actionPermission])=>state.identity.permissions.includes(permission);
- async function logout(){setError('');let clearCache=async()=>{};try{const{localStore,clearLocal}=await import('@/offline/store');clearCache=clearLocal;if(await localStore.queue.count()&&!confirm(ar.offlineClearConfirm))return;}catch{/* Unavailable browser storage must not block sign-out. */}setBusy(true);try{const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'logout'})});if(!r.ok)throw new Error();await clearCache().catch(()=>{});window.location.replace('/login');}catch{setError(a.error);}finally{setBusy(false);}}
- async function load(tab=state.tab,page=state.page,query=appliedQ){setBusy(true);setError('');try{if(dataset){setState(demoAdminSnapshot(dataset,tab,page,query));}else{const r=await fetch('/api/admin?'+new URLSearchParams({tab,page:String(page),q:query}),{cache:'no-store'});const body=await r.json();if(!r.ok)throw new Error(body.error?.code);setState(body.state);}setAppliedQ(query);}catch(e){setError(errorMessage(e instanceof Error?e.message:''));}finally{setBusy(false);}}
- function open(action:Editor['action'],row:AdminRow|null,plans?:AdminPlan[]){setError('');setNotice('');setEditor({action,row,operationId:crypto.randomUUID(),plans});}
- async function openActivation(row:AdminRow){setBusy(true);setError('');try{let plans:AdminPlan[];if(dataset)plans=dataset.plans;else{const r=await fetch('/api/admin?'+new URLSearchParams({tab:'plans',page:'1',q:''}),{cache:'no-store'});const body=await r.json();if(!r.ok)throw new Error(body.error?.code);plans=body.state.rows;}open('subscription.activate',row,plans);}catch(e){setError(errorMessage(e instanceof Error?e.message:''));}finally{setBusy(false);}}
- async function save(command:AdminCommand){setBusy(true);setError('');try{if(dataset){const next=mutateDemoAdmin(dataset,command,new Date().toISOString());setDataset(next);setState(demoAdminSnapshot(next,state.tab,state.page,appliedQ));setEditor(null);setNotice(a.saved);}else{const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)});const body=await r.json();if(!r.ok)throw new Error(body.error?.code);setEditor(null);setNotice(a.saved);await load();}}catch(e){setError(errorMessage(e instanceof Error?e.message:''));}finally{setBusy(false);}}
- const canAction=(row:AdminRow)=>state.tab==='users'&&allowed('users.suspend')&&!(row as AdminUser).centralAdmin&&(row as AdminUser).id!==state.identity.actorId&&['active','suspended'].includes((row as AdminUser).status)||state.tab==='workspaces'&&allowed('workspaces.suspend')&&['active','suspended'].includes((row as AdminWorkspace).status)||state.tab==='plans'&&allowed('plans.write')||state.tab==='subscriptions'&&allowed('trials.extend')&&(row as AdminSubscription).planCode==='trial'&&['trialing','expired'].includes((row as AdminSubscription).status)||state.tab==='flags'&&allowed('flags.write')||state.tab==='audit';
- function rowAction(row:AdminRow){if(state.tab==='audit'){setAudit(row as AdminAudit);return;}if(state.tab==='plans')open((row as AdminPlan).code==='trial'?'trial.configure':'plan.update',row);else if(state.tab==='subscriptions')open('trial.extend',row);else if(state.tab==='flags')open('flag.update',row);else open(state.tab==='users'?'user.status':'workspace.status',row);}
- const actionName=(row:AdminRow)=>state.tab==='audit'?a.details:state.tab==='subscriptions'?a.extend:state.tab==='plans'||state.tab==='flags'?a.edit:['active'].includes((row as AdminUser|AdminWorkspace).status)?a.suspend:a.restore;
- return <div className="min-h-screen"><header className="border-b border-border bg-card"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-9"><Brand/><div className="flex items-center gap-3"><Link className="btn-secondary" href={dataset?'/demo':'/dashboard'}>{a.exit}</Link>{!dataset&&<button className="btn-secondary" disabled={busy} onClick={logout}>{a.logout}</button>}<ThemeToggle/></div></div></header><main className="mx-auto max-w-7xl space-y-6 p-5 sm:p-9"><div className="flex flex-wrap items-start justify-between gap-4"><div><h1 className="flex items-center gap-3 text-2xl font-bold"><ShieldCheck className="size-7 text-primary"/>{a.title}</h1><p className="mt-2 text-sm leading-7 text-muted-foreground">{a.description}</p></div><p className="rounded-xl border border-border bg-card p-3 text-sm">{a.role}: <b>{state.identity.roleName}</b></p></div>
- {dataset&&<p className="rounded-xl bg-primary/8 p-4 text-sm leading-7">{a.demo}</p>}<p className="text-xs leading-6 text-muted-foreground">{a.privacy}</p><nav className="flex flex-wrap gap-2" aria-label={a.title}>{adminTabs.filter(t=>state.identity.permissions.includes(tabPermission[t])).map(t=><button key={t} className={state.tab===t?'btn-primary':'btn-secondary'} aria-current={state.tab===t?'page':undefined} disabled={busy} onClick={()=>{setQ('');setNotice('');void load(t,1,'');}}>{a.tabs[t]}</button>)}</nav>
- <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">{a.tabs[state.tab]}</h2><button className="btn-secondary gap-2" disabled={busy} onClick={()=>load()}><RefreshCw className="size-4"/>{a.refresh}</button></div>{error&&<p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/8 p-4 text-sm text-red-600 dark:text-red-300">{error}</p>}{notice&&<p role="status" className="rounded-xl bg-primary/8 p-4 text-sm">{notice}</p>}
- {state.tab==='overview'&&state.overview&&<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{Object.entries(state.overview).map(([k,v])=><div key={k} className="panel p-5"><p className="text-sm text-muted-foreground">{a.overviewLabels[k as keyof typeof a.overviewLabels]}</p><p className="mt-3 text-3xl font-bold">{number(v)}</p></div>)}</div>}
- {state.tab==='support'&&state.support&&<section className="panel space-y-4 p-5"><p className="text-sm leading-7">{a.supportHint}</p><dl className="space-y-3 text-sm"><div>{a.runtime}: <bdi dir="ltr">{state.support.runtimeRole}</bdi></div><div>{a.live}: {a.disabled}</div><div>{state.support.servicesConfigured?a.configured:a.unconfigured}</div></dl><div className="grid gap-2 text-sm sm:grid-cols-2">{state.identity.permissions.map(p=><p key={p}>✓ {a.permissions[p]}</p>)}</div></section>}
- {!['overview','support'].includes(state.tab)&&<><div className="flex flex-wrap items-center justify-between gap-3"><form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void load(state.tab,1,q);}}><input className={field+' max-w-72'} aria-label={a.search} placeholder={a.search} maxLength={80} value={q} onChange={e=>setQ(e.target.value)}/><button className="btn-secondary gap-2" disabled={busy}><Search className="size-4"/>{a.applySearch}</button></form>{state.tab==='plans'&&allowed('plans.write')&&<button className="btn-primary" disabled={busy} onClick={()=>open('plan.create',null)}>{a.createPlan}</button>}</div>
- {state.tab==='payments'&&<p className="text-sm leading-7 text-muted-foreground">{a.paymentsHint}</p>}{state.tab==='flags'&&<p className="text-sm leading-7 text-muted-foreground">{a.flagsHint}</p>}
- {busy?<div className="panel space-y-3 p-5" role="status"><p>{a.loading}</p>{[1,2,3].map(n=><div key={n} className="h-10 animate-pulse rounded-xl bg-muted"/>)}</div>:!state.rows.length?<p className="panel p-6 text-sm">{a.empty}</p>:<div className="panel max-w-full overflow-x-auto"><table className="w-full text-right text-sm" aria-label={a.tabs[state.tab]}><thead className="bg-muted"><tr>{columns[state.tab]?.map(([k,label])=><th key={k} className="whitespace-nowrap px-4 py-4" scope="col">{label}</th>)}<th className="px-4 py-4" scope="col">{a.action}</th></tr></thead><tbody>{state.rows.map(row=><tr key={row.id} className="border-t border-border">{columns[state.tab]?.map(([k])=><td key={k} className="min-w-28 max-w-xs px-4 py-3"><bdi>{display(row,k)}</bdi></td>)}<td className="space-y-2 px-4 py-3">{state.tab==='plans'&&<button className="btn-secondary whitespace-nowrap" onClick={()=>setDetails(row as AdminPlan)}>{a.planDetails}</button>}{state.tab==='workspaces'&&allowed('workspaces.erase')&&(row as AdminWorkspace).status==='suspended'&&<button className="btn-secondary whitespace-nowrap text-red-600" onClick={()=>open('workspace.erase',row)}>{a.erase}</button>}{state.tab==='subscriptions'&&allowed('subscriptions.activate')&&<button className="btn-primary whitespace-nowrap" onClick={()=>openActivation(row)}>{a.activate}</button>}{canAction(row)&&<button className="btn-secondary whitespace-nowrap" onClick={()=>rowAction(row)}>{actionName(row)}</button>}</td></tr>)}</tbody></table></div>}
- <div className="flex flex-wrap items-center justify-between gap-3 text-sm"><p>{a.total}: {number(state.total)} · {a.page}: {number(state.page)}</p><div className="flex gap-2"><button className="btn-secondary" disabled={busy||state.page<=1} onClick={()=>load(state.tab,state.page-1)}>{a.previous}</button><button className="btn-secondary" disabled={busy||state.page*25>=state.total} onClick={()=>load(state.tab,state.page+1)}>{a.next}</button></div></div></>}
- {editor&&<AdminEditor key={editor.operationId} editor={editor} busy={busy} serverError={error} onClose={()=>setEditor(null)} onSubmit={save}/>} {audit&&<AuditDetails row={audit} onClose={()=>setAudit(null)}/>} {details&&<PlanDetails plan={details} onClose={()=>setDetails(null)}/>}</main></div>;
+function AdminEditor({
+  editor,
+  busy,
+  serverError,
+  onSubmit,
+  onClose,
+}: {
+  editor: Editor;
+  busy: boolean;
+  serverError: string;
+  onSubmit: (command: AdminCommand) => Promise<void>;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null),
+    plan = editor.row as AdminPlan | null;
+  const isPlan = ['plan.create', 'plan.update', 'trial.configure'].includes(editor.action),
+    isTrial = editor.action === 'trial.configure';
+  const [name, setName] = useState(isPlan ? (plan?.name ?? '') : ''),
+    [code, setCode] = useState(isPlan ? (plan?.code ?? '') : ''),
+    [price, setPrice] = useState(isPlan && plan?.priceIqd !== null ? String(plan?.priceIqd ?? '') : ''),
+    [period, setPeriod] = useState(isPlan && plan?.periodMonths !== null ? String(plan?.periodMonths ?? '') : ''),
+    [published, setPublished] = useState(isPlan ? (plan?.published ?? false) : false),
+    [days, setDays] = useState(''),
+    [planId, setPlanId] = useState(''),
+    [method, setMethod] = useState<(typeof paymentMethods)[number]>('zain_cash'),
+    [reference, setReference] = useState(''),
+    [confirmName, setConfirmName] = useState(''),
+    [reason, setReason] = useState(''),
+    [confirmed, setConfirmed] = useState(false),
+    [error, setError] = useState('');
+  const [features, setFeatures] = useState(
+    () =>
+      Object.fromEntries(featureKeys.map(k => [k, isPlan ? (plan?.features[k] ?? false) : false])) as Record<
+        FeatureKey,
+        boolean
+      >
+  );
+  const [limits, setLimits] = useState(
+    () =>
+      Object.fromEntries(limitKeys.map(k => [k, isPlan ? String(plan?.limits[k] ?? '') : ''])) as Record<
+        LimitKey,
+        string
+      >
+  );
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const base = {operationId: editor.operationId, reason, confirmed},
+      target = {targetId: editor.row?.id, baseVersion: editor.row?.version};
+    let raw: unknown;
+    if (editor.action === 'plan.create' || editor.action === 'plan.update')
+      raw = {
+        ...base,
+        ...(editor.action === 'plan.update' ? target : {}),
+        action: editor.action,
+        config: {
+          code,
+          name,
+          priceIqd: price === '' ? null : Number(price),
+          periodMonths: period === '' ? null : Number(period),
+          published,
+          features,
+          limits: Object.fromEntries(limitKeys.map(k => [k, limits[k] === '' ? null : Number(limits[k])])),
+        },
+      };
+    else if (isTrial)
+      raw = {
+        ...base,
+        ...target,
+        action: 'trial.configure',
+        name,
+        trialDays: trialDaysCompatibility,
+        features,
+        limits: Object.fromEntries(limitKeys.map(k => [k, limits[k] === '' ? null : Number(limits[k])])),
+      };
+    else if (editor.action === 'trial.extend')
+      raw = {...base, ...target, action: editor.action, days: days === '' ? null : Number(days)};
+    else if (editor.action === 'workspace.erase') raw = {...base, ...target, action: editor.action, confirmName};
+    else if (editor.action === 'subscription.activate')
+      raw = {...base, ...target, action: editor.action, planId, paymentMethod: method, paymentReference: reference};
+    else if (editor.action === 'flag.update')
+      raw = {...base, ...target, action: editor.action, enabled: !(editor.row as AdminFlag).enabled};
+    else
+      raw = {
+        ...base,
+        ...target,
+        action: editor.action,
+        status: (editor.row as AdminUser | AdminWorkspace).status === 'active' ? 'suspended' : 'active',
+      };
+    const parsed = adminCommandSchema.safeParse(raw);
+    if (
+      !parsed.success ||
+      (parsed.data.action === 'trial.configure' && Object.values(parsed.data.limits).some(v => v < 1))
+    ) {
+      setError(a.invalid);
+      return;
+    }
+    setError('');
+    await onSubmit(parsed.data);
+  }
+  const title =
+    editor.action === 'plan.create'
+      ? a.createPlan
+      : editor.action === 'trial.extend'
+        ? a.extend
+        : editor.action === 'subscription.activate'
+          ? a.activate
+          : editor.action === 'workspace.erase'
+            ? a.erase
+            : editor.action === 'flag.update'
+              ? a.flags[(editor.row as AdminFlag).key]
+              : isPlan
+                ? a.edit
+                : (editor.row as AdminUser | AdminWorkspace)?.status === 'active'
+                  ? a.suspend
+                  : a.restore;
+  return (
+    <dialog
+      ref={dialog}
+      aria-label={title}
+      onCancel={e => {
+        if (busy) e.preventDefault();
+        else onClose();
+      }}
+      className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-0 text-foreground backdrop:bg-black/45"
+    >
+      <form onSubmit={submit} className="space-y-5 p-5 sm:p-7">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">{title}</h2>
+          <button type="button" className="icon-button" disabled={busy} aria-label={a.close} onClick={onClose}>
+            <X className="size-4" />
+          </button>
+        </div>
+        <p className="rounded-xl bg-muted p-4 text-sm leading-7">
+          {isTrial
+            ? a.trialHint
+            : isPlan
+              ? a.planHint
+              : editor.action === 'trial.extend'
+                ? a.extensionHint
+                : editor.action === 'subscription.activate'
+                  ? a.activateHint
+                  : editor.action === 'workspace.erase'
+                    ? a.eraseHint
+                    : editor.action === 'flag.update'
+                      ? a.flagsHint
+                      : a.suspensionHint}
+        </p>
+        {isPlan && (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="field">
+                <span>{a.name}</span>
+                <input
+                  className={field}
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  maxLength={100}
+                  required
+                />
+              </label>
+              <label className="field">
+                <span>{a.code}</span>
+                <input
+                  className={field}
+                  dir="ltr"
+                  value={code}
+                  onChange={e => setCode(e.target.value)}
+                  disabled={editor.action !== 'plan.create'}
+                  maxLength={40}
+                  required
+                />
+              </label>
+              {isTrial ? (
+                <p className="rounded-xl bg-muted p-4 text-sm">
+                  التجربة الأولى: 3 أشهر تقويمية ثابتة من إنشاء المساحة.
+                </p>
+              ) : (
+                <>
+                  <label className="field">
+                    <span>{a.price}</span>
+                    <input
+                      className={field}
+                      type="number"
+                      min={1}
+                      max={100000000}
+                      step={1}
+                      value={price}
+                      onChange={e => setPrice(e.target.value)}
+                      required
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{a.period}</span>
+                    <select className={field} value={period} onChange={e => setPeriod(e.target.value)} required>
+                      <option value="">اختر مدة الباقة</option>
+                      {billingPeriods.map(months => (
+                        <option key={months} value={months}>
+                          {periodLabels[months]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {limitKeys.map(k => (
+                <label key={k} className="field">
+                  <span>{limitNames[k]}</span>
+                  <input
+                    className={field}
+                    type="number"
+                    min={isTrial ? 1 : 0}
+                    max={1000000}
+                    step={1}
+                    value={limits[k]}
+                    onChange={e => setLimits(s => ({...s, [k]: e.target.value}))}
+                    required
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {featureKeys.map(k => (
+                <label key={k} className="flex min-h-11 items-center gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={features[k]}
+                    onChange={e => setFeatures(s => ({...s, [k]: e.target.checked}))}
+                  />
+                  {featureNames[k]}
+                </label>
+              ))}
+            </div>
+            {!isTrial && (
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input type="checkbox" checked={published} onChange={e => setPublished(e.target.checked)} />
+                {a.published}
+              </label>
+            )}
+          </>
+        )}
+        {editor.action === 'workspace.erase' && (
+          <label className="field">
+            <span>
+              {a.confirmName}: <b>{(editor.row as AdminWorkspace).name}</b>
+            </span>
+            <input
+              className={field}
+              value={confirmName}
+              onChange={e => setConfirmName(e.target.value)}
+              required
+              autoComplete="off"
+            />
+          </label>
+        )}
+        {editor.action === 'subscription.activate' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <p className="text-sm sm:col-span-2">
+              {(editor.row as AdminSubscription).workspaceName} ·{' '}
+              <bdi dir="ltr">{(editor.row as AdminSubscription).workspaceId}</bdi>
+            </p>
+            <label className="field sm:col-span-2">
+              <span>{a.plan}</span>
+              <select className={field} value={planId} onChange={e => setPlanId(e.target.value)} required>
+                <option value="">{a.choosePlan}</option>
+                {(editor.plans ?? [])
+                  .filter(p => p.active && p.code !== 'trial' && p.priceIqd !== null && p.periodMonths !== null)
+                  .map(p => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} · {number(p.priceIqd!)} د.ع
+                      {p.name === periodLabels[p.periodMonths!] ? '' : ` · ${periodLabels[p.periodMonths!]}`}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{a.paymentMethod}</span>
+              <select
+                className={field}
+                value={method}
+                onChange={e => setMethod(e.target.value as (typeof paymentMethods)[number])}
+              >
+                {paymentMethods.map(m => (
+                  <option key={m} value={m}>
+                    {a.paymentMethods[m]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{a.paymentReference}</span>
+              <input
+                className={field}
+                value={reference}
+                onChange={e => setReference(e.target.value)}
+                minLength={2}
+                maxLength={100}
+                required
+              />
+            </label>
+          </div>
+        )}
+        {editor.action === 'trial.extend' && (
+          <label className="field">
+            <span>{a.extendDays}</span>
+            <input
+              className={field}
+              type="number"
+              min={1}
+              max={90}
+              step={1}
+              value={days}
+              onChange={e => setDays(e.target.value)}
+              required
+            />
+          </label>
+        )}
+        <label className="field">
+          <span>{a.reason}</span>
+          <textarea
+            className={field}
+            value={reason}
+            onChange={e => setReason(e.target.value)}
+            minLength={5}
+            maxLength={500}
+            required
+            rows={3}
+          />
+        </label>
+        <label className="flex min-h-11 items-center gap-3 text-sm">
+          <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} required />
+          {a.confirmation}
+        </label>
+        {(error || serverError) && (
+          <p role="alert" className="text-sm text-red-600">
+            {error || serverError}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-3">
+          <button className="btn-primary" type="submit" disabled={busy}>
+            {busy ? a.loading : a.save}
+          </button>
+          <button className="btn-secondary" type="button" disabled={busy} onClick={onClose}>
+            {a.cancel}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
 }
-function AuditDetails({row,onClose}:{row:AdminAudit;onClose:()=>void}){const ref=useRef<HTMLDialogElement>(null);useEffect(()=>{ref.current?.showModal();},[]);return <dialog ref={ref} aria-label={a.details} onCancel={onClose} className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6 text-foreground backdrop:bg-black/45"><div className="flex items-center justify-between"><h2 className="text-lg font-bold">{a.details}</h2><button className="icon-button" aria-label={a.close} onClick={onClose}><X className="size-4"/></button></div><dl className="my-5 space-y-3 text-sm"><div>{a.actor}: {row.actorName}</div><div>{a.action}: <bdi>{row.action}</bdi></div><div>{a.reason}: {row.reason}</div><div className="break-all">{a.operation}: <bdi>{row.operationId}</bdi></div></dl><h3 className="mb-2 font-bold">{a.metadata}</h3><pre dir="ltr" className="overflow-auto rounded-xl bg-muted p-4 text-xs">{JSON.stringify(row.metadata,null,2)}</pre></dialog>;}
-function PlanDetails({plan,onClose}:{plan:AdminPlan;onClose:()=>void}){const ref=useRef<HTMLDialogElement>(null);useEffect(()=>{ref.current?.showModal();},[]);return <dialog ref={ref} aria-label={a.planDetails} onCancel={onClose} className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-border bg-card p-6 text-foreground backdrop:bg-black/45"><div className="flex items-center justify-between"><h2 className="text-lg font-bold">{plan.name}</h2><button className="icon-button" aria-label={a.close} onClick={onClose}><X className="size-4"/></button></div><dl className="my-5 space-y-3 text-sm">{limitKeys.map(k=><div key={k}>{limitNames[k]}: {plan.limits[k]===null||plan.limits[k]===undefined?a.unconfiguredLimit:number(plan.limits[k])}</div>)}{featureKeys.map(k=><div key={k}>{featureNames[k]}: {plan.features[k]?a.enabled:a.disabled}</div>)}<div>{a.version}: {number(plan.version)}</div></dl></dialog>;}
-
+const columns: Partial<Record<AdminTab, [string, string][]>> = {
+  users: [
+    ['name', a.name],
+    ['status', a.status],
+    ['workspaceCount', a.memberships],
+    ['createdAt', a.createdAt],
+  ],
+  workspaces: [
+    ['name', a.workspace],
+    ['schoolName', a.school],
+    ['ownerName', a.owner],
+    ['status', a.status],
+    ['students', a.students],
+    ['classes', a.classes],
+    ['years', a.years],
+  ],
+  plans: [
+    ['name', a.name],
+    ['code', a.code],
+    ['priceIqd', a.price],
+    ['periodMonths', a.period],
+    ['published', a.published],
+  ],
+  subscriptions: [
+    ['workspaceName', a.workspace],
+    ['workspaceId', a.workspaceId],
+    ['planName', a.plan],
+    ['status', a.status],
+    ['endsAt', a.endsAt],
+  ],
+  payments: [
+    ['workspaceName', a.workspace],
+    ['planName', a.plan],
+    ['amountIqd', a.amount],
+    ['environment', a.environment],
+    ['status', a.status],
+    ['createdAt', a.createdAt],
+  ],
+  audit: [
+    ['actorName', a.actor],
+    ['action', a.action],
+    ['reason', a.reason],
+    ['createdAt', a.createdAt],
+  ],
+  flags: [
+    ['key', a.name],
+    ['enabled', a.status],
+    ['version', a.version],
+  ],
+};
+function display(row: AdminRow, key: string) {
+  const value = Reflect.get(row, key);
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'boolean') return value ? a.enabled : a.disabled;
+  if (typeof value === 'number') return number(value);
+  if (['createdAt', 'endsAt'].includes(key)) return date(String(value));
+  if (key === 'workspaceId') return String(value).slice(0, 8);
+  if (key === 'status') return statuses[String(value)] ?? String(value);
+  if (key === 'key') return a.flags[value as AdminFlag['key']];
+  if (key === 'environment') return a.test;
+  return String(value);
+}
+export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoData?: AdminDemoData}) {
+  const [state, setState] = useState(initial),
+    [dataset, setDataset] = useState(demoData),
+    [q, setQ] = useState(''),
+    [appliedQ, setAppliedQ] = useState(''),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [notice, setNotice] = useState(''),
+    [editor, setEditor] = useState<Editor | null>(null),
+    [audit, setAudit] = useState<AdminAudit | null>(null),
+    [details, setDetails] = useState<AdminPlan | null>(null);
+  const allowed = (permission: (typeof actionPermission)[keyof typeof actionPermission]) =>
+    state.identity.permissions.includes(permission);
+  async function logout() {
+    setError('');
+    let clearCache = async () => {};
+    try {
+      const {localStore, clearLocal} = await import('@/offline/store');
+      clearCache = clearLocal;
+      if ((await localStore.queue.count()) && !confirm(ar.offlineClearConfirm)) return;
+    } catch {
+      /* Unavailable browser storage must not block sign-out. */
+    }
+    setBusy(true);
+    try {
+      const r = await fetch('/api/auth', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({action: 'logout'}),
+      });
+      if (!r.ok) throw new Error();
+      await clearCache().catch(() => {});
+      window.location.replace('/login');
+    } catch {
+      setError(a.error);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function load(tab = state.tab, page = state.page, query = appliedQ) {
+    setBusy(true);
+    setError('');
+    try {
+      if (dataset) {
+        setState(demoAdminSnapshot(dataset, tab, page, query));
+      } else {
+        const r = await fetch('/api/admin?' + new URLSearchParams({tab, page: String(page), q: query}), {
+          cache: 'no-store',
+        });
+        const body = await r.json();
+        if (!r.ok) throw new Error(body.error?.code);
+        setState(body.state);
+      }
+      setAppliedQ(query);
+    } catch (e) {
+      setError(errorMessage(e instanceof Error ? e.message : ''));
+    } finally {
+      setBusy(false);
+    }
+  }
+  function open(action: Editor['action'], row: AdminRow | null, plans?: AdminPlan[]) {
+    setError('');
+    setNotice('');
+    setEditor({action, row, operationId: crypto.randomUUID(), plans});
+  }
+  async function openActivation(row: AdminRow) {
+    setBusy(true);
+    setError('');
+    try {
+      let plans: AdminPlan[];
+      if (dataset) plans = dataset.plans;
+      else {
+        const r = await fetch('/api/admin?' + new URLSearchParams({tab: 'plans', page: '1', q: ''}), {
+          cache: 'no-store',
+        });
+        const body = await r.json();
+        if (!r.ok) throw new Error(body.error?.code);
+        plans = body.state.rows;
+      }
+      open('subscription.activate', row, plans);
+    } catch (e) {
+      setError(errorMessage(e instanceof Error ? e.message : ''));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function save(command: AdminCommand) {
+    setBusy(true);
+    setError('');
+    try {
+      if (dataset) {
+        const next = mutateDemoAdmin(dataset, command, new Date().toISOString());
+        setDataset(next);
+        setState(demoAdminSnapshot(next, state.tab, state.page, appliedQ));
+        setEditor(null);
+        setNotice(a.saved);
+      } else {
+        const r = await fetch('/api/admin', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(command),
+        });
+        const body = await r.json();
+        if (!r.ok) throw new Error(body.error?.code);
+        setEditor(null);
+        setNotice(a.saved);
+        await load();
+      }
+    } catch (e) {
+      setError(errorMessage(e instanceof Error ? e.message : ''));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const canAction = (row: AdminRow) =>
+    (state.tab === 'users' &&
+      allowed('users.suspend') &&
+      !(row as AdminUser).centralAdmin &&
+      (row as AdminUser).id !== state.identity.actorId &&
+      ['active', 'suspended'].includes((row as AdminUser).status)) ||
+    (state.tab === 'workspaces' &&
+      allowed('workspaces.suspend') &&
+      ['active', 'suspended'].includes((row as AdminWorkspace).status)) ||
+    (state.tab === 'plans' && allowed('plans.write')) ||
+    (state.tab === 'subscriptions' &&
+      allowed('trials.extend') &&
+      (row as AdminSubscription).planCode === 'trial' &&
+      ['trialing', 'expired'].includes((row as AdminSubscription).status)) ||
+    (state.tab === 'flags' && allowed('flags.write')) ||
+    state.tab === 'audit';
+  function rowAction(row: AdminRow) {
+    if (state.tab === 'audit') {
+      setAudit(row as AdminAudit);
+      return;
+    }
+    if (state.tab === 'plans') open((row as AdminPlan).code === 'trial' ? 'trial.configure' : 'plan.update', row);
+    else if (state.tab === 'subscriptions') open('trial.extend', row);
+    else if (state.tab === 'flags') open('flag.update', row);
+    else open(state.tab === 'users' ? 'user.status' : 'workspace.status', row);
+  }
+  const actionName = (row: AdminRow) =>
+    state.tab === 'audit'
+      ? a.details
+      : state.tab === 'subscriptions'
+        ? a.extend
+        : state.tab === 'plans' || state.tab === 'flags'
+          ? a.edit
+          : ['active'].includes((row as AdminUser | AdminWorkspace).status)
+            ? a.suspend
+            : a.restore;
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-border bg-card">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-9">
+          <Brand />
+          <div className="flex items-center gap-3">
+            <Link className="btn-secondary" href={dataset ? '/demo' : '/dashboard'}>
+              {a.exit}
+            </Link>
+            {!dataset && (
+              <button className="btn-secondary" disabled={busy} onClick={logout}>
+                {a.logout}
+              </button>
+            )}
+            <ThemeToggle />
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-7xl space-y-6 p-5 sm:p-9">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="flex items-center gap-3 text-2xl font-bold">
+              <ShieldCheck className="size-7 text-primary" />
+              {a.title}
+            </h1>
+            <p className="mt-2 text-sm leading-7 text-muted-foreground">{a.description}</p>
+          </div>
+          <p className="rounded-xl border border-border bg-card p-3 text-sm">
+            {a.role}: <b>{state.identity.roleName}</b>
+          </p>
+        </div>
+        {dataset && <p className="rounded-xl bg-primary/8 p-4 text-sm leading-7">{a.demo}</p>}
+        <p className="text-xs leading-6 text-muted-foreground">{a.privacy}</p>
+        <nav className="flex flex-wrap gap-2" aria-label={a.title}>
+          {adminTabs
+            .filter(t => state.identity.permissions.includes(tabPermission[t]))
+            .map(t => (
+              <button
+                key={t}
+                className={state.tab === t ? 'btn-primary' : 'btn-secondary'}
+                aria-current={state.tab === t ? 'page' : undefined}
+                disabled={busy}
+                onClick={() => {
+                  setQ('');
+                  setNotice('');
+                  void load(t, 1, '');
+                }}
+              >
+                {a.tabs[t]}
+              </button>
+            ))}
+        </nav>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">{a.tabs[state.tab]}</h2>
+          <button className="btn-secondary gap-2" disabled={busy} onClick={() => load()}>
+            <RefreshCw className="size-4" />
+            {a.refresh}
+          </button>
+        </div>
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl border border-red-500/30 bg-red-500/8 p-4 text-sm text-red-600 dark:text-red-300"
+          >
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p role="status" className="rounded-xl bg-primary/8 p-4 text-sm">
+            {notice}
+          </p>
+        )}
+        {state.tab === 'overview' && state.overview && (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {Object.entries(state.overview).map(([k, v]) => (
+              <div key={k} className="panel p-5">
+                <p className="text-sm text-muted-foreground">{a.overviewLabels[k as keyof typeof a.overviewLabels]}</p>
+                <p className="mt-3 text-3xl font-bold">{number(v)}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        {state.tab === 'support' && state.support && (
+          <section className="panel space-y-4 p-5">
+            <p className="text-sm leading-7">{a.supportHint}</p>
+            <dl className="space-y-3 text-sm">
+              <div>
+                {a.runtime}: <bdi dir="ltr">{state.support.runtimeRole}</bdi>
+              </div>
+              <div>
+                {a.live}: {a.disabled}
+              </div>
+              <div>{state.support.servicesConfigured ? a.configured : a.unconfigured}</div>
+            </dl>
+            <div className="grid gap-2 text-sm sm:grid-cols-2">
+              {state.identity.permissions.map(p => (
+                <p key={p}>✓ {a.permissions[p]}</p>
+              ))}
+            </div>
+          </section>
+        )}
+        {!['overview', 'support'].includes(state.tab) && (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <form
+                className="flex flex-wrap gap-2"
+                onSubmit={e => {
+                  e.preventDefault();
+                  void load(state.tab, 1, q);
+                }}
+              >
+                <input
+                  className={field + ' max-w-72'}
+                  aria-label={a.search}
+                  placeholder={a.search}
+                  maxLength={80}
+                  value={q}
+                  onChange={e => setQ(e.target.value)}
+                />
+                <button className="btn-secondary gap-2" disabled={busy}>
+                  <Search className="size-4" />
+                  {a.applySearch}
+                </button>
+              </form>
+              {state.tab === 'plans' && allowed('plans.write') && (
+                <button className="btn-primary" disabled={busy} onClick={() => open('plan.create', null)}>
+                  {a.createPlan}
+                </button>
+              )}
+            </div>
+            {state.tab === 'payments' && <p className="text-sm leading-7 text-muted-foreground">{a.paymentsHint}</p>}
+            {state.tab === 'flags' && <p className="text-sm leading-7 text-muted-foreground">{a.flagsHint}</p>}
+            {busy ? (
+              <div className="panel space-y-3 p-5" role="status">
+                <p>{a.loading}</p>
+                {[1, 2, 3].map(n => (
+                  <div key={n} className="h-10 animate-pulse rounded-xl bg-muted" />
+                ))}
+              </div>
+            ) : !state.rows.length ? (
+              <p className="panel p-6 text-sm">{a.empty}</p>
+            ) : (
+              <div className="panel max-w-full overflow-x-auto">
+                <table className="w-full text-right text-sm" aria-label={a.tabs[state.tab]}>
+                  <thead className="bg-muted">
+                    <tr>
+                      {columns[state.tab]?.map(([k, label]) => (
+                        <th key={k} className="whitespace-nowrap px-4 py-4" scope="col">
+                          {label}
+                        </th>
+                      ))}
+                      <th className="px-4 py-4" scope="col">
+                        {a.action}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {state.rows.map(row => (
+                      <tr key={row.id} className="border-t border-border">
+                        {columns[state.tab]?.map(([k]) => (
+                          <td key={k} className="min-w-28 max-w-xs px-4 py-3">
+                            <bdi>{display(row, k)}</bdi>
+                          </td>
+                        ))}
+                        <td className="space-y-2 px-4 py-3">
+                          {state.tab === 'plans' && (
+                            <button
+                              className="btn-secondary whitespace-nowrap"
+                              onClick={() => setDetails(row as AdminPlan)}
+                            >
+                              {a.planDetails}
+                            </button>
+                          )}
+                          {state.tab === 'workspaces' &&
+                            allowed('workspaces.erase') &&
+                            (row as AdminWorkspace).status === 'suspended' && (
+                              <button
+                                className="btn-secondary whitespace-nowrap text-red-600"
+                                onClick={() => open('workspace.erase', row)}
+                              >
+                                {a.erase}
+                              </button>
+                            )}
+                          {state.tab === 'subscriptions' && allowed('subscriptions.activate') && (
+                            <button className="btn-primary whitespace-nowrap" onClick={() => openActivation(row)}>
+                              {a.activate}
+                            </button>
+                          )}
+                          {canAction(row) && (
+                            <button className="btn-secondary whitespace-nowrap" onClick={() => rowAction(row)}>
+                              {actionName(row)}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+              <p>
+                {a.total}: {number(state.total)} · {a.page}: {number(state.page)}
+              </p>
+              <div className="flex gap-2">
+                <button
+                  className="btn-secondary"
+                  disabled={busy || state.page <= 1}
+                  onClick={() => load(state.tab, state.page - 1)}
+                >
+                  {a.previous}
+                </button>
+                <button
+                  className="btn-secondary"
+                  disabled={busy || state.page * 25 >= state.total}
+                  onClick={() => load(state.tab, state.page + 1)}
+                >
+                  {a.next}
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+        {editor && (
+          <AdminEditor
+            key={editor.operationId}
+            editor={editor}
+            busy={busy}
+            serverError={error}
+            onClose={() => setEditor(null)}
+            onSubmit={save}
+          />
+        )}{' '}
+        {audit && <AuditDetails row={audit} onClose={() => setAudit(null)} />}{' '}
+        {details && <PlanDetails plan={details} onClose={() => setDetails(null)} />}
+      </main>
+    </div>
+  );
+}
+function AuditDetails({row, onClose}: {row: AdminAudit; onClose: () => void}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-label={a.details}
+      onCancel={onClose}
+      className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-6 text-foreground backdrop:bg-black/45"
+    >
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-bold">{a.details}</h2>
+        <button className="icon-button" aria-label={a.close} onClick={onClose}>
+          <X className="size-4" />
+        </button>
+      </div>
+      <dl className="my-5 space-y-3 text-sm">
+        <div>
+          {a.actor}: {row.actorName}
+        </div>
+        <div>
+          {a.action}: <bdi>{row.action}</bdi>
+        </div>
+        <div>
+          {a.reason}: {row.reason}
+        </div>
+        <div className="break-all">
+          {a.operation}: <bdi>{row.operationId}</bdi>
+        </div>
+      </dl>
+      <h3 className="mb-2 font-bold">{a.metadata}</h3>
+      <pre dir="ltr" className="overflow-auto rounded-xl bg-muted p-4 text-xs">
+        {JSON.stringify(row.metadata, null, 2)}
+      </pre>
+    </dialog>
+  );
+}
+function PlanDetails({plan, onClose}: {plan: AdminPlan; onClose: () => void}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-label={a.planDetails}
+      onCancel={onClose}
+      className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-border bg-card p-6 text-foreground backdrop:bg-black/45"
+    >
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-bold">{plan.name}</h2>
+        <button className="icon-button" aria-label={a.close} onClick={onClose}>
+          <X className="size-4" />
+        </button>
+      </div>
+      <dl className="my-5 space-y-3 text-sm">
+        {limitKeys.map(k => (
+          <div key={k}>
+            {limitNames[k]}:{' '}
+            {plan.limits[k] === null || plan.limits[k] === undefined ? a.unconfiguredLimit : number(plan.limits[k])}
+          </div>
+        ))}
+        {featureKeys.map(k => (
+          <div key={k}>
+            {featureNames[k]}: {plan.features[k] ? a.enabled : a.disabled}
+          </div>
+        ))}
+        <div>
+          {a.version}: {number(plan.version)}
+        </div>
+      </dl>
+    </dialog>
+  );
+}

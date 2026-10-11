@@ -194,7 +194,9 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
     }
   }
   function submit() {
-    const fields = {code: form.code, name: form.name, phone: form.phone, notes: form.notes};
+    // An empty code on a new student is filled in automatically.
+    const code = form.code.trim() || (mode === 'create' ? nextStudentCode(s.students.map(x => x.code)) : form.code);
+    const fields = {code, name: form.name, phone: form.phone, notes: form.notes};
     const target = {targetId: selected?.id, baseVersion: selected?.version};
     const place = {yearId, classId: destinationClass, sectionId: destinationSection};
     if (mode === 'create') commit({action: 'student.create', ...fields, ...place});
@@ -593,7 +595,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
                           autoFocus={k === 'name'}
                           disabled={busy}
                           className={input}
-                          required={k === 'code' || k === 'name'}
+                          required={k === 'name' || (k === 'code' && mode === 'update')}
                           maxLength={k === 'name' ? 150 : k === 'code' ? 40 : 30}
                           value={form[k]}
                           onChange={e => setForm({...form, [k]: e.target.value})}

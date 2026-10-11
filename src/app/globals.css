@@ -248,9 +248,14 @@ button {
 }
 .pdf-render th,
 .pdf-render td {
-  padding: 4px !important;
+  padding: var(--report-pad, 4px) !important;
   border: 1px solid #bbb;
   overflow-wrap: anywhere;
+}
+/* Row spacing chosen in a saved report template (compact, normal, relaxed). */
+.report-styled th,
+.report-styled td {
+  padding-block: calc(var(--report-pad) * 2);
 }
 /* Blue text on light tints needs a darker shade of the brand blue to keep 4.5:1 contrast. */
 :root:not(.dark) .text-primary {

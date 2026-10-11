@@ -11,6 +11,7 @@ import {
 } from './grades';
 import {attendanceStats, type AttendanceSnapshot} from './attendance';
 import {ar} from '@/i18n/ar';
+import {applyReportLayout, reportLayoutSchema, type ReportSection} from './report-layout';
 
 export const reportKinds = [
   'student',
@@ -49,13 +50,15 @@ export const reportOptionsSchema = z
     signature: z.string().trim().max(100),
     orientation: z.enum(['portrait', 'landscape']),
     absenceLimit: z.number().int().min(1).max(100).nullable().optional(),
+    layout: reportLayoutSchema.optional(),
   })
   .strict()
   .refine(o => o.from <= o.to, {message: 'INVALID_PERIOD'});
 export type ReportOptions = z.infer<typeof reportOptionsSchema>;
 export type ReportSnapshot = {grades: GradeSnapshot; attendance: AttendanceSnapshot};
 export type ReportCell = string | number | null;
-export type ReportTable = {title: string; columns: string[]; rows: ReportCell[][]};
+// widths: characters per column (0 = automatic), set by a saved template.
+export type ReportTable = {title: string; columns: string[]; rows: ReportCell[][]; widths?: number[]};
 export type ReportDocument = {
   title: string;
   metadata: [string, string][];
@@ -68,6 +71,7 @@ export type ReportDocument = {
   tables: ReportTable[];
   metrics: {label: string; value: number | null; suffix?: string}[];
   notes: string[];
+  style?: {fontSize: number; density: 'compact' | 'normal' | 'relaxed'; hidden: ReportSection[]};
 };
 const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 const status = (p: boolean | null) => (p === null ? 'غير مكتمل' : p ? 'ناجح' : 'راسب');
@@ -474,7 +478,7 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     );
   }
   if (tables.reduce((n, t) => n + t.rows.length, 0) > 10000) throw new AcademicError('REPORT_LIMIT');
-  return {
+  const doc: ReportDocument = {
     title: reportNames[o.kind],
     metadata,
     header: o.header,
@@ -487,4 +491,5 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     metrics,
     notes,
   };
+  return o.layout ? applyReportLayout(doc, o.layout) : doc;
 }

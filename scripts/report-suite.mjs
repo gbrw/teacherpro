@@ -83,6 +83,70 @@ export async function reportSuite(db) {
     await snapshot(wid);
     assert.equal(JSON.stringify(await snapshot(wid)), before);
     pass('report reads do not mutate source versions or records');
+    const rejects = async (sql, args, re) => {
+      await db.exec('SAVEPOINT template_rejected');
+      try {
+        await assert.rejects(db.query(sql, args), re);
+      } finally {
+        await db.exec('ROLLBACK TO SAVEPOINT template_rejected');
+        await db.exec('RELEASE SAVEPOINT template_rejected');
+      }
+    };
+    const save = cmd => db.query('SELECT private.report_template_save($1::jsonb) r', [JSON.stringify(cmd)]);
+    const templates = async () => (await db.query('SELECT kind,config FROM report_templates ORDER BY kind')).rows;
+    const layout = {title: 'Custom', columns: [{name: 'اسم الطالب', hidden: false, width: 20}]};
+    await save({workspaceId: wid, kind: 'grades', template: layout});
+    await save({workspaceId: wid, kind: 'grades', template: {...layout, title: 'Second'}});
+    await save({workspaceId: wid, kind: 'attendance', template: layout});
+    assert.deepEqual(
+      (await templates()).map(r => [r.kind, r.config.title]),
+      [
+        ['attendance', 'Custom'],
+        ['grades', 'Second'],
+      ]
+    );
+    pass('report templates are saved once per workspace and kind, and replaced on save');
+    await rejects(
+      'SELECT private.report_template_save($1::jsonb)',
+      [JSON.stringify({workspaceId: foreign, kind: 'grades', template: layout})],
+      /FORBIDDEN/
+    );
+    await rejects(
+      'SELECT private.report_template_save($1::jsonb)',
+      [JSON.stringify({workspaceId: wid, kind: 'other', template: layout})],
+      /INVALID_INPUT/
+    );
+    await rejects(
+      'SELECT private.report_template_save($1::jsonb)',
+      [JSON.stringify({workspaceId: wid, kind: 'grades', template: [1]})],
+      /INVALID_INPUT/
+    );
+    await rejects(
+      'SELECT private.report_template_save($1::jsonb)',
+      [JSON.stringify({workspaceId: wid, kind: 'grades', template: {x: 'y'.repeat(17000)}})],
+      /INVALID_INPUT/
+    );
+    await rejects(
+      'SELECT private.report_template_save($1::jsonb)',
+      [JSON.stringify({workspaceId: wid, kind: 'grades'})],
+      /INVALID_INPUT/
+    );
+    await rejects(
+      'INSERT INTO report_templates(workspace_id,kind,config,updated_by) VALUES($1,$2,$3,$4)',
+      [wid, 'year', '{}', a],
+      /permission denied/
+    );
+    await rejects('UPDATE report_templates SET config=$1', ['{}'], /permission denied/);
+    pass('foreign workspaces, invalid kinds, oversized content and raw runtime writes are rejected');
+    await db.query("SELECT set_config('app.actor_id',$1,true)", [b]);
+    assert.deepEqual(await templates(), []);
+    await db.query("SELECT set_config('app.actor_id',$1,true)", [a]);
+    await save({workspaceId: wid, kind: 'attendance', template: null});
+    assert.deepEqual(
+      (await templates()).map(r => r.kind),
+      ['grades']
+    );
+    pass('other accounts cannot read templates, and restoring the default removes the saved one');
     await owner();
     await db.query("UPDATE workspace_members SET role='teacher' WHERE workspace_id=$1 AND profile_id=$2", [wid, a]);
     await app();

@@ -4,6 +4,7 @@ import {readiness} from '@/server/config';
 import {requireActor} from '@/server/auth';
 import {listWorkspaces} from '@/server/workspaces';
 import {getReports} from '@/server/reports';
+import {getReportTemplates} from '@/server/report-templates';
 import {WorkspaceShell} from '@/components/workspace-shell';
 import {ReportsManager} from '@/components/reports-manager';
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,7 @@ export default async function ReportsPage({searchParams}: {searchParams: Promise
         key={ws.id}
         initial={state}
         initialEntitlements={await getEntitlements(u.id, ws.id)}
+        initialTemplates={await getReportTemplates(u.id, ws.id)}
         teacher={ws.teacher_name}
         generatedAt={new Date().toISOString()}
       />

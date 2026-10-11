@@ -106,3 +106,34 @@ test('PDF download builds a real A4 file that works without the print dialog (in
   // A blank render compresses to a few KB; real report pages are far larger.
   expect(bytes.length).toBeGreaterThan(100000);
 });
+test('each report kind keeps its own saved customization: columns, order, width and sections', async ({page}) => {
+  const table = page.getByRole('table', {name: 'كشف درجات الصف', exact: true});
+  await expect(table.locator('thead th').first()).toHaveText('رمز الطالب');
+  await page.getByText('تخصيص التقرير').click();
+  await page.getByRole('checkbox', {name: 'حالة الالتحاق'}).uncheck();
+  await page.getByRole('button', {name: 'تقديم العمود: اسم الطالب'}).click();
+  await page.getByRole('combobox', {name: 'عرض العمود: اسم الطالب'}).selectOption('32');
+  await page.getByRole('checkbox', {name: 'الملاحظات التوضيحية'}).uncheck();
+  await page.getByLabel('عنوان التقرير').fill('كشف الصف الأول');
+  await expect(page.getByText('تغييرات غير محفوظة')).toBeVisible();
+  await expect(table.locator('thead th').first()).toHaveText('اسم الطالب');
+  await expect(table.locator('thead th', {hasText: 'حالة الالتحاق'})).toHaveCount(0);
+  await page.getByRole('button', {name: 'حفظ التخصيص'}).click();
+  await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible();
+  // Another kind starts from its own (default) layout; coming back restores the saved one, also after a reload.
+  await page.getByLabel('نوع التقرير').selectOption('attendance');
+  await expect(page.getByRole('heading', {name: 'تقرير الحضور'})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', {name: 'كشف الصف الأول'})).toBeVisible();
+  await expect(table.locator('thead th').first()).toHaveText('اسم الطالب');
+  await expect(table.locator('thead th').first()).toHaveAttribute('style', /width: 32ch/);
+  await expect(page.locator('#report-print .report-notes')).toHaveCount(0);
+  const csvWait = page.waitForEvent('download');
+  await page.getByRole('button', {name: 'تصدير CSV'}).click();
+  const csvText = await readFile((await (await csvWait).path())!, 'utf8');
+  expect(csvText).toContain('كشف الصف الأول');
+  expect(csvText).not.toContain('حالة الالتحاق');
+  await page.getByText('تخصيص التقرير').click();
+  await page.getByRole('button', {name: 'استعادة الافتراضي'}).click();
+  await expect(table.locator('thead th').first()).toHaveText('رمز الطالب');
+});

@@ -11,6 +11,7 @@ import {actor} from '@/server/auth';
 import {readiness} from '@/server/config';
 import {apiError, rateLimit, sameOrigin} from '@/server/http';
 import {readJson, InvalidBody} from '@/lib/http-body';
+import {getReportTemplates} from '@/server/report-templates';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const command = z
@@ -50,7 +51,11 @@ export async function GET(request: Request) {
     const id = z.uuid().safeParse(new URL(request.url).searchParams.get('workspace'));
     if (!id.success) return apiError('INVALID_INPUT', 400);
     return NextResponse.json(
-      {state: await getReports(u.id, id.data), entitlements: await getEntitlements(u.id, id.data)},
+      {
+        state: await getReports(u.id, id.data),
+        entitlements: await getEntitlements(u.id, id.data),
+        templates: await getReportTemplates(u.id, id.data),
+      },
       {headers: {'Cache-Control': 'no-store'}}
     );
   } catch (e) {
@@ -64,7 +69,7 @@ export async function POST(request: Request) {
     const u = await actor();
     if (!u) return apiError('UNAUTHENTICATED', 401);
     if (!(await rateLimit(request, `reports:${u.id}`))) return apiError('RATE_LIMITED', 429);
-    const parsed = command.safeParse(await readJson(request, 16384));
+    const parsed = command.safeParse(await readJson(request, 32768));
     if (!parsed.success) return apiError('INVALID_INPUT', 400);
     const cmd = parsed.data,
       state = await getReports(u.id, cmd.workspaceId),

@@ -13,10 +13,13 @@ const m = vi.hoisted(() => ({
   actor: vi.fn(),
   get: vi.fn(),
   rate: vi.fn(),
+  templates: vi.fn(),
+  save: vi.fn(),
 }));
 vi.mock('@/server/config', () => ({readiness: m.ready}));
 vi.mock('@/server/auth', () => ({actor: m.actor}));
 vi.mock('@/server/reports', () => ({getReports: m.get}));
+vi.mock('@/server/report-templates', () => ({getReportTemplates: m.templates, saveReportTemplate: m.save}));
 vi.mock('@/server/http', () => ({
   rateLimit: m.rate,
   sameOrigin: (r: Request) => r.headers.get('origin') === 'http://localhost:3000',
@@ -24,6 +27,8 @@ vi.mock('@/server/http', () => ({
     Response.json({error: {code}}, {status, headers: {'Cache-Control': 'no-store'}}),
 }));
 import {POST, GET} from '@/app/api/reports/route';
+import {POST as SAVE} from '@/app/api/reports/templates/route';
+import {defaultReportLayout} from '@/domain/report-layout';
 const s = createDemoReports(),
   a = s.grades.roster.academic;
 const options: ReportOptions = {
@@ -132,5 +137,42 @@ describe('authoritative report exports', () => {
     expect((await GET(new Request('http://localhost:3000/api/reports?workspace=bad'))).status).toBe(400);
     m.actor.mockResolvedValue(null);
     expect((await GET(new Request(`http://localhost:3000/api/reports?workspace=${a.workspace.id}`))).status).toBe(401);
+  });
+  it('saves a validated template per report kind and rejects foreign origins or bad content', async () => {
+    const template = {
+      header: 'ترويسة',
+      footer: '',
+      teacher: 'معلم',
+      signature: '',
+      orientation: 'portrait',
+      includeInactive: false,
+      absenceLimit: null,
+      layout: {...defaultReportLayout, columns: [{name: 'اسم الطالب', hidden: false, width: 24}]},
+    };
+    const req = (body: unknown, origin = 'http://localhost:3000') =>
+      new Request('http://localhost:3000/api/reports/templates', {
+        method: 'POST',
+        headers: {'content-type': 'application/json', origin},
+        body: JSON.stringify(body),
+      });
+    m.ready.mockReturnValue(true);
+    m.actor.mockResolvedValue({id: crypto.randomUUID()});
+    m.rate.mockResolvedValue(true);
+    m.save.mockResolvedValue(undefined);
+    expect((await SAVE(req({workspaceId: a.workspace.id, kind: 'grades', template}, 'https://evil.test'))).status).toBe(
+      403
+    );
+    expect(
+      (await SAVE(req({workspaceId: a.workspace.id, kind: 'grades', template: {...template, layout: {fontSize: 99}}})))
+        .status
+    ).toBe(400);
+    expect((await SAVE(req({workspaceId: a.workspace.id, kind: 'nope', template}))).status).toBe(400);
+    expect(m.save).not.toHaveBeenCalled();
+    expect((await SAVE(req({workspaceId: a.workspace.id, kind: 'grades', template}))).status).toBe(200);
+    expect(m.save).toHaveBeenLastCalledWith(expect.any(String), a.workspace.id, 'grades', template);
+    expect((await SAVE(req({workspaceId: a.workspace.id, kind: 'grades', template: null}))).status).toBe(200);
+    expect(m.save).toHaveBeenLastCalledWith(expect.any(String), a.workspace.id, 'grades', null);
+    m.save.mockRejectedValueOnce(new Error('FORBIDDEN'));
+    expect((await SAVE(req({workspaceId: a.workspace.id, kind: 'grades', template}))).status).toBe(403);
   });
 });

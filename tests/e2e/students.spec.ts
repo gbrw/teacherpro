@@ -128,3 +128,19 @@ test('historical year and historical identity are read-only', async ({page}) => 
   await first.getByRole('button', {name: 'عرض الملف'}).click();
   await expect(dialog.getByRole('button', {name: 'تعديل الالتحاق', exact: true})).toBeDisabled();
 });
+test('the student code is filled in automatically, even when left empty', async ({page}) => {
+  await page.getByRole('button', {name: 'إضافة طالب', exact: true}).click();
+  const dialog = page.getByRole('dialog');
+  const code = dialog.getByLabel('رمز الطالب', {exact: true});
+  const suggested = await code.inputValue();
+  expect(suggested).toMatch(/\d+$/);
+  await code.fill('');
+  await dialog.getByLabel('اسم الطالب', {exact: true}).fill('طالب برمز تلقائي');
+  await dialog.getByLabel('الصفوف', {exact: true}).selectOption({label: 'الأول'});
+  await dialog.getByLabel('الشعب', {exact: true}).selectOption({label: 'أ'});
+  await dialog.getByRole('button', {name: 'حفظ', exact: true}).click();
+  const card = page
+    .locator('article')
+    .filter({has: page.getByRole('heading', {name: 'طالب برمز تلقائي', exact: true})});
+  await expect(card).toContainText(suggested);
+});

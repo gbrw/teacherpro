@@ -26,6 +26,13 @@ describe('student import and export', () => {
     expect(p[0].errors).toContain('BATCH_DUPLICATE');
     expect(p[2].errors).toContain('name');
   });
+  it('numbers students automatically when the code column or a code is missing', () => {
+    const names = previewStudents(parseCsv('name\nأحمد\nعلي'), ['ST-007']);
+    expect(names.map(p => p.row?.code)).toEqual(['ST-008', 'ST-009']);
+    expect(names.every(p => !p.errors.length)).toBe(true);
+    const mixed = previewStudents(parseCsv('code,name\n,أحمد\n12,علي\n,زيد'), []);
+    expect(mixed.map(p => p.row?.code)).toEqual(['13', '12', '14']);
+  });
   it('requires recognized, unique headers and consistent columns', () => {
     expect(() => previewStudents(parseCsv('unknown,name\nX,Student'), [])).toThrow('INVALID_FILE');
     expect(previewStudents(parseCsv('code,name\nX,Student,extra'), [])[0].errors).toContain('COLUMN_COUNT');

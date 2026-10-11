@@ -146,15 +146,23 @@ export function requireStudentAction(s: StudentSnapshot, c: StudentCommand, now 
     fail('ENTITLEMENT_LIMIT');
 }
 
-// Suggests the next code after the highest numbered one, keeping its prefix and zero padding (ST-008 → ST-009).
+// The automatic student code: the next number after the highest numbered code, keeping its prefix and zero padding
+// (ST-008 → ST-009). Without numbered codes it counts from 1. It never repeats an existing code.
 export function nextStudentCode(codes: string[]) {
-  let best: {prefix: string; number: number; width: number} | null = null;
+  return nextStudentCodes(codes, 1)[0];
+}
+export function nextStudentCodes(codes: string[], count: number) {
+  const taken = new Set(codes.map(c => c.toLocaleLowerCase()));
+  let best = {prefix: '', number: 0, width: 1};
   for (const code of codes) {
     const match = /^(.*?)(\d+)$/.exec(code);
-    if (!match) continue;
-    const number = Number(match[2]);
-    if (!best || number > best.number) best = {prefix: match[1], number, width: match[2].length};
+    if (match && Number(match[2]) > best.number)
+      best = {prefix: match[1], number: Number(match[2]), width: match[2].length};
   }
-  if (!best) return codes.length ? '' : '1';
-  return `${best.prefix}${String(best.number + 1).padStart(best.width, '0')}`;
+  const result: string[] = [];
+  for (let n = best.number + 1; result.length < count; n++) {
+    const code = `${best.prefix}${String(n).padStart(best.width, '0')}`;
+    if (!taken.has(code.toLocaleLowerCase())) result.push(code);
+  }
+  return result;
 }

@@ -1,4 +1,4 @@
-import {studentFields, type StudentFields} from '@/domain/students';
+import {nextStudentCodes, studentFields, type StudentFields} from '@/domain/students';
 export {IMPORT_BYTES, IMPORT_ROWS, parseCsv, validateXlsxZip} from './student-file-core';
 import {readStudentFileDirect} from './student-file-core';
 const headers = ['code', 'name', 'phone', 'notes'];
@@ -29,22 +29,20 @@ export type ImportPreview = {line: number; row: StudentFields | null; errors: st
 export function previewStudents(matrix: string[][], existing: string[]): ImportPreview[] {
   if (matrix.length < 2) throw new Error('INVALID_FILE');
   const cols = matrix[0].map(v => aliases[v.trim()] ?? v.trim().toLowerCase());
-  if (
-    !cols.includes('code') ||
-    !cols.includes('name') ||
-    new Set(cols).size !== cols.length ||
-    cols.some(c => !headers.includes(c))
-  )
+  if (!cols.includes('name') || new Set(cols).size !== cols.length || cols.some(c => !headers.includes(c)))
     throw new Error('INVALID_FILE');
   const known = new Set(existing.map(v => v.toLocaleLowerCase()));
+  const body = matrix.slice(1);
+  const given = body.map(row => (cols.includes('code') ? (row[cols.indexOf('code')] ?? '').trim() : ''));
+  // Rows without a code (or a file without the code column) get the next free numbers automatically.
+  const generated = nextStudentCodes([...existing, ...given.filter(Boolean)], given.filter(c => !c).length);
+  const codes = given.map(c => c || generated.shift()!);
   const counts = new Map<string, number>();
-  for (const row of matrix.slice(1)) {
-    const key = (row[cols.indexOf('code')] ?? '').trim().toLocaleLowerCase();
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return matrix.slice(1).map((cells, i) => {
+  for (const code of codes) counts.set(code.toLocaleLowerCase(), (counts.get(code.toLocaleLowerCase()) ?? 0) + 1);
+  return body.map((cells, i) => {
     const data = Object.fromEntries(
       headers.map(k => {
+        if (k === 'code') return [k, codes[i]];
         let value = cells[cols.indexOf(k)] ?? '';
         if (value.startsWith("'") && /^[\s\u0000-\u001f]*[=+@-]/.test(value.slice(1))) value = value.slice(1);
         return [k, value];

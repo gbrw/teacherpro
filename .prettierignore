@@ -9,3 +9,4 @@ node_modules/
 test-results/
 tmp/
 next-env.d.ts
+docs/email-templates/*.html

@@ -43,10 +43,34 @@ export function DashboardView({
   const expired = !['trialing', 'active'].includes(data.status) || daysLeft <= 0;
   const endingSoon = !expired && daysLeft <= 14;
   const actions = [
-    {title: ar.quickGrades, hint: ar.quickGradesHint, icon: ClipboardList, href: href('/grades')},
-    {title: ar.quickAttendance, hint: ar.quickAttendanceHint, icon: CalendarCheck, href: href('/attendance')},
-    {title: ar.quickStudent, hint: ar.quickStudentHint, icon: UserPlus, href: href('/students')},
-    {title: ar.quickReports, hint: ar.quickReportsHint, icon: FileText, href: href('/reports')},
+    {
+      title: ar.quickGrades,
+      hint: ar.quickGradesHint,
+      icon: ClipboardList,
+      href: href('/grades'),
+      tone: 'bg-amber-500/12 text-amber-600 dark:text-amber-400',
+    },
+    {
+      title: ar.quickAttendance,
+      hint: ar.quickAttendanceHint,
+      icon: CalendarCheck,
+      href: href('/attendance'),
+      tone: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400',
+    },
+    {
+      title: ar.quickStudent,
+      hint: ar.quickStudentHint,
+      icon: UserPlus,
+      href: href('/students'),
+      tone: 'bg-blue-500/12 text-blue-600 dark:text-blue-400',
+    },
+    {
+      title: ar.quickReports,
+      hint: ar.quickReportsHint,
+      icon: FileText,
+      href: href('/reports'),
+      tone: 'bg-violet-500/12 text-violet-600 dark:text-violet-400',
+    },
   ];
   const stats = [
     [ar.students, data.studentCount],
@@ -129,7 +153,7 @@ export function DashboardView({
               href={a.href}
               className="panel flex min-h-28 flex-col justify-between gap-3 p-4 transition-colors hover:border-primary"
             >
-              <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
+              <span className={`grid size-11 place-items-center rounded-xl ${a.tone}`}>
                 <a.icon className="size-5" />
               </span>
               <span>

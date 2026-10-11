@@ -74,7 +74,7 @@ export function MembersPanel({initial, demo = false}: {initial: MembersSnapshot;
       setNotice('انسخ الرابط يدويًا من الحقل.');
     }
   }
-  const share = `https://wa.me/?text=${encodeURIComponent(`دعوة للانضمام إلى مساحة «${state.workspace.name}» في TeacherPro:\n${link}`)}`;
+  const share = `https://wa.me/?text=${encodeURIComponent(`دعوة للانضمام إلى مساحة «${state.workspace.name}» في منصة مسار:\n${link}`)}`;
   return (
     <section className="rounded-2xl border border-border bg-card p-6" aria-labelledby="members-title">
       <h2 id="members-title" className="text-lg font-bold">

@@ -10,11 +10,11 @@ import {ar} from '@/i18n/ar';
 import {headers} from 'next/headers';
 import {LocalAccountGuard} from '@/components/local-account-guard';
 export const metadata: Metadata = {
-  title: {default: 'TeacherPro · مساحة المدرّس', template: '%s · TeacherPro'},
+  title: {default: 'مسار · نظام ذكي لإدارة ومتابعة الطلبة', template: '%s · مسار'},
   description: ar.tagline,
   manifest: '/manifest.webmanifest',
-  appleWebApp: {capable: true, title: 'TeacherPro'},
-  icons: {apple: '/icons/icon-192.png'},
+  appleWebApp: {capable: true, title: 'مسار', statusBarStyle: 'default'},
+  icons: {apple: '/icons/apple-touch-icon.png'},
 };
 export default async function RootLayout({children}: {children: React.ReactNode}) {
   const nonce = (await headers()).get('x-nonce') ?? undefined;

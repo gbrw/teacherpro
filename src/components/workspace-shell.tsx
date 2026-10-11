@@ -203,7 +203,7 @@ export function WorkspaceShell({
         className={
           compact
             ? `flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${active ? 'text-primary' : 'text-muted-foreground'}`
-            : `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${active ? 'bg-primary/10 text-foreground [&>svg]:text-primary' : 'text-foreground/80 hover:bg-muted'}`
+            : `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${active ? 'bg-[#2563eb] text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'}`
         }
       >
         <item.icon className="size-5 shrink-0" />
@@ -229,30 +229,34 @@ export function WorkspaceShell({
         role={open ? 'dialog' : undefined}
         aria-modal={open ? true : undefined}
         aria-label={ar.menu}
-        className={`fixed inset-y-0 start-0 z-40 flex w-64 flex-col overflow-y-auto border-e border-border bg-card px-4 py-5 transition-transform ${open ? 'translate-x-0' : 'invisible translate-x-full lg:visible lg:translate-x-0'}`}
+        className={`fixed inset-y-0 start-0 z-40 flex w-64 flex-col overflow-y-auto bg-sidebar px-4 py-5 text-white transition-transform ${open ? 'translate-x-0' : 'invisible translate-x-full lg:visible lg:translate-x-0'}`}
       >
         <div className="flex items-center justify-between px-2">
-          <Brand />
-          <button className="icon-button lg:hidden!" aria-label={ar.close} onClick={() => setOpen(false)}>
+          <Brand light />
+          <button
+            className="icon-button border-white/20! bg-transparent! text-white lg:hidden!"
+            aria-label={ar.close}
+            onClick={() => setOpen(false)}
+          >
             <X className="size-4" />
           </button>
         </div>
-        <div className="mx-2 mb-4 mt-6 border-b border-border pb-4">
+        <div className="mx-2 mb-4 mt-6 rounded-xl bg-white/5 p-3">
           <p className="truncate text-sm font-bold">{name}</p>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">{school}</p>
+          <p className="mt-0.5 truncate text-xs text-white/60">{school}</p>
         </div>
         <nav aria-label={ar.menu} className="space-y-5">
           {groups.map(group => (
             <div key={group.title}>
-              <p className="mb-1.5 px-3 text-[11px] font-semibold text-muted-foreground">{group.title}</p>
+              <p className="mb-1.5 px-3 text-[11px] font-semibold text-white/55">{group.title}</p>
               <div className="space-y-0.5">{group.items.map(item => link(item))}</div>
             </div>
           ))}
-          <div className="space-y-0.5 border-t border-border pt-4">
+          <div className="space-y-0.5 border-t border-white/10 pt-4">
             <a
               href="/offline-shell.html"
               onClick={() => setOpen(false)}
-              className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-muted"
+              className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-white/70 hover:bg-white/10 hover:text-white"
             >
               <WifiOff className="size-5" />
               {ar.offlineTitle}
@@ -260,7 +264,7 @@ export function WorkspaceShell({
             {demo && (
               <Link
                 href="/demo/admin"
-                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-muted"
+                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-white/70 hover:bg-white/10 hover:text-white"
               >
                 <ShieldCheck className="size-5" />
                 {adminAr.title}
@@ -270,14 +274,14 @@ export function WorkspaceShell({
         </nav>
         <div className="mt-auto pt-6">
           {error && (
-            <p role="alert" className="mb-3 px-3 text-xs text-red-600">
+            <p role="alert" className="mb-3 px-3 text-xs text-red-300">
               {error}
             </p>
           )}
           <button
             disabled={busy}
             onClick={logout}
-            className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-muted"
+            className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-white/70 hover:bg-white/10 hover:text-white"
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <LogOut className="size-4" />}
             {demo ? ar.exitDemo : ar.logout}

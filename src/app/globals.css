@@ -1,24 +1,27 @@
 @import 'tailwindcss';
 @custom-variant dark (&:where(.dark, .dark *));
+/* Masar identity: primary #2563EB, secondary #06B6D4, accent #7C3AED; neutrals from slate. */
 :root {
-  --background: #f8f9fc;
-  --foreground: #242637;
+  --background: #f8fafc;
+  --foreground: #0f172a;
   --card: #fff;
-  --muted: #f0f1f7;
-  --muted-foreground: #62687b;
-  --border: #e6e8f0;
-  --primary: #6553d5;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --border: #e2e8f0;
+  --primary: #2563eb;
   --primary-foreground: #fff;
+  --sidebar: #0f172a;
 }
 .dark {
-  --background: #161824;
-  --foreground: #ececf4;
-  --card: #202332;
-  --muted: #292d40;
-  --muted-foreground: #a3abc1;
-  --border: #34384c;
-  --primary: #9385f8;
-  --primary-foreground: #161824;
+  --background: #0b1120;
+  --foreground: #e2e8f0;
+  --card: #111a2e;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --border: #243049;
+  --primary: #60a5fa;
+  --primary-foreground: #0b1120;
+  --sidebar: #070d1a;
 }
 @theme inline {
   --color-background: var(--background);
@@ -29,6 +32,7 @@
   --color-border: var(--border);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-sidebar: var(--sidebar);
   --font-sans: 'Cairo', sans-serif;
 }
 * {
@@ -109,7 +113,7 @@ button {
   background-size: 48px 48px;
 }
 ::selection {
-  background: #6553d52b;
+  background: #2563eb2b;
 }
 :focus-visible {
   outline: 2px solid var(--primary);
@@ -216,7 +220,7 @@ button {
 .control:focus {
   border-color: var(--primary);
   outline: none;
-  box-shadow: 0 0 0 3px rgb(101 83 213 / 0.15);
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 0.18);
 }
 /* Off-screen layout used to build the PDF: always light, paper width, full tables. */
 .pdf-render {
@@ -247,4 +251,8 @@ button {
   padding: 4px !important;
   border: 1px solid #bbb;
   overflow-wrap: anywhere;
+}
+/* Blue text on light tints needs a darker shade of the brand blue to keep 4.5:1 contrast. */
+:root:not(.dark) .text-primary {
+  color: #1d4ed8;
 }

@@ -21,7 +21,7 @@ const day = (value: string) => new Date(value).toLocaleDateString('ar-IQ', {time
 
 export function subscriptionRequestMessage(r: SubscriptionRequest) {
   return [
-    'السلام عليكم، أريد الاشتراك في TeacherPro.',
+    'السلام عليكم، أريد الاشتراك في منصة مسار.',
     '',
     `الباقة المطلوبة: ${r.plan.name} (${periodLabels[r.plan.periodMonths] ?? `${r.plan.periodMonths} أشهر`})`,
     `السعر: ${r.plan.priceIqd.toLocaleString('ar-IQ')} د.ع`,
@@ -46,7 +46,7 @@ export function deletionRequestMessage(r: {
   workspaceId: string;
 }) {
   return [
-    'السلام عليكم، أطلب حذف مساحتي في TeacherPro ومحو بياناتها الشخصية نهائيًا.',
+    'السلام عليكم، أطلب حذف مساحتي في منصة مسار ومحو بياناتها الشخصية نهائيًا.',
     '',
     `الاسم: ${r.teacherName || '—'}`,
     `البريد الإلكتروني: ${r.email || '—'}`,

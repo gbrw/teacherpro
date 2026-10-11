@@ -92,7 +92,7 @@ test('service worker caches only public shell assets and navigates offline witho
   expect(paths.some(p => p.startsWith('/api/') || p.startsWith('/demo/') || p === '/login')).toBe(false);
   await context.setOffline(true);
   await page.goto('/grades');
-  await expect(page.getByRole('heading', {name: 'TeacherPro · العمل دون إنترنت'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'مسار · العمل دون إنترنت'})).toBeVisible();
   await expect(page.getByText('لا يوجد إنترنت', {exact: false})).toBeVisible();
 });
 test('explicit local cleanup removes stored students and pending edits', async ({page, context}) => {
@@ -104,5 +104,5 @@ test('explicit local cleanup removes stored students and pending edits', async (
   await expect(page.getByLabel('المساحة المحفوظة')).toHaveValue('');
   await page.reload();
   await expect(page.getByLabel('المساحة المحفوظة')).toHaveValue('');
-  await expect(page.getByRole('heading', {name: 'TeacherPro · العمل دون إنترنت'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'مسار · العمل دون إنترنت'})).toBeVisible();
 });

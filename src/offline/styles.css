@@ -48,7 +48,7 @@ input {
 }
 button {
   cursor: pointer;
-  color: #6553d5;
+  color: #2563eb;
   font-weight: bold;
 }
 button:disabled,
@@ -109,10 +109,10 @@ th {
   background: #f0f1f7;
 }
 a {
-  color: #6553d5;
+  color: #2563eb;
 }
 :focus-visible {
-  outline: 2px solid #6553d5;
+  outline: 2px solid #2563eb;
   outline-offset: 3px;
 }
 @media (max-width: 600px) {
@@ -139,8 +139,8 @@ a {
   overflow-wrap: anywhere;
 }
 button.primary {
-  background: #6553d5;
-  border-color: #6553d5;
+  background: #2563eb;
+  border-color: #2563eb;
   color: white;
 }
 .status {

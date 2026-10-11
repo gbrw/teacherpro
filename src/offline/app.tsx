@@ -357,7 +357,9 @@ function App() {
     <main>
       <header>
         <div>
-          <h1>TeacherPro · {ar.offlineTitle}</h1>
+          <h1>
+            {ar.brand} · {ar.offlineTitle}
+          </h1>
           <p className={online ? 'status online' : 'status offline'}>
             {online ? ar.offlineOnline : ar.offlineDisconnected}
             {queue.length > 0 && ` · ${queue.length} ${ar.offlinePending}`}

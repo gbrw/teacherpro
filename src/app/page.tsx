@@ -51,7 +51,7 @@ export default async function Home() {
             ))}
           </div>
         </div>
-        <div className="hero-grid relative overflow-hidden rounded-[32px] bg-[#27223f] p-7 text-white sm:p-10">
+        <div className="hero-grid relative overflow-hidden rounded-[32px] bg-sidebar p-7 text-white sm:p-10">
           <div className="absolute -left-20 -top-20 size-64 rounded-full bg-[#8b77f7]/20 blur-3xl" />
           <div className="relative">
             <div className="mb-10 flex items-center justify-between">
@@ -62,7 +62,7 @@ export default async function Home() {
             <div className="mt-10 space-y-3">
               {[ar.stepIdentity, ar.stepAcademic, ar.stepReview].map((t, i) => (
                 <div key={t} className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
-                  <span className="grid size-9 place-items-center rounded-xl bg-[#b4a6ff]/15 text-[#c7bbff]">
+                  <span className="grid size-9 place-items-center rounded-xl bg-cyan-400/15 text-cyan-300">
                     {i + 1}
                   </span>
                   <span className="text-sm">{t}</span>
@@ -123,7 +123,7 @@ export default async function Home() {
 function GraduationMark() {
   return (
     <span className="grid size-10 place-items-center rounded-xl bg-white/10">
-      <BookOpen className="size-5 text-[#c7bbff]" />
+      <BookOpen className="size-5 text-cyan-300" />
     </span>
   );
 }

@@ -1,6 +1,6 @@
 export const ar = {
-  brand: 'TeacherPro',
-  brandArabic: 'مساحة المدرّس',
+  brand: 'مسار',
+  brandArabic: 'نظام ذكي لإدارة ومتابعة الطلبة',
   tagline: 'وقت أقل للإدارة، مساحة أكبر للتعليم.',
   platform: 'منصتك التعليمية، بترتيب أبسط.',
   platformDescription:
@@ -135,7 +135,7 @@ export const ar = {
   menu: 'فتح القائمة',
   close: 'إغلاق القائمة',
   trialEnds: 'نهاية التجربة',
-  footer: 'TeacherPro · مساحة منظمة للتعليم',
+  footer: 'مسار · نظام ذكي لإدارة ومتابعة الطلبة',
   loginRequired: 'يلزم تسجيل الدخول لإكمال العملية.',
   sessionResetHint: 'افتح هذه الصفحة من رابط استعادة كلمة المرور المرسل إلى بريدك.',
   reviewSchool: 'بيانات المدرسة',
@@ -507,7 +507,7 @@ export const ar = {
   offlineClearConfirm: 'سيُمسح كل ما حُفظ محليًا، بما فيه التعديلات غير المتزامنة. هل تريد المتابعة؟',
   offlineInstall: 'إضافة إلى الشاشة الرئيسية',
   offlineIos:
-    'على iPhone: افتح الموقع في Safari، ثم زر المشاركة ← «إضافة إلى الشاشة الرئيسية». يظهر TeacherPro كتطبيق يفتح حتى دون إنترنت.',
+    'على iPhone: افتح الموقع في Safari، ثم زر المشاركة ← «إضافة إلى الشاشة الرئيسية». يظهر مسار كتطبيق يفتح حتى دون إنترنت.',
   offlineDownload: 'حفظ على هذا الجهاز',
   offlineWorkspace: 'المساحة المحفوظة',
   offlineChoose: 'اختر…',
@@ -592,4 +592,5 @@ export const ar = {
   reportPdfBuilding: 'جارٍ تجهيز الملف…',
   reportPdfReady: 'ملف PDF جاهز.',
   reportPdfOpen: 'فتح / مشاركة الملف',
+  brandLatin: 'MASAR',
 };

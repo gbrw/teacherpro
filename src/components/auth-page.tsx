@@ -33,7 +33,7 @@ export async function AuthPage({
           : ar.sessionResetHint;
   return (
     <main className="grid min-h-screen lg:grid-cols-[1fr_1fr]">
-      <aside className="hero-grid hidden flex-col justify-between bg-[#27223f] p-14 text-white lg:flex">
+      <aside className="hero-grid hidden flex-col justify-between bg-sidebar p-14 text-white lg:flex">
         <Brand light />
         <div>
           <p className="mb-5 text-sm text-[#b9aafb]">{ar.eyebrow}</p>
@@ -46,7 +46,7 @@ export async function AuthPage({
             ].map(f => (
               <div key={f.t} className="flex gap-4">
                 <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/8">
-                  <f.i className="size-5 text-[#c7bbff]" />
+                  <f.i className="size-5 text-cyan-300" />
                 </span>
                 <div>
                   <p className="text-sm font-semibold">{f.t}</p>

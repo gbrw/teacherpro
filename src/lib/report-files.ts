@@ -31,7 +31,7 @@ export function reportCsv(doc: ReportDocument) {
 export async function reportXlsx(doc: ReportDocument) {
   const Excel = await import('exceljs');
   const wb = new Excel.Workbook();
-  wb.creator = 'TeacherPro';
+  wb.creator = 'Masar';
   for (const [index, table] of doc.tables.entries()) {
     const sheet = wb.addWorksheet(`تقرير ${index + 1}`, {
       views: [{rightToLeft: true, state: 'frozen', ySplit: doc.metadata.length + 6}],
@@ -46,7 +46,7 @@ export async function reportXlsx(doc: ReportDocument) {
     add([table.title]);
     const head = add(table.columns);
     head.font = {bold: true, color: {argb: 'FFFFFFFF'}};
-    head.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FF6553D5'}};
+    head.fill = {type: 'pattern', pattern: 'solid', fgColor: {argb: 'FF2563EB'}};
     for (const row of table.rows) add(row);
     for (const metric of doc.metrics) add([metric.label, metric.value, metric.suffix ?? '']);
     for (const note of doc.notes) add([note]);

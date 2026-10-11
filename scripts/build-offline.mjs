@@ -25,7 +25,7 @@ const css = await readFile('src/offline/styles.css', 'utf8'),
   cssHash = createHash('sha256').update(css).digest('hex').slice(0, 12),
   cssPath = `/offline-assets/style-${cssHash}.css`;
 await writeFile(`public${cssPath}`, css);
-const shell = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#6553d5"><title>TeacherPro · العمل دون إنترنت</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/icon-192.png"><link rel="stylesheet" href="${cssPath}"></head><body><div id="app">جارٍ فتح مساحة العمل المحلية…</div><script src="${jsPath}" defer></script></body></html>`;
+const shell = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#2563eb"><title>مسار · العمل دون إنترنت</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/icon-192.png"><link rel="stylesheet" href="${cssPath}"></head><body><div id="app">جارٍ فتح مساحة العمل المحلية…</div><script src="${jsPath}" defer></script></body></html>`;
 await writeFile('public/offline-shell.html', shell);
 const resources = [
   '/offline-shell.html',

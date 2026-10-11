@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+.env*
+!.env.example
+*.tsbuildinfo
+playwright-report/
+test-results/
+.cache/
+public/offline-assets/
+public/offline-shell.html
+public/sw.js
+tmp/

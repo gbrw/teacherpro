@@ -1,0 +1,5 @@
+import {createDemoGrades} from './grade-fixtures';import {createDemoAttendance} from './attendance-fixtures';import type {PromotionSnapshot} from '@/domain/promotion';
+export function createDemoPromotion():PromotionSnapshot{const grades=createDemoGrades();const a=grades.roster.academic;const yearId='80000000-0000-4000-8000-000000000001';a.years.push({id:yearId,name:'2027–2028',startsOn:'2027-09-01',endsOn:'2028-06-30',status:'open',isCurrent:false,version:1});
+ for(const[i,name]of['الثاني','الأول'].entries()){const classId=`80000000-0000-4000-8000-00000000000${i+2}`;a.classes.push({id:classId,yearId,name,sortOrder:i,archived:false,version:1,subjectIds:[a.subjects[0].id]});a.sections.push({id:`80000000-0000-4000-8000-00000000000${i+4}`,yearId,classId,name:'أ',sortOrder:0,archived:false,version:1});}
+ const mohammed=grades.roster.enrollments.find(e=>e.studentId===grades.roster.students[2].id&&e.yearId===a.years[0].id)!;for(const c of grades.cells)if(c.enrollmentId===mohammed.id)c.score=40;
+ const attendance=createDemoAttendance();attendance.roster=grades.roster;return{grades,attendance,batches:[],records:[],enabled:true};}

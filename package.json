@@ -1,0 +1,62 @@
+{
+  "name": "teacherpro-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "node scripts/build-offline.mjs && next dev",
+    "build": "node scripts/build-offline.mjs && next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:db": "node scripts/test-embedded-db.mjs",
+    "test:e2e": "node node_modules/@playwright/test/cli.js test",
+    "db:configure-trial": "node --env-file=.env.local scripts/configure-trial.mjs",
+    "db:configure-rollover": "node --env-file=.env.local scripts/configure-rollover.mjs",
+    "db:migrate": "node --env-file=.env.local scripts/migrate.mjs",
+    "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
+    "setup:check": "node scripts/check-setup.mjs"
+  },
+  "dependencies": {
+    "@fontsource/cairo": "5.3.0",
+    "@hookform/resolvers": "5.9.1",
+    "@radix-ui/react-slot": "1.4.0",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.117.3",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "dexie": "4.4.6",
+    "exceljs": "4.4.0",
+    "lucide-react": "1.52.0",
+    "next": "16.4.0",
+    "pg": "8.23.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-hook-form": "7.89.0",
+    "server-only": "0.0.1",
+    "tailwind-merge": "3.7.0",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
+    "@electric-sql/pglite": "0.5.8",
+    "@playwright/test": "1.63.0",
+    "@tailwindcss/postcss": "4.3.3",
+    "@types/node": "26.6.4",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.4.0",
+    "fake-indexeddb": "6.2.5",
+    "tailwindcss": "4.3.3",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
+  }
+}

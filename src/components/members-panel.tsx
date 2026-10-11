@@ -14,7 +14,7 @@ import {
 } from '@/domain/members';
 import {AcademicError} from '@/domain/academic';
 
-const field = 'w-full rounded-xl border border-border bg-background px-4 py-3';
+const field = 'control';
 const errors: Record<string, string> = {
   FORBIDDEN: 'هذا الإجراء غير متاح لدورك.',
   INVITATION_LIMIT: 'وصلت إلى 20 دعوة معلقة. ألغِ دعوات قديمة أولًا.',

@@ -12,7 +12,7 @@ import {
   type PromotionScope,
 } from '@/domain/promotion';
 const button = 'min-h-11 rounded-lg border border-border px-3 text-sm hover:bg-muted disabled:opacity-40';
-const field = 'min-h-11 w-full rounded-lg border border-border bg-background px-3';
+const field = 'control';
 const subscribe = (fn: () => void) => {
   window.addEventListener('online', fn);
   window.addEventListener('offline', fn);
@@ -208,11 +208,8 @@ export function PromotionManager({initial, demo = false}: {initial: PromotionSna
   const sectionName = (id: string | null) => academic.sections.find(sec => sec.id === id)?.name ?? '—';
   return (
     <div className="space-y-6">
-      {demo && (
-        <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm leading-7">{ar.demoNotice}</p>
-      )}
+      {demo && <p className="demo-banner">{ar.demoNotice}</p>}
       <div>
-        <p className="mb-2 text-xs text-muted-foreground">{ar.phase}</p>
         <h1 className="text-2xl font-bold">{ar.promotionTitle}</h1>
         <p className="mt-3 text-sm leading-7 text-muted-foreground">{ar.promotionDescription}</p>
       </div>
@@ -226,7 +223,7 @@ export function PromotionManager({initial, demo = false}: {initial: PromotionSna
       {!subscriptionAllowed && <p className="rounded-xl bg-muted p-4 text-sm">{ar.readOnly}</p>}
       {!batch ? (
         <>
-          <div className="panel grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="panel filter-bar">
             <label className="space-y-2 text-sm">
               {ar.sourceYear}
               <select

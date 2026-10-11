@@ -15,7 +15,7 @@ import {reportCsv, reportXlsx} from '@/lib/report-files';
 import {downloadFile} from '@/lib/student-files';
 import {ar} from '@/i18n/ar';
 
-const field = 'min-h-11 w-full rounded-xl border border-border bg-card px-3 text-sm';
+const field = 'control';
 function ReportCharts({doc}: {doc: ReportDocument}) {
   const columns = doc.tables.find(t => t.title === 'مقارنة أعمدة الدرجات والفصول');
   const yearly = doc.tables.find(t => t.title === 'إحصائيات الصفوف والمواد');

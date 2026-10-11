@@ -36,7 +36,7 @@ const errors: Record<string, string> = {
   INVALID_SUBJECT: ar.academicInvalid,
 };
 const btn = 'min-h-11 rounded-lg border border-border px-3 text-sm hover:bg-muted disabled:opacity-40';
-const field = 'min-h-11 w-full rounded-lg border border-border bg-background px-3';
+const field = 'control';
 export function AcademicManager({
   initial,
   demo = false,
@@ -205,11 +205,8 @@ export function AcademicManager({
   }
   return (
     <div className="space-y-6">
-      {demo && (
-        <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm leading-7">{ar.demoNotice}</p>
-      )}
+      {demo && <p className="demo-banner">{ar.demoNotice}</p>}
       <div>
-        <p className="mb-2 text-xs text-muted-foreground">{ar.phase}</p>
         <h1 className="text-2xl font-bold">{ar.organizing}</h1>
         <p className="mt-2 text-sm text-muted-foreground">{ar.academicDescription}</p>
       </div>

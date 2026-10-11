@@ -17,7 +17,7 @@ import {
 } from '@/domain/grades';
 const subscribeHydration = () => () => {};
 const button = 'min-h-11 rounded-lg border border-border px-3 text-sm hover:bg-muted disabled:opacity-40';
-const field = 'min-h-11 w-full rounded-lg border border-border bg-background px-3';
+const field = 'control';
 const label = (c: GradeColumn) => (c.name === c.kind ? ar.gradeKinds[c.kind] : c.name);
 const errors: Record<string, string> = {
   FORBIDDEN: ar.academicDenied,
@@ -291,15 +291,12 @@ export function GradeManager({initial, demo = false}: {initial: GradeSnapshot; d
   const disabled = busy || dirty || conflict || !editable;
   return (
     <div className="space-y-6">
-      {demo && (
-        <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm leading-7">{ar.demoNotice}</p>
-      )}
+      {demo && <p className="demo-banner">{ar.demoNotice}</p>}
       <div>
-        <p className="mb-2 text-xs text-muted-foreground">{ar.phase}</p>
         <h1 className="text-2xl font-bold">{ar.gradeTitle}</h1>
         <p className="mt-3 text-sm leading-7 text-muted-foreground">{ar.gradeDescription}</p>
       </div>
-      <div className="panel grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="panel filter-bar">
         <label className="space-y-2 text-sm">
           {ar.year}
           <select

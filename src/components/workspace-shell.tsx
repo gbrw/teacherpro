@@ -1,17 +1,20 @@
 'use client';
 import Link from 'next/link';
 import {useEffect, useRef, useState} from 'react';
-import {usePathname, useSearchParams} from 'next/navigation';
+import {usePathname} from 'next/navigation';
 import {
   LayoutDashboard,
   Users,
   School,
-  Table2,
+  ClipboardList,
   CalendarCheck,
   FileText,
   CreditCard,
   Settings,
-  Menu,
+  ArrowUpFromLine,
+  WifiOff,
+  ShieldCheck,
+  MoreHorizontal,
   X,
   LogOut,
   Loader2,
@@ -20,19 +23,63 @@ import {Brand} from './brand';
 import {ThemeToggle} from './theme-toggle';
 import {ar} from '@/i18n/ar';
 import {adminAr} from '@/i18n/admin-ar';
-const nav = [
-  {label: ar.home, icon: LayoutDashboard, tab: ''},
-  {label: ar.years, icon: CalendarCheck, tab: 'years'},
-  {label: ar.subjects, icon: Table2, tab: 'subjects'},
-  {label: ar.classes, icon: School, tab: 'classes'},
-  {label: ar.students, icon: Users, tab: 'students'},
-  {label: ar.grades, icon: Table2, tab: 'grades'},
-  {label: ar.attendance, icon: CalendarCheck, tab: 'attendance'},
-  {label: ar.promotion, icon: School, tab: 'promotion'},
-  {label: ar.reports, icon: FileText, tab: 'reports'},
-  {label: ar.subscription, icon: CreditCard, tab: 'subscription'},
-  {label: ar.settings, icon: Settings, tab: 'settings'},
+
+type Tab =
+  | 'home'
+  | 'students'
+  | 'grades'
+  | 'attendance'
+  | 'reports'
+  | 'academic'
+  | 'promotion'
+  | 'subscription'
+  | 'settings';
+type Item = {tab: Tab; label: string; icon: typeof LayoutDashboard; short?: string};
+// Daily tasks first; setup and account items are grouped below so the menu reads in the order a teacher works.
+const groups: {title: string; items: Item[]}[] = [
+  {
+    title: ar.navDaily,
+    items: [
+      {tab: 'home', label: ar.home, icon: LayoutDashboard},
+      {tab: 'students', label: ar.students, icon: Users},
+      {tab: 'grades', label: ar.grades, icon: ClipboardList},
+      {tab: 'attendance', label: ar.attendance, icon: CalendarCheck},
+      {tab: 'reports', label: ar.reports, icon: FileText},
+    ],
+  },
+  {
+    title: ar.navSetup,
+    items: [
+      {tab: 'academic', label: ar.classesAndSubjects, icon: School},
+      {tab: 'promotion', label: ar.promotion, icon: ArrowUpFromLine},
+    ],
+  },
+  {
+    title: ar.navAccount,
+    items: [
+      {tab: 'subscription', label: ar.subscription, icon: CreditCard},
+      {tab: 'settings', label: ar.settings, icon: Settings},
+    ],
+  },
 ];
+const allItems = groups.flatMap(g => g.items);
+// Phone bottom bar: the four most frequent destinations plus "more" for the full menu.
+const bottomTabs: Tab[] = ['home', 'students', 'grades', 'attendance'];
+const paths: Record<Tab, string> = {
+  home: '/dashboard',
+  students: '/students',
+  grades: '/grades',
+  attendance: '/attendance',
+  reports: '/reports',
+  academic: '/academic',
+  promotion: '/promotion',
+  subscription: '/subscription',
+  settings: '/settings',
+};
+function tabFor(pathname: string): Tab {
+  const last = pathname.replace(/\/$/, '').split('/').at(-1) ?? '';
+  return (Object.entries(paths).find(([, path]) => path === `/${last}`)?.[0] as Tab | undefined) ?? 'home';
+}
 export function WorkspaceShell({
   children,
   name,
@@ -47,27 +94,16 @@ export function WorkspaceShell({
   workspaceId?: string;
 }) {
   const pathname = usePathname();
-  const params = useSearchParams();
-  const currentTab = pathname.endsWith('/settings')
-    ? 'settings'
-    : pathname.endsWith('/subscription')
-      ? 'subscription'
-      : pathname.endsWith('/reports')
-        ? 'reports'
-        : pathname.endsWith('/promotion')
-          ? 'promotion'
-          : pathname.endsWith('/attendance')
-            ? 'attendance'
-            : pathname.endsWith('/grades')
-              ? 'grades'
-              : pathname.endsWith('/students')
-                ? 'students'
-                : pathname.endsWith('/academic')
-                  ? (params.get('tab') ?? 'years')
-                  : '';
-  const selected = nav.find(n => n.tab === currentTab);
-  const academicHref = (tab: string) =>
-    `${demo ? '/demo/academic' : '/academic'}?tab=${tab}${workspaceId ? '&workspace=' + workspaceId : ''}`;
+  const currentTab = tabFor(pathname);
+  const selected = allItems.find(n => n.tab === currentTab);
+  const href = (tab: Tab) => {
+    const base = demo ? (tab === 'home' ? '/demo' : `/demo${paths[tab]}`) : paths[tab];
+    const query = new URLSearchParams();
+    if (tab === 'academic') query.set('tab', 'classes');
+    if (workspaceId) query.set('workspace', workspaceId);
+    const q = query.toString();
+    return q ? `${base}?${q}` : base;
+  };
   const drawer = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -152,8 +188,27 @@ export function WorkspaceShell({
       setBusy(false);
     }
   }
+  const link = (item: Item, compact = false) => {
+    const active = item.tab === currentTab;
+    return (
+      <Link
+        key={item.tab}
+        href={href(item.tab)}
+        onClick={() => setOpen(false)}
+        aria-current={active ? 'page' : undefined}
+        className={
+          compact
+            ? `flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${active ? 'text-primary' : 'text-muted-foreground'}`
+            : `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${active ? 'bg-primary/10 text-primary' : 'text-foreground/80 hover:bg-muted'}`
+        }
+      >
+        <item.icon className="size-5 shrink-0" />
+        {item.label}
+      </Link>
+    );
+  };
   return (
-    <div className="workspace-shell min-h-screen lg:pe-0 lg:ps-72">
+    <div className="workspace-shell min-h-screen lg:ps-64">
       <a href="#main-content" className="skip-link">
         انتقل إلى المحتوى
       </a>
@@ -170,93 +225,55 @@ export function WorkspaceShell({
         role={open ? 'dialog' : undefined}
         aria-modal={open ? true : undefined}
         aria-label={ar.menu}
-        className={`fixed inset-y-0 start-0 z-40 flex w-72 flex-col overflow-y-auto border-e border-border bg-card p-6 transition-transform ${open ? 'translate-x-0' : 'invisible translate-x-full lg:visible lg:translate-x-0'}`}
+        className={`fixed inset-y-0 start-0 z-40 flex w-64 flex-col overflow-y-auto border-e border-border bg-card px-4 py-5 transition-transform ${open ? 'translate-x-0' : 'invisible translate-x-full lg:visible lg:translate-x-0'}`}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between px-2">
           <Brand />
           <button className="icon-button lg:hidden!" aria-label={ar.close} onClick={() => setOpen(false)}>
             <X className="size-4" />
           </button>
         </div>
-        <div className="mb-6 mt-9 rounded-xl bg-muted p-4">
-          <p className="text-sm font-bold">{name}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{school}</p>
+        <div className="mx-2 mb-4 mt-6 border-b border-border pb-4">
+          <p className="truncate text-sm font-bold">{name}</p>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">{school}</p>
         </div>
-        <nav className="space-y-1.5" aria-label={ar.menu}>
-          {nav.map(item =>
-            item.tab !== undefined ? (
-              <Link
-                key={item.label}
-                href={
-                  item.tab === 'settings'
-                    ? (demo ? '/demo/settings' : '/settings') + (workspaceId ? '?workspace=' + workspaceId : '')
-                    : item.tab === 'subscription'
-                      ? (demo ? '/demo/subscription' : '/subscription') +
-                        (workspaceId ? '?workspace=' + workspaceId : '')
-                      : item.tab === 'reports'
-                        ? (demo ? '/demo/reports' : '/reports') + (workspaceId ? '?workspace=' + workspaceId : '')
-                        : item.tab === 'promotion'
-                          ? (demo ? '/demo/promotion' : '/promotion') + (workspaceId ? '?workspace=' + workspaceId : '')
-                          : item.tab === 'attendance'
-                            ? (demo ? '/demo/attendance' : '/attendance') +
-                              (workspaceId ? '?workspace=' + workspaceId : '')
-                            : item.tab === 'grades'
-                              ? (demo ? '/demo/grades' : '/grades') + (workspaceId ? '?workspace=' + workspaceId : '')
-                              : item.tab === 'students'
-                                ? (demo ? '/demo/students' : '/students') +
-                                  (workspaceId ? '?workspace=' + workspaceId : '')
-                                : item.tab
-                                  ? academicHref(item.tab)
-                                  : demo
-                                    ? '/demo'
-                                    : '/dashboard' + (workspaceId ? '?workspace=' + workspaceId : '')
-                }
-                onClick={() => setOpen(false)}
-                className={`flex min-h-12 items-center gap-3 rounded-xl px-4 text-sm font-semibold ${item.tab === currentTab ? 'bg-primary/8 text-primary' : 'text-muted-foreground hover:bg-muted'}`}
-                aria-current={item.tab === currentTab ? 'page' : undefined}
-              >
-                <item.icon className="size-5" />
-                {item.label}
-              </Link>
-            ) : (
-              <div
-                key={item.label}
-                className="flex min-h-12 items-center gap-3 rounded-xl px-4 text-sm text-muted-foreground"
-              >
-                <item.icon className="size-5" />
-                {item.label}
-                <span className="ms-auto rounded-md bg-muted px-1.5 py-1 text-[9px]">{ar.soon}</span>
-              </div>
-            )
-          )}
-          {demo && (
-            <Link
-              href="/demo/admin"
-              className="flex min-h-12 items-center gap-3 rounded-xl px-4 text-sm text-muted-foreground hover:bg-muted"
+        <nav aria-label={ar.menu} className="space-y-5">
+          {groups.map(group => (
+            <div key={group.title}>
+              <p className="mb-1.5 px-3 text-[11px] font-semibold text-muted-foreground">{group.title}</p>
+              <div className="space-y-0.5">{group.items.map(item => link(item))}</div>
+            </div>
+          ))}
+          <div className="space-y-0.5 border-t border-border pt-4">
+            <a
+              href="/offline-shell.html"
+              onClick={() => setOpen(false)}
+              className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-muted"
             >
-              {adminAr.title}
-            </Link>
-          )}
-          <a
-            href="/offline-shell.html"
-            onClick={() => setOpen(false)}
-            className="flex min-h-12 items-center gap-3 rounded-xl px-4 text-sm text-muted-foreground hover:bg-muted"
-          >
-            <CalendarCheck className="size-5" />
-            {ar.offlineTitle}
-          </a>
+              <WifiOff className="size-5" />
+              {ar.offlineTitle}
+            </a>
+            {demo && (
+              <Link
+                href="/demo/admin"
+                className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-muted"
+              >
+                <ShieldCheck className="size-5" />
+                {adminAr.title}
+              </Link>
+            )}
+          </div>
         </nav>
-        <div className="mt-auto pt-8">
-          <p className="mb-4 text-xs leading-6 text-muted-foreground">{ar.phase}</p>
+        <div className="mt-auto pt-6">
           {error && (
-            <p role="alert" className="mb-3 text-xs text-red-600">
+            <p role="alert" className="mb-3 px-3 text-xs text-red-600">
               {error}
             </p>
           )}
           <button
             disabled={busy}
             onClick={logout}
-            className="flex min-h-11 w-full items-center gap-3 rounded-xl px-4 text-sm text-muted-foreground hover:bg-muted"
+            className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-muted-foreground hover:bg-muted"
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <LogOut className="size-4" />}
             {demo ? ar.exitDemo : ar.logout}
@@ -265,29 +282,35 @@ export function WorkspaceShell({
       </aside>
       <header
         inert={open}
-        className="flex h-22 items-center justify-between border-b border-border bg-card px-5 sm:px-9"
+        className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-card/95 px-4 backdrop-blur sm:px-8"
       >
-        <div className="flex items-center gap-3">
-          <button
-            className="icon-button lg:hidden!"
-            ref={trigger}
-            aria-label={ar.menu}
-            aria-expanded={open}
-            aria-controls="workspace-navigation"
-            onClick={() => setOpen(true)}
-          >
-            <Menu className="size-5" />
-          </button>
-          <div>
-            <p className="text-sm font-bold">{selected?.label ?? ar.home}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{school}</p>
-          </div>
+        <div className="min-w-0">
+          <p className="truncate text-base font-bold">{selected?.label ?? ar.home}</p>
+          <p className="truncate text-xs text-muted-foreground">{school}</p>
         </div>
         <ThemeToggle />
       </header>
-      <main id="main-content" tabIndex={-1} inert={open} className="mx-auto max-w-7xl p-5 sm:p-9">
+      <main id="main-content" tabIndex={-1} inert={open} className="mx-auto max-w-6xl px-4 py-5 sm:px-8 sm:py-8">
         {children}
       </main>
+      <nav
+        inert={open}
+        aria-label={ar.quickNav}
+        className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        {bottomTabs.map(tab => link(allItems.find(i => i.tab === tab)!, true))}
+        <button
+          ref={trigger}
+          aria-label={ar.menu}
+          aria-expanded={open}
+          aria-controls="workspace-navigation"
+          onClick={() => setOpen(true)}
+          className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${bottomTabs.includes(currentTab) ? 'text-muted-foreground' : 'text-primary'}`}
+        >
+          <MoreHorizontal className="size-5" />
+          {ar.more}
+        </button>
+      </nav>
     </div>
   );
 }

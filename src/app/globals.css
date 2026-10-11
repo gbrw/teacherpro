@@ -140,3 +140,81 @@ button {
 .skip-link:focus {
   transform: translateY(0);
 }
+
+/* Unified form control: every input and select in the workspace uses the same height, radius and focus ring. */
+.control {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.control:disabled {
+  opacity: 0.6;
+}
+/* Filters: two per row on phones so content stays on the first screen; as many as fit on wider screens. */
+.filter-bar {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 14px;
+}
+.filter-bar > label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.filter-bar > .filter-wide {
+  grid-column: 1 / -1;
+}
+@media (min-width: 768px) {
+  .filter-bar {
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    padding: 18px;
+  }
+  .filter-bar > .filter-wide {
+    grid-column: auto;
+  }
+}
+/* Page header: one title, one short sentence, actions beside it. */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.page-head h1 {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.page-head p {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--muted-foreground);
+}
+.demo-banner {
+  border: 1px solid rgb(245 158 11 / 0.3);
+  background: rgb(245 158 11 / 0.08);
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+/* Space for the fixed bottom navigation on phones. */
+@media (max-width: 1023px) {
+  .workspace-shell main {
+    padding-bottom: 96px;
+  }
+}
+.control:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(101 83 213 / 0.15);
+}

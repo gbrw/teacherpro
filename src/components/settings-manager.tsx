@@ -8,7 +8,7 @@ import {ThemeToggle} from './theme-toggle';
 import {MembersPanel} from './members-panel';
 import type {MembersSnapshot} from '@/domain/members';
 import {deletionRequestMessage, whatsappLink} from '@/domain/subscription-request';
-const inputClass = 'w-full rounded-xl border border-border bg-background px-4 py-3';
+const inputClass = 'control';
 const demoPreferences = z
   .object({
     fullName: z.string().trim().min(2).max(100),

@@ -27,7 +27,7 @@ import {ar} from '@/i18n/ar';
 import {billingPeriods, periodLabels, trialDaysCompatibility} from '@/domain/subscription-policy';
 import {demoAdminSnapshot, mutateDemoAdmin, type AdminDemoData} from '@/demo/admin-fixtures';
 
-const field = 'min-h-11 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm';
+const field = 'control';
 type Editor = {action: AdminCommand['action']; row: AdminRow | null; operationId: string; plans?: AdminPlan[]};
 const statuses: Record<string, string> = {
   active: a.active,

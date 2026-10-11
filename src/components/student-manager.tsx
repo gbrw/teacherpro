@@ -14,7 +14,7 @@ import {
   type ImportPreview,
 } from '@/lib/student-files';
 const button = 'min-h-11 rounded-lg border border-border px-3 text-sm hover:bg-muted disabled:opacity-40';
-const input = 'min-h-11 w-full rounded-lg border border-border bg-background px-3';
+const input = 'control';
 const errors: Record<string, string> = {
   ATTENDANCE_DEPENDENCY: ar.attendanceDependency,
   GRADE_DEPENDENCY: ar.gradeDependency,
@@ -277,16 +277,13 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
                   : ar.addStudent;
   return (
     <div className="space-y-6">
-      {demo && (
-        <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm leading-7">{ar.demoNotice}</p>
-      )}
+      {demo && <p className="demo-banner">{ar.demoNotice}</p>}
       <div>
-        <p className="mb-2 text-xs text-muted-foreground">{ar.phase}</p>
         <h1 className="text-2xl font-bold">{ar.studentManagement}</h1>
         <p className="mt-3 text-sm leading-7 text-muted-foreground">{ar.studentDescription}</p>
         <p className="mt-2 text-xs text-muted-foreground">{ar.studentCodeHint}</p>
       </div>
-      <div className="panel grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="panel filter-bar">
         <label className="space-y-2 text-sm">
           {ar.year}
           <select

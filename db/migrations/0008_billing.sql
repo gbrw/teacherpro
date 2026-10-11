@@ -21,7 +21,7 @@ GRANT SELECT,INSERT,UPDATE ON payment_checkouts TO teacherpro_bootstrap;GRANT SE
 GRANT SELECT ON students TO teacherpro_bootstrap;
 GRANT UPDATE ON subscriptions,workspaces TO teacherpro_bootstrap;
 GRANT UPDATE(version) ON profiles,workspace_members TO teacherpro_bootstrap;
-GRANT teacherpro_bootstrap TO CURRENT_USER;GRANT CREATE ON SCHEMA private TO teacherpro_bootstrap;
+GRANT teacherpro_bootstrap, teacherpro_guard TO CURRENT_USER;GRANT CREATE ON SCHEMA private TO teacherpro_bootstrap;
 GRANT EXECUTE ON FUNCTION private.is_member(uuid) TO teacherpro_bootstrap;
 
 CREATE FUNCTION private.entitlements(wid uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public,private AS $$
@@ -116,4 +116,4 @@ DECLARE c payment_checkouts%ROWTYPE;next_status text;BEGIN
  IF next_status IN('verified','failed') THEN INSERT INTO audit_logs(workspace_id,actor_id,action,operation_id,metadata) VALUES(c.workspace_id,c.actor_id,'checkout.test_'||next_status,c.operation_id,jsonb_build_object('checkoutId',c.id,'providerId',input->>'providerId'));END IF;
 END $$;
 ALTER FUNCTION private.payment_test_record(jsonb) OWNER TO teacherpro_bootstrap;REVOKE ALL ON FUNCTION private.payment_test_record(jsonb) FROM PUBLIC;GRANT EXECUTE ON FUNCTION private.payment_test_record(jsonb) TO teacherpro_app;
-REVOKE CREATE ON SCHEMA private FROM teacherpro_bootstrap;REVOKE teacherpro_bootstrap FROM CURRENT_USER;
+REVOKE CREATE ON SCHEMA private FROM teacherpro_bootstrap;REVOKE teacherpro_bootstrap, teacherpro_guard FROM CURRENT_USER;

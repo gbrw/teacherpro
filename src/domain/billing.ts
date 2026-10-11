@@ -6,7 +6,8 @@ export const featureKeys=['export_pdf','export_excel','advanced_reports','academ
 export type FeatureKey=typeof featureKeys[number];
 export const limitKeys=['max_students','max_classes','max_academic_years'] as const;
 export type LimitKey=typeof limitKeys[number];
-export type Entitlements={status:'trialing'|'active'|'past_due'|'canceled'|'expired';endsAt:string;features:Record<FeatureKey,boolean>;limits:Record<LimitKey,number|null>};
+// canceledAt: renewal stopped; the current period stays usable until endsAt. Status 'canceled' remains only for legacy rows.
+export type Entitlements={status:'trialing'|'active'|'past_due'|'canceled'|'expired';endsAt:string;canceledAt?:string|null;features:Record<FeatureKey,boolean>;limits:Record<LimitKey,number|null>};
 export const featureNames:Record<FeatureKey,string>={export_pdf:'طباعة وحفظ PDF',export_excel:'تصدير Excel وCSV',advanced_reports:'التقارير المتقدمة',academic_rollover:'الترحيل الأكاديمي',offline_mode:'العمل دون إنترنت',backup_export:'تصدير نسخة احتياطية',advanced_analytics:'الإحصائيات المتقدمة'};
 export const limitNames:Record<LimitKey,string>={max_students:'الطلاب',max_classes:'الصفوف',max_academic_years:'السنوات الدراسية'};
 export const statusNames:Record<Entitlements['status'],string>={trialing:'تجريبي',active:'نشط',past_due:'متأخر السداد',canceled:'ملغى',expired:'منتهي'};

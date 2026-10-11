@@ -37,5 +37,8 @@ BEGIN
  INSERT INTO audit_logs(workspace_id,actor_id,action,operation_id) VALUES(wid,actor,act,op);
  RETURN result;
 END $$;
+-- A non-superuser migration owner must be able to SET ROLE, and the new owner needs CREATE on the schema.
+GRANT teacherpro_academic TO CURRENT_USER;GRANT CREATE ON SCHEMA private TO teacherpro_academic;
 ALTER FUNCTION private.settings_mutate(jsonb) OWNER TO teacherpro_academic;
+REVOKE CREATE ON SCHEMA private FROM teacherpro_academic;REVOKE teacherpro_academic FROM CURRENT_USER;
 REVOKE ALL ON FUNCTION private.settings_mutate(jsonb) FROM PUBLIC;GRANT EXECUTE ON FUNCTION private.settings_mutate(jsonb) TO teacherpro_app;

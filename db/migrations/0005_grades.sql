@@ -1,5 +1,5 @@
 CREATE ROLE teacherpro_grades NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-GRANT teacherpro_grades TO CURRENT_USER;GRANT USAGE,CREATE ON SCHEMA private TO teacherpro_grades;GRANT USAGE ON SCHEMA public TO teacherpro_grades;
+GRANT teacherpro_grades, teacherpro_guard TO CURRENT_USER;GRANT USAGE,CREATE ON SCHEMA private TO teacherpro_grades;GRANT USAGE ON SCHEMA public TO teacherpro_grades;
 GRANT EXECUTE ON FUNCTION private.actor_id(),private.is_member(uuid) TO teacherpro_grades;
 CREATE TABLE grade_books(
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),workspace_id uuid NOT NULL,academic_year_id uuid NOT NULL,class_id uuid NOT NULL,subject_id uuid NOT NULL,
@@ -159,7 +159,7 @@ BEGIN
  INSERT INTO grade_operation_receipts(workspace_id,actor_id,operation_id,payload_hash,result) VALUES(wid,actor,op,digest,result);RETURN result;
 END $$;
 ALTER FUNCTION private.grade_mutate(jsonb) OWNER TO teacherpro_grades;REVOKE ALL ON FUNCTION private.grade_mutate(jsonb) FROM PUBLIC;GRANT EXECUTE ON FUNCTION private.grade_mutate(jsonb) TO teacherpro_app;
-REVOKE CREATE ON SCHEMA private FROM teacherpro_grades;REVOKE teacherpro_grades FROM CURRENT_USER;
+REVOKE CREATE ON SCHEMA private FROM teacherpro_grades;REVOKE teacherpro_grades, teacherpro_guard FROM CURRENT_USER;
 -- Autosave needs a different fixed quota from onboarding/configuration forms.
 GRANT teacherpro_bootstrap TO CURRENT_USER;GRANT CREATE ON SCHEMA private TO teacherpro_bootstrap;
 CREATE FUNCTION private.consume_grade_rate_limit(bucket text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,private AS $$ DECLARE n int;BEGIN

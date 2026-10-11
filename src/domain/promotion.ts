@@ -1,19 +1,22 @@
-import {z} from 'zod';import {AcademicError} from './academic';import {calculateGrade,type GradeSnapshot} from './grades';import type {AttendanceSnapshot} from './attendance';
+import {z} from 'zod';import {AcademicError} from './academic';import {studentOverall,type GradeSnapshot,type OverallStatus} from './grades';import type {AttendanceSnapshot} from './attendance';
 export const promotionDecisions=['promote','repeat','skip'] as const;
 export const promotionChoiceSchema=z.object({sourceEnrollmentId:z.uuid(),decision:z.enum(promotionDecisions),targetClassId:z.uuid().nullable(),targetSectionId:z.uuid().nullable(),reason:z.string().trim().max(500)}).strict();
 const base={operationId:z.uuid(),workspaceId:z.uuid(),workspaceVersion:z.int().positive()};
 export const promotionCommandSchema=z.discriminatedUnion('action',[
- z.object({...base,action:z.literal('promotion.preview'),sourceYearId:z.uuid(),sourceClassId:z.uuid(),sourceSectionId:z.uuid(),targetYearId:z.uuid(),referenceBookId:z.uuid().nullable(),choices:z.array(promotionChoiceSchema).min(1).max(200)}).strict(),
+ z.object({...base,action:z.literal('promotion.preview'),sourceYearId:z.uuid(),sourceClassId:z.uuid(),sourceSectionId:z.uuid(),targetYearId:z.uuid(),choices:z.array(promotionChoiceSchema).min(1).max(200)}).strict(),
  z.object({...base,action:z.literal('promotion.execute'),batchId:z.uuid(),baseVersion:z.int().positive(),confirmed:z.literal(true)}).strict()
 ]).superRefine((c,ctx)=>{if(c.action==='promotion.preview'&&new Set(c.choices.map(r=>r.sourceEnrollmentId)).size!==c.choices.length)ctx.addIssue({code:'custom',message:'DUPLICATE_STUDENT'});});
 export type PromotionChoice=z.infer<typeof promotionChoiceSchema>;export type PromotionCommand=z.infer<typeof promotionCommandSchema>;
 export type PromotionRecord=PromotionChoice&{batchId:string;studentId:string;sourceVersion:number;studentVersion:number;suggested:'promote'|'repeat'|'skip';annualAverage:number|null;finalGrade:number|null;passed:boolean|null;newEnrollmentId:string|null};
 export type PromotionBatch={id:string;sourceYearId:string;sourceClassId:string;sourceSectionId:string;targetYearId:string;referenceBookId:string|null;status:'preview'|'executed';version:number;workspaceVersion:number;createdAt:string;executedAt:string|null;sourceHash:string};
 export type PromotionSnapshot={grades:GradeSnapshot;attendance:AttendanceSnapshot;batches:PromotionBatch[];records:PromotionRecord[];enabled:boolean};
-export type PromotionScope={sourceYearId:string;sourceClassId:string;sourceSectionId:string;targetYearId:string;referenceBookId:string|null};
+export type PromotionScope={sourceYearId:string;sourceClassId:string;sourceSectionId:string;targetYearId:string};
+// Suggestions follow the year result across all class subjects: passed → promote, failed → repeat,
+// pending second round or incomplete → skip, so the student can join a later batch after the second round.
+export const suggestionFor=(status:OverallStatus):PromotionRecord['suggested']=>status==='passed'?'promote':status==='failed'?'repeat':'skip';
 export function promotionCandidates(s:PromotionSnapshot,scope:PromotionScope){
- const g=s.grades;const book=scope.referenceBookId?g.books.find(b=>b.id===scope.referenceBookId&&b.yearId===scope.sourceYearId&&b.classId===scope.sourceClassId):null;if(scope.referenceBookId&&!book)throw new AcademicError('INVALID_REFERENCE');
- return g.roster.enrollments.filter(e=>e.yearId===scope.sourceYearId&&e.classId===scope.sourceClassId&&e.sectionId===scope.sourceSectionId&&e.status==='active').map(e=>({e,student:g.roster.students.find(st=>st.id===e.studentId)!})).filter(r=>!r.student.archived).map(r=>{const scores=Object.fromEntries(g.cells.filter(c=>c.bookId===book?.id&&c.enrollmentId===r.e.id).map(c=>[c.columnId,c.score]));const result=book?calculateGrade(book.policy,g.columns.filter(c=>c.bookId===book.id),scores):{annualAverage:null,finalGrade:null,passed:null};const existing=g.roster.enrollments.find(e=>e.studentId===r.student.id&&e.yearId===scope.targetYearId);return{...r,...result,existing,suggested:(existing||result.passed===null?'skip':result.passed?'promote':'repeat') as PromotionRecord['suggested']};}).sort((a,b)=>a.student.name.localeCompare(b.student.name,'ar'));
+ const g=s.grades;
+ return g.roster.enrollments.filter(e=>e.yearId===scope.sourceYearId&&e.classId===scope.sourceClassId&&e.sectionId===scope.sourceSectionId&&e.status==='active').map(e=>({e,student:g.roster.students.find(st=>st.id===e.studentId)!})).filter(r=>!r.student.archived).map(r=>{const overall=studentOverall(g,r.e);const existing=g.roster.enrollments.find(e=>e.studentId===r.student.id&&e.yearId===scope.targetYearId);return{...r,overall,annualAverage:null,finalGrade:overall.average,passed:overall.status==='passed'?true:overall.status==='failed'?false:null,existing,suggested:existing?'skip':suggestionFor(overall.status)};}).sort((a,b)=>a.student.name.localeCompare(b.student.name,'ar'));
 }
 export function requirePromotionPermission(s:PromotionSnapshot,workspaceId:string,workspaceVersion:number,now=Date.now()){
  const ws=s.grades.roster.academic.workspace;if(ws.id!==workspaceId||!['owner','admin'].includes(ws.role))throw new AcademicError('FORBIDDEN');if(!['active','trialing'].includes(ws.subscriptionStatus)||Date.parse(ws.subscriptionEndsAt)<=now)throw new AcademicError('SUBSCRIPTION_READ_ONLY');if(!s.enabled)throw new AcademicError('FEATURE_DISABLED');if(ws.version!==workspaceVersion)throw new AcademicError('VERSION_CONFLICT');

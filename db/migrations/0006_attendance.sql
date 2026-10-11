@@ -1,5 +1,5 @@
 CREATE ROLE teacherpro_attendance NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-GRANT teacherpro_attendance TO CURRENT_USER;GRANT USAGE,CREATE ON SCHEMA private TO teacherpro_attendance;GRANT USAGE ON SCHEMA public TO teacherpro_attendance;
+GRANT teacherpro_attendance, teacherpro_guard TO CURRENT_USER;GRANT USAGE,CREATE ON SCHEMA private TO teacherpro_attendance;GRANT USAGE ON SCHEMA public TO teacherpro_attendance;
 GRANT EXECUTE ON FUNCTION private.actor_id(),private.is_member(uuid) TO teacherpro_attendance;
 ALTER TABLE sections ADD CONSTRAINT section_attendance_scope UNIQUE(workspace_id,academic_year_id,class_id,id);
 ALTER TABLE student_enrollments ADD CONSTRAINT enrollment_attendance_scope UNIQUE(workspace_id,academic_year_id,class_id,section_id,id);
@@ -123,4 +123,4 @@ BEGIN
  INSERT INTO attendance_operation_receipts(workspace_id,actor_id,operation_id,payload_hash,result) VALUES(wid,actor,op,digest,result);RETURN result;
 END $$;
 ALTER FUNCTION private.attendance_mutate(jsonb) OWNER TO teacherpro_attendance;REVOKE ALL ON FUNCTION private.attendance_mutate(jsonb) FROM PUBLIC;GRANT EXECUTE ON FUNCTION private.attendance_mutate(jsonb) TO teacherpro_app;
-REVOKE CREATE ON SCHEMA private FROM teacherpro_attendance;REVOKE teacherpro_attendance FROM CURRENT_USER;
+REVOKE CREATE ON SCHEMA private FROM teacherpro_attendance;REVOKE teacherpro_attendance, teacherpro_guard FROM CURRENT_USER;

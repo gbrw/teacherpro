@@ -38,7 +38,7 @@ export type AcademicYear={id:string;name:string;startsOn:string;endsOn:string;st
 export type Subject={id:string;name:string;archived:boolean;version:number};
 export type AcademicClass={id:string;yearId:string;name:string;sortOrder:number;archived:boolean;version:number;subjectIds:string[]};
 export type Section={id:string;yearId:string;classId:string;name:string;sortOrder:number;archived:boolean;version:number};
-export type AcademicSnapshot={workspace:{id:string;name:string;schoolName:string;version:number;role:WorkspaceRole;subscriptionStatus:string;subscriptionEndsAt:string;limits:{maxClasses:number|null;maxYears:number|null}};years:AcademicYear[];subjects:Subject[];classes:AcademicClass[];sections:Section[]};
+export type AcademicSnapshot={workspace:{id:string;name:string;schoolName:string;version:number;role:WorkspaceRole;subscriptionStatus:string;subscriptionEndsAt:string;secondRoundMaxSubjects:number;limits:{maxClasses:number|null;maxYears:number|null}};years:AcademicYear[];subjects:Subject[];classes:AcademicClass[];sections:Section[]};
 export class AcademicError extends Error {
  constructor(public readonly code:string){super(code);}
 }

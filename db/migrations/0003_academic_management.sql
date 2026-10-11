@@ -1,6 +1,6 @@
 -- Additive Phase 2 migration. No data deletion or changes to prior migrations.
 CREATE ROLE teacherpro_academic NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-GRANT teacherpro_academic TO CURRENT_USER;
+GRANT teacherpro_academic, teacherpro_guard TO CURRENT_USER;
 GRANT USAGE,CREATE ON SCHEMA private TO teacherpro_academic;
 GRANT USAGE ON SCHEMA public TO teacherpro_academic;
 GRANT EXECUTE ON FUNCTION private.actor_id(),private.is_member(uuid) TO teacherpro_academic;
@@ -249,4 +249,4 @@ ALTER FUNCTION private.academic_mutate(jsonb) OWNER TO teacherpro_academic;
 REVOKE ALL ON FUNCTION private.academic_mutate(jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION private.academic_mutate(jsonb) TO teacherpro_app;
 REVOKE CREATE ON SCHEMA private FROM teacherpro_academic;
-REVOKE teacherpro_academic FROM CURRENT_USER;
+REVOKE teacherpro_academic, teacherpro_guard FROM CURRENT_USER;

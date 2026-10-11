@@ -1,5 +1,5 @@
 CREATE ROLE teacherpro_promotion NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-GRANT teacherpro_promotion TO CURRENT_USER;GRANT USAGE,CREATE ON SCHEMA private TO teacherpro_promotion;GRANT USAGE ON SCHEMA public TO teacherpro_promotion;
+GRANT teacherpro_promotion, teacherpro_guard TO CURRENT_USER;GRANT USAGE,CREATE ON SCHEMA private TO teacherpro_promotion;GRANT USAGE ON SCHEMA public TO teacherpro_promotion;
 GRANT EXECUTE ON FUNCTION private.actor_id(),private.is_member(uuid) TO teacherpro_promotion;
 ALTER TABLE student_enrollments ADD CONSTRAINT promotion_enrollment_student UNIQUE(workspace_id,student_id,academic_year_id,id);
 CREATE TABLE promotion_batches(
@@ -123,7 +123,7 @@ BEGIN
  INSERT INTO promotion_operation_receipts(workspace_id,actor_id,operation_id,payload_hash,result) VALUES(wid,actor,op,digest,result);RETURN result;
 END $$;
 ALTER FUNCTION private.promotion_mutate(jsonb,jsonb,text) OWNER TO teacherpro_promotion;REVOKE ALL ON FUNCTION private.promotion_mutate(jsonb,jsonb,text) FROM PUBLIC;GRANT EXECUTE ON FUNCTION private.promotion_mutate(jsonb,jsonb,text) TO teacherpro_app;
-REVOKE CREATE ON SCHEMA private FROM teacherpro_promotion;REVOKE teacherpro_promotion FROM CURRENT_USER;
+REVOKE CREATE ON SCHEMA private FROM teacherpro_promotion;REVOKE teacherpro_promotion, teacherpro_guard FROM CURRENT_USER;
 -- Feature provisioning remains owner-only and explicit; missing flags deny rollover.
 GRANT teacherpro_bootstrap TO CURRENT_USER;GRANT CREATE ON SCHEMA private TO teacherpro_bootstrap;
 CREATE FUNCTION private.configure_rollover(plan_code text,allow_rollover boolean) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$ DECLARE pid uuid;BEGIN

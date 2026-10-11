@@ -8,7 +8,7 @@ Implemented locally: subscription/usage/plan comparison pages, owner/admin cance
 
 Offline metadata exposes only spaces eligible for `offline_mode`; snapshot download and queued writes require that entitlement. Known feature/access revocation removes those cached spaces through the existing local account guard. Offline access cannot know about a remote revocation until connectivity returns. Copies and unsynchronized local edits may be removed on known access revocation, as with account/membership revocation; the persisted server records remain available through normal reading routes.
 
-Cancellation immediately changes the subscription to `canceled` and makes its academic data read-only. It does not delete records, refund payments, cancel a Wayl link or stop a recurring mandate. The implementation uses manual payment links; automatic recurring charges are unsupported.
+Cancellation (corrected 2026-10-11, migration 0014) records `canceled_at` and stops renewal only: the trial or paid period stays fully usable until `endsAt`, then the subscription expires and data becomes read-only. A second cancellation is rejected. It does not delete records, refund payments, cancel a Wayl link or stop a recurring mandate. Rows with the legacy `canceled` status remain read-only. The implementation uses manual payment links; automatic recurring charges are unsupported.
 
 ## Provisioning
 

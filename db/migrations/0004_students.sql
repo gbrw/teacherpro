@@ -1,5 +1,5 @@
 CREATE ROLE teacherpro_students NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-GRANT teacherpro_students TO CURRENT_USER;
+GRANT teacherpro_students, teacherpro_guard TO CURRENT_USER;
 GRANT USAGE,CREATE ON SCHEMA private TO teacherpro_students;
 GRANT USAGE ON SCHEMA public TO teacherpro_students;
 GRANT EXECUTE ON FUNCTION private.actor_id(),private.is_member(uuid) TO teacherpro_students;
@@ -150,4 +150,4 @@ BEGIN
 END $$;
 ALTER FUNCTION private.student_mutate(jsonb) OWNER TO teacherpro_students;
 REVOKE ALL ON FUNCTION private.student_mutate(jsonb) FROM PUBLIC;GRANT EXECUTE ON FUNCTION private.student_mutate(jsonb) TO teacherpro_app;
-REVOKE CREATE ON SCHEMA private FROM teacherpro_students;REVOKE teacherpro_students FROM CURRENT_USER;
+REVOKE CREATE ON SCHEMA private FROM teacherpro_students;REVOKE teacherpro_students, teacherpro_guard FROM CURRENT_USER;

@@ -218,3 +218,33 @@ button {
   outline: none;
   box-shadow: 0 0 0 3px rgb(101 83 213 / 0.15);
 }
+/* Off-screen layout used to build the PDF: always light, paper width, full tables. */
+.pdf-render {
+  --background: #fff;
+  --foreground: #111;
+  --card: #fff;
+  --muted: #f3f4f6;
+  --muted-foreground: #444;
+  --border: #cfcfcf;
+  color: #111;
+  font-family: 'Cairo', sans-serif;
+}
+.pdf-render .report-paper {
+  border: 0;
+  border-radius: 0;
+  padding: 0 !important;
+}
+.pdf-render .report-table-wrap {
+  overflow: visible !important;
+}
+.pdf-render table {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 11px;
+}
+.pdf-render th,
+.pdf-render td {
+  padding: 4px !important;
+  border: 1px solid #bbb;
+  overflow-wrap: anywhere;
+}

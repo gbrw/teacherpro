@@ -52,7 +52,7 @@ test('Arabic A4 print hides controls and retains custom metadata and signatures'
       document.body.dataset.printed = 'true';
     };
   });
-  await page.getByRole('button', {name: 'طباعة / حفظ PDF'}).click();
+  await page.getByRole('button', {name: 'طباعة', exact: true}).click();
   await expect(page.locator('body')).toHaveAttribute('data-printed', 'true');
   await page.emulateMedia({media: 'print'});
   await expect(page.getByLabel('نوع التقرير')).not.toBeVisible();
@@ -82,10 +82,27 @@ test('on phones where the tap expired, printing asks for one more tap instead of
       document.body.dataset.printed = 'true';
     };
   });
-  await page.getByRole('button', {name: 'طباعة / حفظ PDF'}).click();
+  await page.getByRole('button', {name: 'طباعة', exact: true}).click();
   await expect(page.getByText('التقرير جاهز للطباعة.')).toBeVisible();
   await expect(page.locator('body')).not.toHaveAttribute('data-printed', 'true');
   await page.getByRole('button', {name: 'اطبع الآن'}).click();
   await expect(page.locator('body')).toHaveAttribute('data-printed', 'true');
   await expect(page.getByText('التقرير جاهز للطباعة.')).toHaveCount(0);
+});
+test('PDF download builds a real A4 file that works without the print dialog (installed apps, phones)', async ({
+  page,
+}) => {
+  const download = page.waitForEvent('download', {timeout: 30000});
+  await page.getByRole('button', {name: 'تنزيل PDF', exact: true}).click();
+  // If preparing outlasted the tap, the page offers one more tap instead of failing.
+  const ready = page.getByRole('button', {name: 'فتح / مشاركة الملف'});
+  await Promise.race([download, ready.waitFor({timeout: 30000}).then(() => ready.click())]);
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('teacherpro-report.pdf');
+  const bytes = await readFile((await file.path())!);
+  expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(bytes.toString('latin1')).toMatch(/\/Type \/Page /);
+  expect(bytes.toString('latin1')).toMatch(/\/MediaBox \[0 0 (595\.50|842\.25) (842\.25|595\.50)\]/);
+  // A blank render compresses to a few KB; real report pages are far larger.
+  expect(bytes.length).toBeGreaterThan(100000);
 });

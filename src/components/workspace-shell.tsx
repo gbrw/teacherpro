@@ -104,6 +104,10 @@ export function WorkspaceShell({
     const q = query.toString();
     return q ? `${base}?${q}` : base;
   };
+  // Keep an up-to-date copy on this device for working without internet; silent and throttled.
+  useEffect(() => {
+    void import('@/offline/auto-save').then(m => m.backgroundOfflineSave(demo ? 'demo' : 'live'));
+  }, [demo]);
   const drawer = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);

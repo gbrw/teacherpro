@@ -34,6 +34,7 @@
     "clsx": "2.1.1",
     "dexie": "4.4.6",
     "exceljs": "4.4.0",
+    "html-to-image": "1.11.11",
     "lucide-react": "1.52.0",
     "next": "16.4.0",
     "pg": "8.23.1",

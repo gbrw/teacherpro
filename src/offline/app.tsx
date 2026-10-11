@@ -3,9 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {
   localStore,
   bindActor,
-  restrictSpaces,
   cacheSnapshot,
-  partition,
   enqueue,
   drain,
   isDue,
@@ -21,13 +19,14 @@ import {parseScore} from '@/domain/grades';
 import type {ReportSnapshot} from '@/domain/reports';
 import type {AttendanceStatus} from '@/domain/attendance';
 import {ar} from '@/i18n/ar';
+import {refreshOfflineCopies, OfflineAccessError} from './auto-save';
 type Info = {actor: string; spaces: {id: string; name: string}[]; state?: ReportSnapshot};
 const bidiName = (value: string) => (/^\d/.test(value) ? '\u2066' + value + '\u2069' : value);
 const labels = {present: 'حاضر', absent: 'غائب', late: 'متأخر', excused: 'مجاز', unmarked: 'غير مسجل'};
 function App() {
   const [caches, setCaches] = useState<Cached[]>([]),
     [id, setId] = useState(''),
-    [info, setInfo] = useState<Info | null>(null),
+    [, setInfo] = useState<Info | null>(null),
     [demo, setDemo] = useState(false),
     [loaded, setLoaded] = useState(false),
     [online, setOnline] = useState(navigator.onLine),
@@ -37,7 +36,7 @@ function App() {
     [error, setError] = useState(''),
     [queue, setQueue] = useState<Pending[]>([]),
     [tab, setTab] = useState<'grades' | 'attendance'>('grades'),
-    [entity, setEntity] = useState(''),
+    [chosen, setEntity] = useState(''),
     [draft, setDraft] = useState<Record<string, string>>({}),
     [notes, setNotes] = useState<Record<string, string>>({}),
     [remote, setRemote] = useState<ReportSnapshot | null>(null),
@@ -74,22 +73,25 @@ function App() {
     if (!r.ok) throw new Error(ar.offlineConnection);
     return r.json();
   }
+  // Saving is automatic: every time the page opens with internet, all workspaces are refreshed on this device.
   async function connect(mode = false) {
     setBusy(true);
     setError('');
     try {
-      const value = await api(mode);
-      await bindActor(value.actor, mode ? 'demo' : 'live');
-      await restrictSpaces(
-        value.actor,
-        mode ? 'demo' : 'live',
-        value.spaces.map(w => w.id)
-      );
+      const {info: value} = await refreshOfflineCopies(mode ? 'demo' : 'live');
       setInfo(value);
       setDemo(mode);
+      const list = await localStore.snapshots.toArray();
+      setCaches(list);
+      setId(current => (list.some(c => c.id === current) ? current : (list[0]?.id ?? '')));
       await reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message : ar.offlineStorage);
+      if (e instanceof OfflineAccessError) {
+        setCaches([]);
+        setId('');
+        setInfo(null);
+        setError(ar.offlineLogin);
+      } else setError(e instanceof Error && e.message === 'CONNECTION' ? ar.offlineConnection : ar.offlineStorage);
     } finally {
       setLoaded(true);
       setBusy(false);
@@ -184,38 +186,6 @@ function App() {
     window.addEventListener('beforeunload', leave);
     return () => window.removeEventListener('beforeunload', leave);
   }, []);
-  async function download(workspace: string) {
-    if (!info) return;
-    setBusy(true);
-    setError('');
-    try {
-      const value = await api(demo, workspace);
-      if (value.actor !== info.actor) {
-        await bindActor(value.actor, demo ? 'demo' : 'live');
-        setCaches([]);
-        setInfo(value);
-        setId('');
-        throw new Error(ar.offlineAccountChanged);
-      }
-      if (!value.state) throw new Error(ar.offlineConnection);
-      const key = partition(value.actor, demo ? 'demo' : 'live', workspace);
-      if (navigator.storage?.persist) await navigator.storage.persist().catch(() => false);
-      await cacheSnapshot({
-        id: key,
-        actor: value.actor,
-        workspaceId: workspace,
-        mode: demo ? 'demo' : 'live',
-        state: value.state,
-        savedAt: new Date().toISOString(),
-      });
-      setId(key);
-      await reload(key);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : ar.offlineStorage);
-    } finally {
-      setBusy(false);
-    }
-  }
   async function save() {
     if (!current || !s || !ws || !entity) return;
     setBusy(true);
@@ -357,6 +327,12 @@ function App() {
   const a = s?.grades.roster.academic,
     books = s?.grades.books ?? [],
     sessions = s?.attendance.sessions ?? [];
+  // Open straight to something useful: the first book of an open year, or the latest attendance session.
+  const fallback =
+    tab === 'grades'
+      ? (books.find(b => a?.years.find(y => y.id === b.yearId)?.status === 'open') ?? books[0])?.id
+      : sessions.filter(r => !r.archived).sort((x, y) => y.date.localeCompare(x.date))[0]?.id;
+  const entity = chosen || fallback || '';
   const book = books.find(b => b.id === entity),
     session = sessions.find(r => r.id === entity),
     year = a?.years.find(y => y.id === (book?.yearId ?? session?.yearId));
@@ -390,35 +366,23 @@ function App() {
         <a href={current?.mode === 'demo' ? '/demo' : '/dashboard'}>{ar.home}</a>
       </header>
       <section className="how">
-        <h2>{ar.offlineHowTitle}</h2>
-        <p>{ar.offlineHowIntro}</p>
-        <ol>
-          <li>{ar.offlineStep1}</li>
-          <li>{ar.offlineStep2}</li>
-          <li>{ar.offlineStep3}</li>
-        </ol>
-        <p className="notice">{ar.offlinePrivacy}</p>
+        <p>{ar.offlineAuto}</p>
+        <p className="muted">{ar.offlinePrivacy}</p>
       </section>
       {!loaded ? (
         <p>{ar.pending}</p>
       ) : (
         <>
           <section>
-            <div className="actions">
-              <button className="primary" disabled={!online || busy} onClick={() => connect(false)}>
-                {ar.offlineConnect}
-              </button>
-              {info?.spaces.map(w => (
-                <button
-                  className="primary"
-                  disabled={busy || !online || Object.keys(draft).length > 0}
-                  key={w.id}
-                  onClick={() => download(w.id)}
-                >
-                  {ar.offlineDownload} · {w.name}
-                </button>
-              ))}
-            </div>
+            <p className="saved-line">
+              {busy
+                ? ar.offlineSaving
+                : caches.length
+                  ? `${ar.offlineSavedOn} ${new Date(caches[0].savedAt).toLocaleString('ar-IQ', {dateStyle: 'medium', timeStyle: 'short'})}`
+                  : online
+                    ? ar.offlineSaving
+                    : ar.offlineNothingSaved}
+            </p>
             <p className="muted">{ar.offlineIos}</p>
             <div className="actions secondary">
               <span className="muted">{ar.offlineMoreOptions}:</span>

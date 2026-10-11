@@ -1,0 +1,124 @@
+// Builds an A4 PDF from the rendered report. The browser lays out the Arabic text (shaping and direction), the result is
+// captured as images, and a minimal PDF is written by hand. This works where window.print() does not: installed
+// iPhone apps (PWA) and in-app browsers.
+const PAGE = {portrait: {w: 794, h: 1123}, landscape: {w: 1123, h: 794}}; // A4 at 96 dpi
+const MARGIN = 40; // ≈ 10.5 mm
+const MAX_PIXELS = 14_000_000; // stay below the iOS canvas limit
+
+export async function reportToPdf(source: HTMLElement, orientation: 'portrait' | 'landscape'): Promise<Blob> {
+  const {toCanvas} = await import('html-to-image');
+  const page = PAGE[orientation];
+  const width = page.w - MARGIN * 2;
+  const contentHeight = page.h - MARGIN * 2;
+  // Lay the report out at paper width, light colors, off screen, so phones produce the same pages as computers.
+  const host = document.createElement('div');
+  host.setAttribute('dir', 'rtl');
+  host.className = 'pdf-render';
+  Object.assign(host.style, {position: 'fixed', top: '0', left: '-20000px', width: `${width}px`, background: '#fff'});
+  host.appendChild(source.cloneNode(true));
+  document.body.appendChild(host);
+  try {
+    await document.fonts.ready;
+    const top = host.getBoundingClientRect().top;
+    const height = Math.ceil(host.scrollHeight);
+    // Page breaks fall below whole rows and blocks, never through the middle of a line.
+    const cuts = [...host.querySelectorAll('tr, h2, h3, p, dl, .report-metadata, .report-signatures')]
+      .map(el => Math.ceil(el.getBoundingClientRect().bottom - top))
+      .filter(y => y > 0 && y <= height)
+      .sort((a, b) => a - b);
+    const slices: [number, number][] = [];
+    for (let start = 0; start < height; ) {
+      const limit = start + contentHeight;
+      const end = limit >= height ? height : (cuts.filter(y => y > start + 40 && y <= limit).at(-1) ?? limit);
+      slices.push([start, end]);
+      start = end;
+    }
+    const ratio = Math.max(1, Math.min(2, Math.sqrt(MAX_PIXELS / (width * height))));
+    // The copy sits off screen; the captured clone must be placed at the origin or the image is blank.
+    const canvas = await toCanvas(host, {
+      pixelRatio: ratio,
+      backgroundColor: '#ffffff',
+      width,
+      height,
+      style: {position: 'static', left: '0', top: '0', margin: '0'},
+    });
+    const pages: Uint8Array[] = [];
+    const sizes: [number, number][] = [];
+    for (const [start, end] of slices) {
+      const part = document.createElement('canvas');
+      part.width = Math.round(width * ratio);
+      part.height = Math.max(1, Math.round((end - start) * ratio));
+      const ctx = part.getContext('2d')!;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, part.width, part.height);
+      ctx.drawImage(canvas, 0, Math.round(start * ratio), part.width, part.height, 0, 0, part.width, part.height);
+      const blob = await new Promise<Blob>((resolve, reject) =>
+        part.toBlob(b => (b ? resolve(b) : reject(new Error('PDF_RENDER'))), 'image/jpeg', 0.9)
+      );
+      pages.push(new Uint8Array(await blob.arrayBuffer()));
+      sizes.push([part.width, part.height]);
+    }
+    return writePdf(pages, sizes, slices, page, width);
+  } finally {
+    host.remove();
+  }
+}
+
+// Minimal PDF 1.4: one JPEG image per page, placed inside the margins.
+function writePdf(
+  images: Uint8Array[],
+  pixels: [number, number][],
+  slices: [number, number][],
+  page: {w: number; h: number},
+  width: number
+): Blob {
+  const pt = 0.75; // CSS px → PDF points
+  const encoder = new TextEncoder();
+  const parts: Uint8Array[] = [];
+  const offsets: number[] = [];
+  let length = 0;
+  const push = (chunk: string | Uint8Array) => {
+    const bytes = typeof chunk === 'string' ? encoder.encode(chunk) : chunk;
+    parts.push(bytes);
+    length += bytes.length;
+  };
+  const object = (id: number, body: () => void) => {
+    offsets[id] = length;
+    push(`${id} 0 obj\n`);
+    body();
+    push('\nendobj\n');
+  };
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const pageIds = images.map((_, i) => 3 + i * 3);
+  object(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+  object(2, () =>
+    push(`<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${images.length} >>`)
+  );
+  images.forEach((jpeg, i) => {
+    const [pageId, contentId, imageId] = [3 + i * 3, 4 + i * 3, 5 + i * 3];
+    const w = width * pt;
+    const h = (slices[i][1] - slices[i][0]) * pt;
+    const x = MARGIN * pt;
+    const y = page.h * pt - MARGIN * pt - h;
+    object(pageId, () =>
+      push(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${(page.w * pt).toFixed(2)} ${(page.h * pt).toFixed(2)}] /Resources << /XObject << /Im${i} ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`
+      )
+    );
+    const draw = `q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im${i} Do Q`;
+    object(contentId, () => push(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`));
+    object(imageId, () => {
+      push(
+        `<< /Type /XObject /Subtype /Image /Width ${pixels[i][0]} /Height ${pixels[i][1]} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`
+      );
+      push(jpeg);
+      push('\nendstream');
+    });
+  });
+  const count = 3 + images.length * 3;
+  const xref = length;
+  push(`xref\n0 ${count}\n0000000000 65535 f \n`);
+  for (let id = 1; id < count; id++) push(`${String(offsets[id]).padStart(10, '0')} 00000 n \n`);
+  push(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts as BlobPart[], {type: 'application/pdf'});
+}

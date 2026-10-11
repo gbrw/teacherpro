@@ -1,7 +1,7 @@
 'use client';
 import {requireReportFeatures, type Entitlements} from '@/domain/billing';
 import {useState} from 'react';
-import {Download, Printer, RefreshCw, BarChart3} from 'lucide-react';
+import {Download, FileDown, Printer, RefreshCw, BarChart3} from 'lucide-react';
 import {
   buildReport,
   displayReportCell,
@@ -199,7 +199,8 @@ export function ReportsManager({
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [printDoc, setPrintDoc] = useState<ReportDocument | null>(null),
-    [printReady, setPrintReady] = useState(false);
+    [printReady, setPrintReady] = useState(false),
+    [pdfFile, setPdfFile] = useState<File | null>(null);
   const update = (patch: Partial<ReportOptions>) => {
     setOptions(o => ({...o, ...patch}));
     setPrintDoc(null);
@@ -247,12 +248,12 @@ export function ReportsManager({
       setBusy(false);
     }
   }
-  async function exportReport(format: 'csv' | 'xlsx' | 'print') {
+  async function exportReport(format: 'csv' | 'xlsx' | 'print' | 'pdf') {
     if (!doc) return;
     if (!demo) {
       try {
         if (!entitlements) throw new Error();
-        requireReportFeatures(entitlements, format, options.kind);
+        requireReportFeatures(entitlements, format === 'pdf' ? 'print' : format, options.kind);
       } catch {
         setError('هذه الميزة غير متاحة ضمن الباقة الحالية. راجع صفحة الاشتراك.');
         return;
@@ -274,19 +275,37 @@ export function ReportsManager({
         const r = await fetch('/api/reports', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({workspaceId: ws.id, workspaceVersion: ws.version, format, options}),
+          body: JSON.stringify({
+            workspaceId: ws.id,
+            workspaceVersion: ws.version,
+            format: format === 'pdf' ? 'print' : format,
+            options,
+          }),
         });
         if (!r.ok) {
           const body = await r.json();
           throw new Error(body.error?.code);
         }
-        if (format === 'print') document = (await r.json()).document;
+        if (format === 'print' || format === 'pdf') document = (await r.json()).document;
         else
           downloadFile(
             await r.blob(),
             `teacherpro-report.${format}`,
             r.headers.get('content-type') ?? 'application/octet-stream'
           );
+      }
+      if (format === 'pdf') {
+        setPrintDoc(document);
+        await documentFontsReady();
+        await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+        const element = window.document.getElementById('report-print');
+        if (!element) throw new Error('PDF_RENDER');
+        const {reportToPdf} = await import('@/lib/report-pdf');
+        const file = new File([await reportToPdf(element, document.orientation)], 'teacherpro-report.pdf', {
+          type: 'application/pdf',
+        });
+        if (tapStillActive()) await deliverPdf(file);
+        else setPdfFile(file);
       }
       if (format === 'print') {
         setPrintDoc(document);
@@ -541,6 +560,14 @@ export function ReportsManager({
         <button
           className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm text-white disabled:opacity-50"
           disabled={busy || !doc || (!demo && !entitlements?.features.export_pdf)}
+          onClick={() => exportReport('pdf')}
+        >
+          <FileDown className="size-4" />
+          {busy ? ar.reportPdfBuilding : ar.reportPdf}
+        </button>
+        <button
+          className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm disabled:opacity-50"
+          disabled={busy || !doc || (!demo && !entitlements?.features.export_pdf)}
           onClick={() => exportReport('print')}
         >
           <Printer className="size-4" />
@@ -566,6 +593,25 @@ export function ReportsManager({
           {ar.reportRefresh}
         </button>
       </div>
+      {pdfFile && (
+        <div
+          role="status"
+          className="report-controls sticky bottom-20 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-card p-4 shadow-lg lg:bottom-4"
+        >
+          <p className="text-sm font-semibold">{ar.reportPdfReady}</p>
+          <button
+            className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm text-white"
+            onClick={() => {
+              const file = pdfFile;
+              setPdfFile(null);
+              void deliverPdf(file);
+            }}
+          >
+            <FileDown className="size-4" />
+            {ar.reportPdfOpen}
+          </button>
+        </div>
+      )}
       {printReady && (
         <div
           role="status"
@@ -603,6 +649,24 @@ export function ReportsManager({
       )}
     </div>
   );
+}
+// Phones: the share sheet (WhatsApp, Files, Print…). Computers or no share support: a normal download.
+async function deliverPdf(file: File) {
+  const touch = matchMedia('(pointer: coarse)').matches;
+  if (touch && navigator.canShare?.({files: [file]})) {
+    try {
+      await navigator.share({files: [file], title: file.name});
+      return;
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return;
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 // navigator.userActivation tells whether the original tap still allows window.print(); unknown means "ask again".
 function tapStillActive() {

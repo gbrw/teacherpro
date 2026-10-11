@@ -38,6 +38,7 @@ function ColumnSheet({
   onToggle,
   onWidth,
   onMove,
+  onLabel,
   rowHeight,
   onRowHeight,
 }: {
@@ -47,9 +48,13 @@ function ColumnSheet({
   onToggle: (name: string) => void;
   onWidth: (name: string, width: number) => void;
   onMove: (index: number, step: number) => void;
+  onLabel: (name: string, label: string) => void;
   rowHeight: number;
   onRowHeight: (height: number) => void;
 }) {
+  // Tap a column name (or a row number) to open its settings under the table; simple on phones.
+  const [selected, setSelected] = useState<string>(columns[0] ?? '');
+  const current = selected === ROWS || columns.includes(selected) ? selected : (columns[0] ?? '');
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const height = dragHeight ?? rowHeight;
   // Row height, like a spreadsheet row border: drag the line under the first sample row, or use the arrow keys.
@@ -136,88 +141,98 @@ function ColumnSheet({
     e.preventDefault();
     onWidth(name, next);
   }
+  const index = columns.indexOf(current);
+  const col = index >= 0 ? setting(current) : null;
+  const w = index >= 0 ? widthOf(current) : 0;
   return (
-    <div
-      className="overflow-x-auto rounded-xl border border-border"
-      role="region"
-      aria-label={ar.reportColumnsTitle}
-      tabIndex={0}
-    >
-      <table className="border-collapse text-right text-xs" style={{tableLayout: 'fixed'}}>
-        <thead>
-          <tr>
-            {columns.map((name, i) => {
-              const c = setting(name),
-                w = widthOf(name);
-              return (
-                <th
-                  key={name}
-                  scope="col"
-                  style={{width: w ? `${w}ch` : '9rem', minWidth: w ? `${w}ch` : '9rem'}}
-                  className={`relative border-b border-l border-border p-2 align-top font-normal ${c.hidden ? 'bg-muted/60' : 'bg-primary/5'}`}
+    <div className="space-y-3">
+      <div
+        className="overflow-x-auto rounded-xl border border-border"
+        role="region"
+        aria-label={ar.reportColumnsTitle}
+        tabIndex={0}
+      >
+        <table className="border-collapse text-right text-xs" style={{tableLayout: 'fixed'}}>
+          <thead>
+            <tr>
+              <th className="w-12 border-b border-l border-border bg-muted p-1">
+                <button
+                  type="button"
+                  className={`min-h-10 w-full rounded-md text-[11px] font-semibold ${current === ROWS ? 'bg-primary text-white' : 'hover:bg-card'}`}
+                  aria-pressed={current === ROWS}
+                  onClick={() => setSelected(ROWS)}
                 >
-                  <label className="flex min-h-9 cursor-pointer items-start gap-1.5 text-[13px] font-semibold leading-5">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 shrink-0"
-                      checked={!c.hidden}
-                      onChange={() => onToggle(name)}
+                  {ar.reportRowsButton}
+                </button>
+              </th>
+              {columns.map(name => {
+                const c = setting(name),
+                  cw = widthOf(name);
+                return (
+                  <th
+                    key={name}
+                    scope="col"
+                    style={{width: cw ? `${cw}ch` : '8rem', minWidth: cw ? `${cw}ch` : '8rem'}}
+                    className={`relative border-b border-l border-border p-1.5 align-top font-normal ${c.hidden ? 'bg-muted/60' : 'bg-primary/5'} ${current === name ? 'outline outline-2 -outline-offset-2 outline-primary' : ''}`}
+                  >
+                    <div className="flex items-start gap-1.5">
+                      <input
+                        type="checkbox"
+                        className="mt-2 shrink-0"
+                        aria-label={name}
+                        checked={!c.hidden}
+                        onChange={() => onToggle(name)}
+                      />
+                      <button
+                        type="button"
+                        className="min-h-9 flex-1 text-start text-[13px] font-semibold leading-5"
+                        aria-pressed={current === name}
+                        aria-label={`${ar.reportSelectColumn}: ${name}`}
+                        onClick={() => setSelected(name)}
+                      >
+                        <span className={c.hidden ? 'text-muted-foreground line-through' : ''}>{c.label || name}</span>
+                        <span className="block text-[11px] font-normal text-muted-foreground">
+                          {cw ? `${cw} ${ar.reportChars}` : ar.reportWidthAuto}
+                        </span>
+                      </button>
+                    </div>
+                    {/* Drag handle for mouse users; on touch screens the settings panel is used instead. */}
+                    <span
+                      role="separator"
+                      aria-orientation="vertical"
+                      aria-label={`${ar.reportColumnWidth}: ${name}`}
+                      aria-valuemin={0}
+                      aria-valuemax={60}
+                      aria-valuenow={cw}
+                      aria-valuetext={cw ? `${cw} ${ar.reportChars}` : ar.reportWidthAuto}
+                      tabIndex={0}
+                      title={ar.reportResizeHint}
+                      onPointerDown={e => startResize(e, name)}
+                      onKeyDown={e => resizeKey(e, name)}
+                      onDoubleClick={() => onWidth(name, 0)}
+                      className="absolute inset-y-0 left-0 w-2 -translate-x-1 cursor-col-resize touch-none hover:bg-primary/40 focus-visible:bg-primary/60 focus-visible:outline-none pointer-coarse:hidden"
                     />
-                    <span className={c.hidden ? 'text-muted-foreground line-through' : ''}>{name}</span>
-                  </label>
-                  <div className="mt-1 flex items-center justify-between gap-1">
-                    <button
-                      type="button"
-                      className="grid size-7 place-items-center rounded-md border border-border bg-card disabled:opacity-30"
-                      aria-label={`${ar.reportMoveUp}: ${name}`}
-                      disabled={i === 0}
-                      onClick={() => onMove(i, -1)}
-                    >
-                      <ChevronRight className="size-3.5" />
-                    </button>
-                    <span className="text-[11px] text-muted-foreground">{w ? `${w} حرف` : ar.reportWidthAuto}</span>
-                    <button
-                      type="button"
-                      className="grid size-7 place-items-center rounded-md border border-border bg-card disabled:opacity-30"
-                      aria-label={`${ar.reportMoveDown}: ${name}`}
-                      disabled={i === columns.length - 1}
-                      onClick={() => onMove(i, 1)}
-                    >
-                      <ChevronLeft className="size-3.5" />
-                    </button>
-                  </div>
-                  <span
-                    role="separator"
-                    aria-orientation="vertical"
-                    aria-label={`${ar.reportColumnWidth}: ${name}`}
-                    aria-valuemin={0}
-                    aria-valuemax={60}
-                    aria-valuenow={w}
-                    aria-valuetext={w ? `${w} حرف` : ar.reportWidthAuto}
-                    tabIndex={0}
-                    title={ar.reportResizeHint}
-                    onPointerDown={e => startResize(e, name)}
-                    onKeyDown={e => resizeKey(e, name)}
-                    onDoubleClick={() => onWidth(name, 0)}
-                    className="absolute inset-y-0 left-0 w-2 -translate-x-1 cursor-col-resize touch-none hover:bg-primary/40 focus-visible:bg-primary/60 focus-visible:outline-none"
-                  />
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({length: rows}, (_, r) => (
-            <tr key={r} style={height ? {height} : undefined}>
-              {columns.map((name, c) => (
-                <td
-                  key={name}
-                  className={`relative truncate border-b border-l border-border px-2 py-1.5 ${setting(name).hidden ? 'bg-muted/60 text-muted-foreground/60' : ''}`}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({length: rows}, (_, r) => (
+              <tr key={r} style={height ? {height} : undefined}>
+                <th
+                  scope="row"
+                  className="relative border-b border-l border-border bg-muted p-0 text-center text-[11px] font-normal"
                 >
-                  {sample(name)[r] === undefined || sample(name)[r] === ''
-                    ? ''
-                    : displayReportCell(sample(name)[r] ?? null, digits)}
-                  {r === 0 && c === 0 && (
+                  <button
+                    type="button"
+                    className="min-h-8 w-full text-muted-foreground"
+                    aria-label={`${ar.reportRowsButton} ${r + 1}`}
+                    onClick={() => setSelected(ROWS)}
+                  >
+                    {r + 1}
+                  </button>
+                  {r === 0 && (
                     <span
                       role="separator"
                       aria-orientation="horizontal"
@@ -231,15 +246,194 @@ function ColumnSheet({
                       onPointerDown={startRowResize}
                       onKeyDown={rowKey}
                       onDoubleClick={() => onRowHeight(0)}
-                      className="absolute inset-x-0 bottom-0 h-2 translate-y-1 cursor-row-resize touch-none hover:bg-primary/40 focus-visible:bg-primary/60 focus-visible:outline-none"
+                      className="absolute inset-x-0 bottom-0 h-2 translate-y-1 cursor-row-resize touch-none hover:bg-primary/40 focus-visible:bg-primary/60 focus-visible:outline-none pointer-coarse:hidden"
                     />
                   )}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                </th>
+                {columns.map(name => (
+                  <td
+                    key={name}
+                    className={`truncate border-b border-l border-border px-2 py-1.5 ${setting(name).hidden ? 'bg-muted/60 text-muted-foreground/60' : ''}`}
+                  >
+                    {sample(name)[r] === undefined || sample(name)[r] === ''
+                      ? ''
+                      : displayReportCell(sample(name)[r] ?? null, digits)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {current === ROWS ? (
+        <div
+          role="group"
+          aria-label={ar.reportRowsSettings}
+          className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4"
+        >
+          <p className="font-bold">{ar.reportRowsSettings}</p>
+          <Stepper
+            label={ar.reportRowHeight}
+            value={height ? `${height}px` : ar.reportWidthAuto}
+            less={ar.reportShorter}
+            more={ar.reportTaller}
+            onLess={() => onRowHeight(clampHeight((height || 28) - 4))}
+            onMore={() => onRowHeight(clampHeight((height || 28) + 4))}
+          />
+          <Presets
+            label={ar.reportRowHeight}
+            value={height}
+            options={[
+              [0, ar.reportWidthAuto],
+              [22, ar.reportCompactRows],
+              [30, ar.reportNormalRows],
+              [40, ar.reportWideRows],
+            ]}
+            onPick={onRowHeight}
+          />
+        </div>
+      ) : col ? (
+        <div
+          role="group"
+          aria-label={`${ar.reportColumnSettings}: ${current}`}
+          className="space-y-4 rounded-xl border border-primary/30 bg-primary/5 p-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="font-bold">
+              {ar.reportColumnSettings}: {col.label || current}
+            </p>
+            <label className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm">
+              <input type="checkbox" checked={!col.hidden} onChange={() => onToggle(current)} />
+              {ar.reportShowColumn}
+            </label>
+          </div>
+          <Stepper
+            label={ar.reportColumnWidth}
+            value={w ? `${w} ${ar.reportChars}` : ar.reportWidthAuto}
+            less={ar.reportNarrower}
+            more={ar.reportWider}
+            onLess={() => onWidth(current, clampWidth((w || autoWidth) - 2))}
+            onMore={() => onWidth(current, clampWidth((w || autoWidth) + 2))}
+          />
+          <Presets
+            label={ar.reportColumnWidth}
+            value={w}
+            options={[
+              [0, ar.reportWidthAuto],
+              [8, ar.reportNarrow],
+              [14, ar.reportMedium],
+              [24, ar.reportWide],
+              [36, ar.reportVeryWide],
+            ]}
+            onPick={v => onWidth(current, v)}
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl border border-border bg-card px-3 text-sm disabled:opacity-40"
+              aria-label={`${ar.reportMoveUp}: ${current}`}
+              disabled={index === 0}
+              onClick={() => onMove(index, -1)}
+            >
+              <ChevronRight className="size-4" />
+              {ar.reportEarlier}
+            </button>
+            <button
+              type="button"
+              className="flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl border border-border bg-card px-3 text-sm disabled:opacity-40"
+              aria-label={`${ar.reportMoveDown}: ${current}`}
+              disabled={index === columns.length - 1}
+              onClick={() => onMove(index, 1)}
+            >
+              {ar.reportLater}
+              <ChevronLeft className="size-4" />
+            </button>
+          </div>
+          <label className="field">
+            <span className="text-sm">{ar.reportColumnLabel}</span>
+            <input
+              key={current}
+              className="control"
+              maxLength={80}
+              placeholder={current}
+              defaultValue={col.label}
+              onBlur={e => e.target.value.trim() !== col.label && onLabel(current, e.target.value.trim())}
+            />
+          </label>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+const ROWS = '__rows__';
+// A value with big − / + buttons, easy to use with a thumb.
+function Stepper({
+  label,
+  value,
+  less,
+  more,
+  onLess,
+  onMore,
+}: {
+  label: string;
+  value: string;
+  less: string;
+  more: string;
+  onLess: () => void;
+  onMore: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-sm">{label}</span>
+      <div className="ms-auto flex items-center gap-2">
+        <button
+          type="button"
+          className="grid size-11 place-items-center rounded-xl border border-border bg-card text-lg font-bold"
+          aria-label={less}
+          onClick={onLess}
+        >
+          −
+        </button>
+        <b className="min-w-20 text-center text-sm" aria-live="polite">
+          {value}
+        </b>
+        <button
+          type="button"
+          className="grid size-11 place-items-center rounded-xl border border-border bg-card text-lg font-bold"
+          aria-label={more}
+          onClick={onMore}
+        >
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+function Presets({
+  label,
+  value,
+  options,
+  onPick,
+}: {
+  label: string;
+  value: number;
+  options: [number, string][];
+  onPick: (v: number) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={label}>
+      {options.map(([v, l]) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={value === v}
+          className={`min-h-10 rounded-full border px-4 text-sm ${value === v ? 'border-primary bg-primary/10 font-semibold text-primary' : 'border-border bg-card'}`}
+          onClick={() => onPick(v)}
+        >
+          {l}
+        </button>
+      ))}
     </div>
   );
 }
@@ -406,6 +600,7 @@ export function ReportCustomizer({
               setting={setting}
               onToggle={name => saveColumns(ordered, s => (s.name === name ? {...s, hidden: !s.hidden} : s))}
               onWidth={(name, width) => saveColumns(ordered, s => (s.name === name ? {...s, width} : s))}
+              onLabel={(name, label) => saveColumns(ordered, s => (s.name === name ? {...s, label} : s))}
               onMove={move}
             />
           </fieldset>

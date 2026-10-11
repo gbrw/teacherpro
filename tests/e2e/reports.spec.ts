@@ -111,29 +111,31 @@ test('each report kind keeps its own saved customization: columns, order, width 
   await expect(table.locator('thead th[scope=col]').first()).toHaveText('رمز الطالب');
   await page.getByText('تخصيص التقرير').click();
   await page.getByRole('checkbox', {name: 'حالة الالتحاق'}).uncheck();
-  await page.getByRole('button', {name: 'تقديم العمود: اسم الطالب'}).click();
-  // Like a spreadsheet: the column edge widens with the keyboard (or by dragging); from automatic it starts at 12.
-  const edge = page.getByRole('separator', {name: 'عرض العمود: اسم الطالب'});
-  await edge.focus();
-  await edge.press('ArrowLeft');
-  await expect(edge).toHaveAttribute('aria-valuenow', '14');
-  for (let i = 0; i < 9; i++) await edge.press('ArrowLeft');
-  await expect(edge).toHaveAttribute('aria-valuenow', '32');
-  // Dragging the edge to the left widens the column further.
-  const box = (await edge.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 - 40, box.y + box.height / 2, {steps: 5});
-  await page.mouse.up();
-  await expect(edge).toHaveAttribute('aria-valuenow', '37');
-  await edge.press('ArrowRight');
-  await edge.press('ArrowRight');
-  await edge.press('ArrowRight');
-  await expect(edge).toHaveAttribute('aria-valuenow', '31');
-  await edge.press('ArrowLeft');
-  await expect(edge).toHaveAttribute('aria-valuenow', '33');
-  await edge.press('ArrowRight');
-  await edge.press('ArrowLeft');
+  // Tap a column name: its settings open under the sheet (simple on phones).
+  await page.getByRole('button', {name: 'إعدادات العمود: اسم الطالب'}).click();
+  const panel = page.getByRole('group', {name: 'إعدادات العمود: اسم الطالب'});
+  await panel.getByRole('button', {name: 'تقديم العمود: اسم الطالب'}).click();
+  await panel.getByRole('radio', {name: 'عريض', exact: true}).click();
+  await expect(panel).toContainText('24 حرف');
+  for (let i = 0; i < 4; i++) await panel.getByRole('button', {name: 'توسيع العمود'}).click();
+  await expect(panel).toContainText('32 حرف');
+  if (test.info().project.name === 'desktop') {
+    // With a mouse, the column edge can still be dragged (or moved with the arrow keys).
+    const edge = page.getByRole('separator', {name: 'عرض العمود: اسم الطالب'});
+    const box = (await edge.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 - 40, box.y + box.height / 2, {steps: 5});
+    await page.mouse.up();
+    await expect(edge).toHaveAttribute('aria-valuenow', '37');
+    await edge.focus();
+    for (let i = 0; i < 3; i++) await edge.press('ArrowRight');
+    await expect(edge).toHaveAttribute('aria-valuenow', '31');
+    // Back to 32 with the panel: a preset, then the + button.
+    await panel.getByRole('radio', {name: 'عريض', exact: true}).click();
+    for (let i = 0; i < 4; i++) await panel.getByRole('button', {name: 'توسيع العمود'}).click();
+  }
+  await expect(panel).toContainText('32 حرف');
   await page.getByRole('checkbox', {name: 'الملاحظات التوضيحية'}).uncheck();
   await page.getByLabel('عنوان التقرير').fill('كشف الصف الأول');
   await expect(page.getByText('تغييرات غير محفوظة')).toBeVisible();
@@ -147,7 +149,7 @@ test('each report kind keeps its own saved customization: columns, order, width 
   await page.reload();
   await expect(page.getByRole('heading', {name: 'كشف الصف الأول'})).toBeVisible();
   await expect(table.locator('thead th[scope=col]').first()).toHaveText('اسم الطالب');
-  await expect(table.locator('thead th[scope=col]').first()).toHaveAttribute('style', /width: 33ch/);
+  await expect(table.locator('thead th[scope=col]').first()).toHaveAttribute('style', /width: 32ch/);
   await expect(page.locator('#report-print .report-notes')).toHaveCount(0);
   const csvWait = page.waitForEvent('download');
   await page.getByRole('button', {name: 'تصدير CSV'}).click();
@@ -186,11 +188,25 @@ test('official sheet: header and footer zones, logo, row numbers, blank columns,
     .locator('input[type=file]')
     .setInputFiles({name: 'logo.png', mimeType: 'image/png', buffer: png});
   await expect(head.locator('img')).toHaveAttribute('src', /^data:image\/png;base64,/);
-  // Row height like a spreadsheet: the line under the first sample row, with the keyboard.
-  const rowEdge = page.getByRole('separator', {name: 'ارتفاع الصف'});
-  await rowEdge.focus();
-  for (let i = 0; i < 6; i++) await rowEdge.press('ArrowDown');
-  await expect(rowEdge).toHaveAttribute('aria-valuenow', '40');
+  // Row height: tap «الصفوف» (or a row number) and use the buttons in the panel.
+  await page.getByRole('button', {name: 'الصفوف', exact: true}).click();
+  const rows = page.getByRole('group', {name: 'إعدادات الصفوف'});
+  await rows.getByRole('radio', {name: 'عادي'}).click();
+  await expect(rows).toContainText('30px');
+  for (let i = 0; i < 2; i++) await rows.getByRole('button', {name: 'زيادة ارتفاع الصفوف'}).click();
+  await expect(rows).toContainText('38px');
+  await rows.getByRole('button', {name: 'زيادة ارتفاع الصفوف'}).click();
+  await rows.getByRole('button', {name: 'تقليل ارتفاع الصفوف'}).click();
+  await rows.getByRole('button', {name: 'تقليل ارتفاع الصفوف'}).click();
+  await rows.getByRole('button', {name: 'زيادة ارتفاع الصفوف'}).click();
+  await rows.getByRole('button', {name: 'زيادة ارتفاع الصفوف'}).click();
+  await expect(rows).toContainText('42px');
+  await rows.getByRole('button', {name: 'تقليل ارتفاع الصفوف'}).click();
+  await expect(rows).toContainText('38px');
+  await rows.getByRole('button', {name: 'زيادة ارتفاع الصفوف'}).click();
+  await rows.getByRole('button', {name: 'تقليل ارتفاع الصفوف'}).click();
+  await rows.getByRole('radio', {name: 'واسع'}).click();
+  await expect(rows).toContainText('40px');
   await expect(table.locator('tbody tr').first()).toHaveAttribute('style', /height: 40px/);
   await page.getByRole('button', {name: 'حفظ التخصيص'}).click();
   await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible();

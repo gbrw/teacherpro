@@ -160,19 +160,6 @@ export function TableOptions({layout, onChange}: {layout: ReportLayout; onChange
     <fieldset className="min-w-0 space-y-4">
       <legend className="mb-1 text-sm font-bold">{ar.reportTableOptions}</legend>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="field">
-          <span>
-            {ar.reportRowHeight}: <b>{layout.rowHeight ? `${layout.rowHeight}px` : ar.reportWidthAuto}</b>
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={80}
-            step={2}
-            value={layout.rowHeight}
-            onChange={e => onChange({...layout, rowHeight: Number(e.target.value)})}
-          />
-        </label>
         <div className="space-y-2">
           <label className="flex min-h-10 items-center gap-2 text-sm">
             <input

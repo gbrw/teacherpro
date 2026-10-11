@@ -69,5 +69,7 @@ export function academicErrors(d: AcademicDraft): AcademicErrors {
   if (!d.classes.length) errors.classes = 'أضف صفًا واحدًا على الأقل.';
   else if (d.classes.some(c => !c.sections.length))
     errors.classes = `أضف شعبة واحدة على الأقل للصف «${d.classes.find(c => !c.sections.length)!.name}».`;
+  else if (d.classes.some(c => !c.subjects.length))
+    errors.subjects = `اختر مادة واحدة على الأقل تدرّسها في «${d.classes.find(c => !c.subjects.length)!.name}».`;
   return errors;
 }

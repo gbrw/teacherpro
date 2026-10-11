@@ -25,6 +25,7 @@ import {
   branchNames,
   catalog,
   catalogFor,
+  coreSubjects,
   educationTypeNames,
   educationTypes,
   groupByStage,
@@ -200,14 +201,33 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
     setDepartments([...departments, ...added]);
     return '';
   }
+  // A teacher usually teaches only some subjects: nothing is ticked until they choose.
   function toggleClass(name: string) {
-    const item = known.find(c => c.name === name)!;
     setClasses(cs =>
       cs.some(c => c.name === name)
         ? cs.filter(c => c.name !== name)
-        : sorted([...cs, {name, sections: ['أ'], subjects: [...item.subjects]}])
+        : sorted([...cs, {name, sections: ['أ'], subjects: []}])
     );
-    setFieldErrors(e => ({...e, classes: undefined, subjects: undefined}));
+    setFieldErrors(e => ({...e, classes: undefined}));
+  }
+  // Ready-made choices: the curriculum subjects of a catalogue class, or the basic subjects for any other class.
+  const suggestedFor = (name: string) => known.find(c => c.name === name)?.subjects ?? coreSubjects;
+  function toggleClassSubject(index: number, subject: string) {
+    setClasses(
+      classes.map((c, i) =>
+        i !== index
+          ? c
+          : {
+              ...c,
+              subjects: c.subjects.includes(subject)
+                ? c.subjects.filter(s => s !== subject)
+                : [...suggestedFor(c.name), ...c.subjects].filter(
+                    (s, k, all) => (s === subject || c.subjects.includes(s)) && all.indexOf(s) === k
+                  ),
+            }
+      )
+    );
+    setFieldErrors(e => ({...e, subjects: undefined, classes: undefined}));
   }
   function addClass(value: string) {
     const r = addNames(
@@ -549,27 +569,34 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
                         )
                       }
                     />
-                    <div className="mt-4 border-t border-border pt-3">
-                      <p className="mb-2 text-sm font-semibold">
-                        {ar.subjects} ({c.subjects.length})
+                    <fieldset className="mt-4 border-t border-border pt-3">
+                      <legend className="sr-only">{`${ar.subjects} ${c.name}`}</legend>
+                      <p className="mb-1 text-sm font-semibold" aria-hidden="true">
+                        {ar.classSubjects} ({c.subjects.length})
                       </p>
+                      <p className="mb-2 text-xs text-muted-foreground">{ar.classSubjectsHint}</p>
+                      {/* Basic and curriculum subjects are ticked; specialty subjects the teacher typed stay ticked. */}
+                      <div className="mb-3 flex flex-wrap gap-2">
+                        {[...new Set([...suggestedFor(c.name), ...c.subjects])].map(subject => (
+                          <label
+                            key={subject}
+                            className="flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:checked]:text-primary"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={c.subjects.includes(subject)}
+                              onChange={() => toggleClassSubject(index, subject)}
+                            />
+                            {subject}
+                          </label>
+                        ))}
+                      </div>
                       <AddInput
-                        label={`${ar.subjectName} ${c.name}`}
-                        placeholder={ar.subjectPlaceholder}
+                        label={`${ar.specialtySubject} ${c.name}`}
+                        placeholder={ar.specialtyPlaceholder}
                         onAdd={v => addClassSubject(index, v)}
                       />
-                      <Chips
-                        items={c.subjects}
-                        label={`${ar.subjects} ${c.name}`}
-                        onRemove={i =>
-                          setClasses(
-                            classes.map((k, j) =>
-                              j === index ? {...k, subjects: k.subjects.filter((_, s) => s !== i)} : k
-                            )
-                          )
-                        }
-                      />
-                    </div>
+                    </fieldset>
                   </div>
                 ))}
               </div>

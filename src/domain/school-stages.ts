@@ -110,14 +110,9 @@ const branchSubjects: Record<Branch, string[]> = {
   scientific: [...core, 'الرياضيات', 'الفيزياء', 'الكيمياء', 'الأحياء', 'الحاسوب'],
   literary: [...core, 'الرياضيات', 'التاريخ', 'الجغرافية', 'الاقتصاد', 'علم الاجتماع', 'الفلسفة وعلم النفس'],
 };
-const fieldSubjects: Record<VocationalField, string[]> = {
-  computing: [...core, 'الرياضيات', 'الفيزياء', 'علوم الحاسوب', 'البرمجة', 'التدريب العملي'],
-  industrial: [...core, 'الرياضيات', 'الفيزياء', 'الكيمياء', 'الرسم الصناعي', 'العلوم الصناعية', 'التدريب العملي'],
-  commercial: [...core, 'الرياضيات', 'المحاسبة', 'الاقتصاد', 'الحاسوب', 'التدريب العملي'],
-  arts: [...core, 'الرسم', 'التصميم', 'التدريب العملي'],
-  agricultural: [...core, 'الرياضيات', 'الكيمياء', 'الأحياء', 'العلوم الزراعية', 'التدريب العملي'],
-  sports: [...core, 'الأحياء', 'علوم الرياضة', 'التدريب الرياضي العملي'],
-};
+// The basic subjects shared by every class; a vocational class offers only these, and the teacher types the
+// department's specialty subjects.
+export const coreSubjects = ['التربية الإسلامية', 'اللغة العربية', 'اللغة الإنكليزية', 'الرياضيات'];
 const islamicLower = [
   'القرآن الكريم',
   'التجويد',
@@ -195,17 +190,15 @@ export const catalog: CatalogClass[] = [
   })),
 ];
 
-// The three grades of one vocational department, e.g. «الأول المهني · الكهرباء». Unknown (typed) departments get
-// the industrial subjects.
+// The three grades of one vocational department, e.g. «الأول المهني · الكهرباء».
 export function vocationalClasses(department: string, index = 0): CatalogClass[] {
-  const field = vocationalDepartments.find(d => d.name === department)?.field ?? 'industrial';
   return ordinals.slice(0, 3).map((o, i) => ({
     name: `${o} المهني · ${department}`,
     stage: 'vocational' as const,
     grade: i + 1,
     branch: null,
     department,
-    subjects: fieldSubjects[field],
+    subjects: coreSubjects,
     order: 400 + index + i * 0.01,
   }));
 }

@@ -60,6 +60,13 @@ describe('onboarding list builder', () => {
     expect(academicErrors({...draft, classes: [{name: 'الأول', sections: [], subjects: []}]}).classes).toContain(
       'الأول'
     );
+    // Every class needs at least one subject the teacher teaches there.
+    expect(
+      academicErrors({
+        ...draft,
+        classes: [...draft.classes, {name: 'الثاني', sections: ['أ'], subjects: []}],
+      }).subjects
+    ).toContain('الثاني');
     expect(academicErrors({...draft, passingScore: '150'}).passingScore).toBeDefined();
     expect(
       onboardingSchema.safeParse({

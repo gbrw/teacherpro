@@ -54,9 +54,13 @@ describe('Iraqi school structure', () => {
       'الثاني المهني · تجميع وصيانة الحاسوب',
       'الثالث المهني · تجميع وصيانة الحاسوب',
     ]);
-    expect(vocationalClasses('المحاسبة')[0].subjects).toContain('المحاسبة');
-    expect(vocationalClasses('الأمن السيبراني')[0].subjects).toContain('علوم الحاسوب');
-    expect(vocationalClasses('الطباعة')[0].subjects).toContain('العلوم الصناعية');
+    // Vocational classes offer only the basic subjects; specialty subjects are typed by the teacher.
+    expect(vocationalClasses('المحاسبة')[0].subjects).toEqual([
+      'التربية الإسلامية',
+      'اللغة العربية',
+      'اللغة الإنكليزية',
+      'الرياضيات',
+    ]);
   });
   it('a secondary school offers intermediate and the chosen preparatory branches only', () => {
     const names = catalogFor('secondary', ['scientific']).map(c => c.name);

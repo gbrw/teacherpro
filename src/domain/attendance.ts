@@ -16,7 +16,9 @@ export type AttendanceSnapshot={roster:StudentSnapshot;sessions:AttendanceSessio
 export function eligibleAttendance(s:AttendanceSnapshot,session:Pick<AttendanceSession,'yearId'|'classId'|'sectionId'>){return s.roster.enrollments.filter(e=>e.yearId===session.yearId&&e.classId===session.classId&&e.sectionId===session.sectionId&&e.status==='active'&&s.roster.students.some(st=>st.id===e.studentId&&!st.archived));}
 export function requireAttendanceAction(s:AttendanceSnapshot,c:AttendanceCommand,now=Date.now()){
  const fail=(code:string):never=>{throw new AcademicError(code);};const ws=s.roster.academic.workspace;
- if(ws.id!==c.workspaceId||!['owner','admin','teacher'].includes(ws.role))fail('FORBIDDEN');if(!['active','trialing'].includes(ws.subscriptionStatus)||Date.parse(ws.subscriptionEndsAt)<=now)fail('SUBSCRIPTION_READ_ONLY');if(ws.version!==c.workspaceVersion)fail('VERSION_CONFLICT');
+ if(ws.id!==c.workspaceId||!['owner','admin','teacher'].includes(ws.role))fail('FORBIDDEN');if(!['active','trialing'].includes(ws.subscriptionStatus)||Date.parse(ws.subscriptionEndsAt)<=now)fail('SUBSCRIPTION_READ_ONLY');
+ // Record saves are protected by per-record versions; only session changes require the current workspace version.
+ if(c.action!=='attendance.save'&&ws.version!==c.workspaceVersion)fail('VERSION_CONFLICT');
  const session=c.action==='session.create'?c:s.sessions.find(r=>r.id===('targetId'in c?c.targetId:c.sessionId));if(!session)fail('NOT_FOUND');
  if('targetId'in c&&'version'in session!&&session.version!==c.baseVersion)fail('VERSION_CONFLICT');
  const year=s.roster.academic.years.find(y=>y.id===session!.yearId);if(!year)fail('NOT_FOUND');if(year?.status!=='open')fail('YEAR_CLOSED');

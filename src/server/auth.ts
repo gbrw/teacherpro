@@ -10,9 +10,12 @@ export async function supabase() {
     cookies: {getAll:()=>jar.getAll(), setAll:(items)=>{try { for(const item of items) jar.set(item.name,item.value,item.options); } catch { /* Server Components refresh through proxy. */ }} }
   });
 }
-export async function actor() {
-  const client = await supabase(); const {data,error} = await client.auth.getUser();
-  if(error || !data.user) return null;
-  return data.user;
+// getClaims verifies the access token locally when the project uses asymmetric JWT keys (and falls back to the Auth server otherwise),
+// removing a network round trip from every API call. Account and membership status are still rechecked in the database.
+export type Actor={id:string;email:string|undefined};
+export async function actor():Promise<Actor|null> {
+  const client = await supabase(); const {data,error} = await client.auth.getClaims();
+  if(error || !data?.claims?.sub) return null;
+  return {id:data.claims.sub,email:typeof data.claims.email==='string'?data.claims.email:undefined};
 }
 export async function requireActor() { const user=await actor(); if(!user) redirect('/login'); return user; }

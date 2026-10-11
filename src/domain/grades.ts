@@ -29,7 +29,9 @@ export const secondRoundColumn=(columns:GradeColumn[])=>columns.find(c=>c.kind==
 export function requireGradeAction(s:GradeSnapshot,c:GradeCommand,now=Date.now()){
  const fail=(code:string):never=>{throw new AcademicError(code);};const ws=s.roster.academic.workspace;
  if(ws.id!==c.workspaceId||!['owner','admin','teacher'].includes(ws.role))fail('FORBIDDEN');
- if(!['active','trialing'].includes(ws.subscriptionStatus)||Date.parse(ws.subscriptionEndsAt)<=now)fail('SUBSCRIPTION_READ_ONLY');if(ws.version!==c.workspaceVersion)fail('VERSION_CONFLICT');
+ if(!['active','trialing'].includes(ws.subscriptionStatus)||Date.parse(ws.subscriptionEndsAt)<=now)fail('SUBSCRIPTION_READ_ONLY');
+ // Cell saves are protected by per-cell versions; only structural changes require the current workspace version.
+ if(c.action!=='grades.save'&&ws.version!==c.workspaceVersion)fail('VERSION_CONFLICT');
  const col='targetId'in c&&c.action.startsWith('column.')?s.columns.find(r=>r.id===c.targetId):undefined;
  const book=c.action==='policy.update'?s.books.find(r=>r.id===c.targetId):'bookId'in c?s.books.find(r=>r.id===c.bookId):col?s.books.find(b=>b.id===col.bookId):undefined;
  if('targetId'in c){const row=c.action==='policy.update'?book:col;if(!row)fail('NOT_FOUND');if(row?.version!==c.baseVersion)fail('VERSION_CONFLICT');}else if(c.action!=='book.create'&&!book)fail('NOT_FOUND');

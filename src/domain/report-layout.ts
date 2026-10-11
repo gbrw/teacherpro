@@ -1,11 +1,14 @@
 import {z} from 'zod';
-import type {ReportDocument, ReportOptions} from './reports';
+import type {ReportCell, ReportDocument, ReportOptions} from './reports';
 
 // Presentation choices for one report kind. Names refer to what the report builder produces (column headings,
 // metadata labels, metric labels, table titles), so a template keeps working when data changes.
 const name = z.string().trim().min(1).max(80);
+const zone = z.string().max(400).default('');
 export const reportSections = [
   'header',
+  'title',
+  'tableTitles',
   'metadata',
   'teacherLine',
   'generatedAt',
@@ -15,6 +18,13 @@ export const reportSections = [
   'footer',
 ] as const;
 export type ReportSection = (typeof reportSections)[number];
+export const logoPositions = ['right', 'center', 'left'] as const;
+// The logo is stored inside the template as a small PNG/JPEG data URL (resized in the browser before saving).
+const logo = z
+  .string()
+  .max(60000)
+  .regex(/^(data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+)?$/)
+  .default('');
 export const reportLayoutSchema = z
   .object({
     title: z.string().trim().max(120),
@@ -26,6 +36,21 @@ export const reportLayoutSchema = z
     hiddenTables: z.array(name).max(20),
     // Ordered. Width is in characters (0 = automatic), the unit spreadsheets use for column widths too.
     columns: z.array(z.object({name, hidden: z.boolean(), width: z.int().min(0).max(60)}).strict()).max(60),
+    // Like a spreadsheet: row height in pixels (0 = automatic).
+    rowHeight: z.int().min(0).max(80).default(0),
+    // Official-sheet header and footer: three zones each (right, center, left), several lines, with placeholders.
+    headerRight: zone,
+    headerCenter: zone,
+    headerLeft: zone,
+    footerRight: zone,
+    footerCenter: zone,
+    footerLeft: zone,
+    logo,
+    logoPosition: z.enum(logoPositions).default('left'),
+    // A «ت» column numbering the rows, a «نسبة النجاح» row under grade columns, and blank columns to fill by hand.
+    rowNumbers: z.boolean().default(false),
+    passRateRow: z.boolean().default(false),
+    extraColumns: z.array(name).max(6).default([]),
   })
   .strict();
 export type ReportLayout = z.infer<typeof reportLayoutSchema>;
@@ -38,6 +63,18 @@ export const defaultReportLayout: ReportLayout = {
   hiddenMetrics: [],
   hiddenTables: [],
   columns: [],
+  rowHeight: 0,
+  headerRight: '',
+  headerCenter: '',
+  headerLeft: '',
+  footerRight: '',
+  footerCenter: '',
+  footerLeft: '',
+  logo: '',
+  logoPosition: 'left',
+  rowNumbers: false,
+  passRateRow: false,
+  extraColumns: [],
 };
 // A saved template also remembers the texts and options typed for that report kind.
 export const reportTemplateSchema = z
@@ -55,9 +92,42 @@ export const reportTemplateSchema = z
 export type ReportTemplate = z.infer<typeof reportTemplateSchema>;
 export type ReportTemplates = Partial<Record<ReportOptions['kind'], ReportTemplate>>;
 
+// A ready layout shaped like the official Iraqi grade register (سجل درجات المدرسين).
+export const officialSheetPreset: Partial<ReportLayout> = {
+  headerRight: 'جمهورية العراق\nوزارة التربية\nالمديرية العامة للتربية\n{المدرسة}\nالصف والشعبة: {الصف} {الشعبة}',
+  headerCenter: 'بسم الله الرحمن الرحيم\nسجل درجات المدرسين\nللسنة الدراسية: {السنة}\nالمحافظة: ',
+  headerLeft: '',
+  footerRight: '{المعلم}\nمدرس المادة',
+  footerCenter: '',
+  footerLeft: '{الموقّع}\nمدير المدرسة',
+  logoPosition: 'left',
+  rowNumbers: true,
+  passRateRow: true,
+  extraColumns: ['الملاحظات'],
+  hiddenSections: ['title', 'tableTitles', 'metadata', 'teacherLine', 'generatedAt', 'metrics', 'notes', 'signatures'],
+};
+
+// Words a teacher can write inside header and footer zones; they are replaced with the report's own values.
+export const placeholders = ['المدرسة', 'السنة', 'الصف', 'الشعبة', 'المادة', 'المعلم', 'الموقّع', 'التاريخ'] as const;
+export function fillPlaceholders(text: string, doc: ReportDocument) {
+  const meta = Object.fromEntries(doc.metadata);
+  const values: Record<(typeof placeholders)[number], string> = {
+    المدرسة: meta['المدرسة'] ?? '',
+    السنة: meta['السنة الدراسية'] ?? '',
+    الصف: meta['الصف'] ?? '',
+    الشعبة: meta['الشعبة'] ?? '',
+    المادة: meta['المادة'] ?? '',
+    المعلم: doc.teacher,
+    الموقّع: doc.signature,
+    التاريخ: new Date(doc.generatedAt).toLocaleDateString('ar-IQ', {timeZone: 'Asia/Baghdad'}),
+  };
+  return text.replace(/\{([^{}]+)\}/g, (all, key: string) => values[key as keyof typeof values] ?? all);
+}
+
 // Split tables carry a " · 1/2" suffix; templates refer to the base title.
 export const baseTableTitle = (title: string) => title.replace(/ · \d+\/\d+$/, '');
 const sameLayout = (a: ReportLayout) => JSON.stringify(a) === JSON.stringify(defaultReportLayout);
+export const rowNumberColumn = 'ت';
 
 // Positions held by columns the template knows are refilled in the template's order; unknown columns (a new grade
 // column, another class's subjects) keep their place.
@@ -70,27 +140,71 @@ export function orderColumns(columns: string[], layout: ReportLayout) {
   return order;
 }
 
+// Adds the template's own columns (row numbers first, blank columns last) to the student tables, or to the first
+// table when no table lists students. The customizer shows them like any other column.
+export function addLayoutColumns(doc: ReportDocument, layout: ReportLayout): ReportDocument {
+  if (!layout.rowNumbers && !layout.extraColumns.length) return doc;
+  const students = doc.tables.some(t => t.columns.includes('اسم الطالب'));
+  return {
+    ...doc,
+    tables: doc.tables.map((t, ti) => {
+      if (students ? !t.columns.includes('اسم الطالب') : ti > 0) return t;
+      const extra = layout.extraColumns.filter(c => !t.columns.includes(c));
+      return {
+        ...t,
+        columns: [...(layout.rowNumbers ? [rowNumberColumn] : []), ...t.columns, ...extra],
+        rows: t.rows.map((r, i) => [...(layout.rowNumbers ? [i + 1] : []), ...r, ...extra.map(() => '')]),
+      };
+    }),
+  };
+}
+
+// Share of recorded values reaching the pass mark, for columns headed «… / maximum». Other columns get null.
+function passRates(columns: string[], rows: ReportCell[][], passing: number): (number | null)[] {
+  return columns.map((c, i) => {
+    const max = /\/\s*(\d+(?:\.\d+)?)\s*$/.exec(c);
+    if (!max) return null;
+    const values = rows.map(r => r[i]).filter((v): v is number => typeof v === 'number');
+    if (!values.length) return null;
+    return (values.filter(v => (v / Number(max[1])) * 100 >= passing).length / values.length) * 100;
+  });
+}
+
 export function applyReportLayout(doc: ReportDocument, layout: ReportLayout): ReportDocument {
   if (sameLayout(layout)) return doc;
   const settings = new Map(layout.columns.map(c => [c.name, c]));
-  const tables = doc.tables
-    .filter(t => !layout.hiddenTables.includes(baseTableTitle(t.title)))
+  const tables = addLayoutColumns(doc, layout)
+    .tables.filter(t => !layout.hiddenTables.includes(baseTableTitle(t.title)))
     .map(t => {
       const order = orderColumns(t.columns, layout).filter(i => !settings.get(t.columns[i])?.hidden);
+      const columns = order.map(i => t.columns[i]);
+      const rows = t.rows.map(r => order.map(i => r[i]));
+      const rates = layout.passRateRow && rows.length ? passRates(columns, rows, doc.passingScore ?? 50) : null;
       return {
         title: t.title,
-        columns: order.map(i => t.columns[i]),
-        rows: t.rows.map(r => order.map(i => r[i])),
+        columns,
+        rows,
         widths: order.map(i => settings.get(t.columns[i])?.width || 0),
+        ...(rates && rates.some(r => r !== null) ? {passRates: rates} : {}),
       };
     })
     .filter(t => t.columns.length);
+  const fill = (text: string) => fillPlaceholders(text, doc);
   return {
     ...doc,
     title: layout.title || doc.title,
     metadata: doc.metadata.filter(([label]) => !layout.hiddenMetadata.includes(label)),
     metrics: doc.metrics.filter(m => !layout.hiddenMetrics.includes(m.label)),
     tables,
-    style: {fontSize: layout.fontSize, density: layout.density, hidden: layout.hiddenSections},
+    style: {
+      fontSize: layout.fontSize,
+      density: layout.density,
+      hidden: layout.hiddenSections,
+      rowHeight: layout.rowHeight,
+      headerZones: [fill(layout.headerRight), fill(layout.headerCenter), fill(layout.headerLeft)],
+      footerZones: [fill(layout.footerRight), fill(layout.footerCenter), fill(layout.footerLeft)],
+      logo: layout.logo,
+      logoPosition: layout.logoPosition,
+    },
   };
 }

@@ -3,6 +3,7 @@ import {createDemoReports} from '@/demo/report-fixtures';
 import {buildReport, type ReportOptions} from '@/domain/reports';
 import {
   defaultReportLayout,
+  officialSheetPreset,
   orderColumns,
   reportLayoutSchema,
   reportTemplateSchema,
@@ -137,5 +138,72 @@ describe('saved report layouts', () => {
         layout: defaultReportLayout,
       }).success
     ).toBe(true);
+  });
+});
+describe('official sheet layout', () => {
+  it('adds a row-number column and blank columns that can be ordered and sized like the others', () => {
+    const {s, o} = setup();
+    const d = buildReport(
+      s,
+      {
+        ...o,
+        layout: layout({
+          rowNumbers: true,
+          extraColumns: ['الملاحظات'],
+          columns: [{name: 'الملاحظات', hidden: false, width: 30}],
+        }),
+      },
+      stamp
+    ).tables[0];
+    expect(d.columns[0]).toBe('ت');
+    expect(d.rows.map(r => r[0])).toEqual(d.rows.map((_, i) => i + 1));
+    expect(d.columns).toContain('الملاحظات');
+    expect(d.rows[0][d.columns.indexOf('الملاحظات')]).toBe('');
+    expect(d.widths?.[d.columns.indexOf('الملاحظات')]).toBe(30);
+  });
+  it('computes the pass rate of each grade column against the pass mark, only when asked', () => {
+    const {s, o} = setup();
+    expect(buildReport(s, o, stamp).tables[0].passRates).toBeUndefined();
+    const t = buildReport(s, {...o, layout: layout({passRateRow: true})}, stamp).tables[0];
+    expect(t.passRates).toBeDefined();
+    t.columns.forEach((c, i) => {
+      const max = /\/\s*(\d+)$/.exec(c);
+      if (!max) return expect(t.passRates![i]).toBeNull();
+      const values = t.rows.map(r => r[i]).filter((v): v is number => typeof v === 'number');
+      if (!values.length) return;
+      const expected = (values.filter(v => (v / Number(max[1])) * 100 >= 50).length / values.length) * 100;
+      expect(t.passRates![i]).toBeCloseTo(expected);
+    });
+  });
+  it('fills header and footer zones with the report values and exports them with the pass-rate row', async () => {
+    const {s, o} = setup();
+    const d = buildReport(s, {...o, layout: layout({...officialSheetPreset, rowHeight: 30})}, stamp);
+    expect(d.style?.headerZones?.[0]).toContain(s.grades.roster.academic.workspace.schoolName);
+    expect(d.style?.headerZones?.[1]).toContain(s.grades.roster.academic.years[0].name);
+    expect(d.style?.footerZones?.[0]).toBe('معلم\nمدرس المادة');
+    expect(d.style?.footerZones?.[2]).toBe('مدير\nمدير المدرسة');
+    const csv = reportCsv(d);
+    expect(csv).toContain('جمهورية العراق');
+    expect(csv).toContain('نسبة النجاح');
+    expect(csv).toContain('مدرس المادة');
+    const Excel = await import('exceljs'),
+      wb = new Excel.Workbook();
+    await wb.xlsx.load(Buffer.from(await reportXlsx(d)) as never);
+    const sheet = wb.worksheets[0];
+    expect(sheet.getCell('A1').value).toBe('جمهورية العراق');
+    const values: string[] = [];
+    sheet.eachRow(r => r.eachCell(c => values.push(String(c.value))));
+    expect(values).toContain('نسبة النجاح');
+    expect(values).toContain('مدير المدرسة');
+    const firstStudent = values.indexOf('1');
+    expect(firstStudent).toBeGreaterThan(-1);
+  });
+  it('accepts templates saved before these options existed', () => {
+    const old = {...defaultReportLayout} as Record<string, unknown>;
+    for (const k of ['rowHeight', 'headerRight', 'logo', 'rowNumbers', 'passRateRow', 'extraColumns']) delete old[k];
+    const parsed = reportLayoutSchema.safeParse(old);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data).toEqual(defaultReportLayout);
+    expect(reportLayoutSchema.safeParse({...defaultReportLayout, logo: 'javascript:alert(1)'}).success).toBe(false);
   });
 });

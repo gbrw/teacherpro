@@ -123,9 +123,12 @@ export async function reportSuite(db) {
     );
     await rejects(
       'SELECT private.report_template_save($1::jsonb)',
-      [JSON.stringify({workspaceId: wid, kind: 'grades', template: {x: 'y'.repeat(17000)}})],
+      [JSON.stringify({workspaceId: wid, kind: 'grades', template: {x: 'y'.repeat(140000)}})],
       /INVALID_INPUT/
     );
+    // A template with a small logo image (about 60 KB) fits.
+    await save({workspaceId: wid, kind: 'official', template: {...layout, logo: 'y'.repeat(60000)}});
+    await save({workspaceId: wid, kind: 'official', template: null});
     await rejects(
       'SELECT private.report_template_save($1::jsonb)',
       [JSON.stringify({workspaceId: wid, kind: 'grades'})],

@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     const u = await actor();
     if (!u) return apiError('UNAUTHENTICATED', 401);
     if (!(await rateLimit(request, `report-templates:${u.id}`))) return apiError('RATE_LIMITED', 429);
-    const parsed = command.safeParse(await readJson(request, 16384));
+    const parsed = command.safeParse(await readJson(request, 196608));
     if (!parsed.success) return apiError('INVALID_INPUT', 400);
     await saveReportTemplate(u.id, parsed.data.workspaceId, parsed.data.kind, parsed.data.template);
     return NextResponse.json({ok: true}, {headers: {'Cache-Control': 'no-store'}});

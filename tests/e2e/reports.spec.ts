@@ -158,3 +158,47 @@ test('each report kind keeps its own saved customization: columns, order, width 
   await page.getByRole('button', {name: 'استعادة الافتراضي'}).click();
   await expect(table.locator('thead th').first()).toHaveText('رمز الطالب');
 });
+test('official sheet: header and footer zones, logo, row numbers, blank columns, pass-rate row and row height', async ({
+  page,
+}) => {
+  await page.getByText('تخصيص التقرير').click();
+  await page.getByRole('button', {name: 'تطبيق نموذج سجل الدرجات الرسمي'}).click();
+  const paper = page.locator('#report-print');
+  const head = paper.getByLabel('ترويسة التقرير');
+  await expect(head).toContainText('جمهورية العراق');
+  await expect(head).toContainText('سجل درجات المدرسين');
+  await expect(head).toContainText('مدرسة المستقبل');
+  await expect(paper.getByLabel('تذييل التقرير')).toContainText('مدرس المادة');
+  const table = page.getByRole('table', {name: 'كشف درجات الصف', exact: true});
+  await expect(table.locator('thead th').first()).toHaveText('ت');
+  await expect(table.locator('thead th').last()).toHaveText('الملاحظات');
+  await expect(table.locator('tfoot')).toContainText('نسبة النجاح');
+  // Zones are free text; placeholders are replaced.
+  await page.getByLabel('الترويسة · وسط').fill('سجل درجات المادة\nالمادة: {المادة}');
+  await expect(head).toContainText('المادة: الرياضيات');
+  // Logo: a small PNG chosen from the device appears in the chosen zone.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64'
+  );
+  await page
+    .getByText('اختيار صورة الشعار')
+    .locator('input[type=file]')
+    .setInputFiles({name: 'logo.png', mimeType: 'image/png', buffer: png});
+  await expect(head.locator('img')).toHaveAttribute('src', /^data:image\/png;base64,/);
+  // Row height like a spreadsheet: the line under the first sample row, with the keyboard.
+  const rowEdge = page.getByRole('separator', {name: 'ارتفاع الصف'});
+  await rowEdge.focus();
+  for (let i = 0; i < 6; i++) await rowEdge.press('ArrowDown');
+  await expect(rowEdge).toHaveAttribute('aria-valuenow', '40');
+  await expect(table.locator('tbody tr').first()).toHaveAttribute('style', /height: 40px/);
+  await page.getByRole('button', {name: 'حفظ التخصيص'}).click();
+  await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('#report-print').getByLabel('ترويسة التقرير').locator('img')).toBeVisible();
+  const csvWait = page.waitForEvent('download');
+  await page.getByRole('button', {name: 'تصدير CSV'}).click();
+  const csvText = await readFile((await (await csvWait).path())!, 'utf8');
+  expect(csvText).toContain('جمهورية العراق');
+  expect(csvText).toContain('نسبة النجاح');
+});

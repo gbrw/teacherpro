@@ -58,7 +58,14 @@ export type ReportOptions = z.infer<typeof reportOptionsSchema>;
 export type ReportSnapshot = {grades: GradeSnapshot; attendance: AttendanceSnapshot};
 export type ReportCell = string | number | null;
 // widths: characters per column (0 = automatic), set by a saved template.
-export type ReportTable = {title: string; columns: string[]; rows: ReportCell[][]; widths?: number[]};
+// passRates: share of passing values per column (null where not a grade column), shown as a «نسبة النجاح» row.
+export type ReportTable = {
+  title: string;
+  columns: string[];
+  rows: ReportCell[][];
+  widths?: number[];
+  passRates?: (number | null)[];
+};
 export type ReportDocument = {
   title: string;
   metadata: [string, string][];
@@ -71,7 +78,17 @@ export type ReportDocument = {
   tables: ReportTable[];
   metrics: {label: string; value: number | null; suffix?: string}[];
   notes: string[];
-  style?: {fontSize: number; density: 'compact' | 'normal' | 'relaxed'; hidden: ReportSection[]};
+  passingScore?: number;
+  style?: {
+    fontSize: number;
+    density: 'compact' | 'normal' | 'relaxed';
+    hidden: ReportSection[];
+    rowHeight?: number;
+    headerZones?: [string, string, string];
+    footerZones?: [string, string, string];
+    logo?: string;
+    logoPosition?: 'right' | 'center' | 'left';
+  };
 };
 const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 const status = (p: boolean | null) => (p === null ? 'غير مكتمل' : p ? 'ناجح' : 'راسب');
@@ -480,6 +497,7 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
   if (tables.reduce((n, t) => n + t.rows.length, 0) > 10000) throw new AcademicError('REPORT_LIMIT');
   const doc: ReportDocument = {
     title: reportNames[o.kind],
+    passingScore: book?.policy.passingScore ?? 50,
     metadata,
     header: o.header,
     footer: o.footer,

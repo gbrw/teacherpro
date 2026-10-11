@@ -1,7 +1,9 @@
 'use client';
 import {useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent} from 'react';
 import {ChevronLeft, ChevronRight, RotateCcw, Save, SlidersHorizontal} from 'lucide-react';
+import {HeaderFooterEditor, TableOptions} from './report-sheet-settings';
 import {
+  addLayoutColumns,
   baseTableTitle,
   orderColumns,
   reportSections,
@@ -13,6 +15,8 @@ import {ar} from '@/i18n/ar';
 
 const sectionNames: Record<ReportSection, string> = {
   header: ar.reportSection_header,
+  title: ar.reportSection_title,
+  tableTitles: ar.reportSection_tableTitles,
   metadata: ar.reportSection_metadata,
   teacherLine: ar.reportSection_teacherLine,
   generatedAt: ar.reportSection_generatedAt,
@@ -33,6 +37,8 @@ function ColumnSheet({
   onToggle,
   onWidth,
   onMove,
+  rowHeight,
+  onRowHeight,
 }: {
   base: ReportDocument;
   columns: string[];
@@ -40,7 +46,48 @@ function ColumnSheet({
   onToggle: (name: string) => void;
   onWidth: (name: string, width: number) => void;
   onMove: (index: number, step: number) => void;
+  rowHeight: number;
+  onRowHeight: (height: number) => void;
 }) {
+  const [dragHeight, setDragHeight] = useState<number | null>(null);
+  const height = dragHeight ?? rowHeight;
+  // Row height, like a spreadsheet row border: drag the line under the first sample row, or use the arrow keys.
+  function startRowResize(e: ReactPointerEvent<HTMLSpanElement>) {
+    e.preventDefault();
+    const startY = e.clientY,
+      start = rowHeight || (e.currentTarget.closest('tr')?.getBoundingClientRect().height ?? 28);
+    let current = Math.round(start);
+    const target = e.currentTarget;
+    target.setPointerCapture(e.pointerId);
+    const moveTo = (ev: PointerEvent) => {
+      current = clampHeight(Math.round(start + ev.clientY - startY));
+      setDragHeight(current);
+    };
+    const end = () => {
+      target.removeEventListener('pointermove', moveTo);
+      target.removeEventListener('pointerup', end);
+      target.removeEventListener('pointercancel', end);
+      setDragHeight(null);
+      if (current !== rowHeight) onRowHeight(current);
+    };
+    target.addEventListener('pointermove', moveTo);
+    target.addEventListener('pointerup', end);
+    target.addEventListener('pointercancel', end);
+  }
+  function rowKey(e: KeyboardEvent<HTMLSpanElement>) {
+    const h = rowHeight || 28;
+    const next =
+      e.key === 'ArrowDown'
+        ? clampHeight(h + 2)
+        : e.key === 'ArrowUp'
+          ? clampHeight(h - 2)
+          : e.key === 'Delete' || e.key === 'Backspace' || e.key === 'Home'
+            ? 0
+            : null;
+    if (next === null) return;
+    e.preventDefault();
+    onRowHeight(next);
+  }
   // While dragging, the width lives here and is saved once on release, so the preview below is not rebuilt per pixel.
   const [drag, setDrag] = useState<{name: string; width: number} | null>(null);
   const widthOf = (name: string) => (drag?.name === name ? drag.width : setting(name).width);
@@ -159,13 +206,32 @@ function ColumnSheet({
         </thead>
         <tbody>
           {Array.from({length: rows}, (_, r) => (
-            <tr key={r}>
-              {columns.map(name => (
+            <tr key={r} style={height ? {height} : undefined}>
+              {columns.map((name, c) => (
                 <td
                   key={name}
-                  className={`truncate border-b border-l border-border px-2 py-1.5 ${setting(name).hidden ? 'bg-muted/60 text-muted-foreground/60' : ''}`}
+                  className={`relative truncate border-b border-l border-border px-2 py-1.5 ${setting(name).hidden ? 'bg-muted/60 text-muted-foreground/60' : ''}`}
                 >
-                  {sample(name)[r] === undefined ? '' : displayReportCell(sample(name)[r] ?? null)}
+                  {sample(name)[r] === undefined || sample(name)[r] === ''
+                    ? ''
+                    : displayReportCell(sample(name)[r] ?? null)}
+                  {r === 0 && c === 0 && (
+                    <span
+                      role="separator"
+                      aria-orientation="horizontal"
+                      aria-label={ar.reportRowHeight}
+                      aria-valuemin={0}
+                      aria-valuemax={80}
+                      aria-valuenow={height}
+                      aria-valuetext={height ? `${height}px` : ar.reportWidthAuto}
+                      tabIndex={0}
+                      title={ar.reportRowResizeHint}
+                      onPointerDown={startRowResize}
+                      onKeyDown={rowKey}
+                      onDoubleClick={() => onRowHeight(0)}
+                      className="absolute inset-x-0 bottom-0 h-2 translate-y-1 cursor-row-resize touch-none hover:bg-primary/40 focus-visible:bg-primary/60 focus-visible:outline-none"
+                    />
+                  )}
                 </td>
               ))}
             </tr>
@@ -176,6 +242,7 @@ function ColumnSheet({
   );
 }
 const clampWidth = (w: number) => Math.min(60, Math.max(4, w));
+const clampHeight = (h: number) => Math.min(80, Math.max(16, h));
 
 const toggle = (list: string[], value: string) =>
   list.includes(value) ? list.filter(v => v !== value) : [...list, value];
@@ -229,7 +296,9 @@ export function ReportCustomizer({
   onReset: () => void;
   canReset: boolean;
 }) {
-  const all = [...new Set(base.tables.flatMap(t => t.columns))];
+  // The template's own columns (row numbers, blank columns) appear in the sheet like any other column.
+  const sheetBase = addLayoutColumns(base, layout);
+  const all = [...new Set(sheetBase.tables.flatMap(t => t.columns))];
   const ordered = orderColumns(all, layout).map(i => all[i]);
   const setting = (name: string) => layout.columns.find(c => c.name === name) ?? {name, hidden: false, width: 0};
   // Writes every visible column in its current order, so later changes never shuffle the others.
@@ -320,12 +389,16 @@ export function ReportCustomizer({
           hidden={layout.hiddenSections}
           onToggle={v => onChange({...layout, hiddenSections: toggle(layout.hiddenSections, v) as ReportSection[]})}
         />
+        <HeaderFooterEditor layout={layout} onChange={onChange} />
+        <TableOptions layout={layout} onChange={onChange} />
         {ordered.length > 0 && (
           <fieldset className="min-w-0">
             <legend className="mb-1 text-sm font-bold">{ar.reportColumnsTitle}</legend>
             <p className="mb-3 text-xs text-muted-foreground">{ar.reportColumnsHint}</p>
             <ColumnSheet
-              base={base}
+              base={sheetBase}
+              rowHeight={layout.rowHeight}
+              onRowHeight={rowHeight => onChange({...layout, rowHeight})}
               columns={ordered}
               setting={setting}
               onToggle={name => saveColumns(ordered, s => (s.name === name ? {...s, hidden: !s.hidden} : s))}

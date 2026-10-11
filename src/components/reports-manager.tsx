@@ -79,6 +79,43 @@ function ReportCharts({doc}: {doc: ReportDocument}) {
   );
 }
 const padding = {compact: '2px', normal: '4px', relaxed: '7px'};
+// Three zones like an official sheet: right, center and left (the first child sits on the right in RTL), with the
+// logo in one of them. Nothing is drawn when every zone is empty.
+function Zones({
+  zones,
+  logo,
+  position,
+  className,
+  label,
+}: {
+  zones?: [string, string, string];
+  logo?: string;
+  position?: 'right' | 'center' | 'left';
+  className: string;
+  label: string;
+}) {
+  if (!zones?.some(Boolean) && !logo) return null;
+  const sides = ['right', 'center', 'left'] as const;
+  return (
+    <div className={`grid grid-cols-3 items-start gap-4 text-sm leading-6 ${className}`} aria-label={label}>
+      {sides.map((side, i) => (
+        <div
+          key={side}
+          className={`whitespace-pre-line font-semibold ${side === 'center' ? 'text-center' : side === 'left' ? 'text-left' : 'text-right'}`}
+        >
+          {logo && position === side && (
+            <div>
+              {/* A data URL chosen by the teacher; next/image adds nothing here. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={logo} alt="" className="mb-1 inline-block max-h-20 max-w-28 object-contain" />
+            </div>
+          )}
+          {zones?.[i]}
+        </div>
+      ))}
+    </div>
+  );
+}
 function ReportView({doc}: {doc: ReportDocument}) {
   const show = (section: ReportSection) => !doc.style?.hidden.includes(section);
   const style = doc.style
@@ -92,8 +129,17 @@ function ReportView({doc}: {doc: ReportDocument}) {
       aria-label={ar.reportPreview}
     >
       <style>{`@media print {@page {size:A4 ${doc.orientation};margin:12mm;} .workspace-shell{padding:0!important;} .workspace-shell>aside,.workspace-shell>header,.workspace-shell>nav,.demo-banner,.report-controls,.report-charts{display:none!important;} main{padding:0!important;max-width:none!important;} body{background:white!important;color:black!important;} .report-paper{border:0;border-radius:0;padding:0!important;background:white!important;color:black!important;} .report-table-wrap{overflow:visible!important;} .report-paper table{width:100%;table-layout:fixed;font-size:var(--report-font,8pt)!important;} .report-paper th,.report-paper td{padding:var(--report-pad,3px)!important;overflow-wrap:anywhere;border:1px solid #bbb;} .report-paper thead{display:table-header-group;} .report-paper tr{break-inside:avoid;} .report-paper h2,.report-paper h3{break-after:avoid;} .report-paper .report-table{break-inside:auto;} .report-paper .report-metadata{font-size:9pt;margin:10px 0!important;gap:6px!important;} .report-paper .report-table{margin:12px 0!important;} .report-paper h2{font-size:18pt;} .report-paper h3{margin-bottom:6px!important;} .report-paper .report-metrics{margin:10px 0!important;gap:8px 16px!important;font-size:9pt;} .report-paper .report-notes{font-size:8pt;line-height:1.6;} .report-paper .report-signatures{margin-top:12px!important;padding-top:8px!important;} .report-paper .report-signatures{break-inside:avoid;} .report-paper .text-muted-foreground{color:#333!important;} }`}</style>
+      {show('header') && (
+        <Zones
+          zones={doc.style?.headerZones}
+          logo={doc.style?.logo}
+          position={doc.style?.logoPosition}
+          className="report-head mb-4 border-b border-border pb-4"
+          label={ar.reportHeaderZones}
+        />
+      )}
       {show('header') && doc.header && <p className="mb-3 whitespace-pre-wrap text-center text-sm">{doc.header}</p>}
-      <h2 className="text-center text-2xl font-bold">{doc.title}</h2>
+      {show('title') && <h2 className="text-center text-2xl font-bold">{doc.title}</h2>}
       <dl className="report-metadata my-6 grid gap-3 text-sm sm:grid-cols-2">
         {(show('metadata') ? doc.metadata : []).map(([label, value]) => (
           <div key={label} className="flex gap-2">
@@ -133,7 +179,7 @@ function ReportView({doc}: {doc: ReportDocument}) {
       )}
       {doc.tables.map((t, i) => (
         <div className="report-table my-7" key={i}>
-          <h3 className="mb-3 text-base font-bold">{t.title}</h3>
+          {show('tableTitles') && <h3 className="mb-3 text-base font-bold">{t.title}</h3>}
           {!t.rows.length ? (
             <p className="py-4 text-sm text-muted-foreground">{ar.reportEmpty}</p>
           ) : (
@@ -144,7 +190,7 @@ function ReportView({doc}: {doc: ReportDocument}) {
               className="report-table-wrap overflow-x-auto rounded-xl border border-border"
             >
               <table
-                className="w-full text-right text-xs"
+                className="report-grid w-full border-collapse text-right text-xs"
                 style={doc.style ? {fontSize: `${doc.style.fontSize}pt`} : undefined}
                 aria-label={t.title}
               >
@@ -154,7 +200,7 @@ function ReportView({doc}: {doc: ReportDocument}) {
                       <th
                         key={j}
                         scope="col"
-                        className={(t.widths?.[j] ? '' : 'min-w-20 ') + 'px-3 py-4 font-bold'}
+                        className={(t.widths?.[j] ? '' : 'min-w-20 ') + 'border border-border px-3 py-4 font-bold'}
                         style={t.widths?.[j] ? {width: `${t.widths[j]}ch`} : undefined}
                       >
                         {c}
@@ -164,15 +210,30 @@ function ReportView({doc}: {doc: ReportDocument}) {
                 </thead>
                 <tbody>
                   {t.rows.map((row, j) => (
-                    <tr key={j} className="border-t border-border">
+                    <tr key={j} style={doc.style?.rowHeight ? {height: doc.style.rowHeight} : undefined}>
                       {row.map((v, k) => (
-                        <td key={k} className="px-3 py-3">
-                          {displayReportCell(v)}
+                        <td key={k} className="border border-border px-3 py-3">
+                          {v === '' ? '' : displayReportCell(v)}
                         </td>
                       ))}
                     </tr>
                   ))}
                 </tbody>
+                {t.passRates && (
+                  <tfoot className="bg-muted font-bold">
+                    <tr>
+                      {t.passRates.map((rate, k) => (
+                        <td key={k} className="border border-border px-3 py-2">
+                          {rate !== null
+                            ? `${displayReportCell(rate)}%`
+                            : k === t.passRates!.findIndex(r => r !== null) - 1
+                              ? ar.reportPassRate
+                              : ''}
+                        </td>
+                      ))}
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           )}
@@ -196,6 +257,13 @@ function ReportView({doc}: {doc: ReportDocument}) {
         </div>
       )}
       {show('footer') && doc.footer && <p className="mt-6 whitespace-pre-wrap text-center text-sm">{doc.footer}</p>}
+      {show('footer') && (
+        <Zones
+          zones={doc.style?.footerZones}
+          className="report-foot mt-8 break-inside-avoid"
+          label={ar.reportFooterZones}
+        />
+      )}
     </section>
   );
 }

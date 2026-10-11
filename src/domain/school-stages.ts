@@ -238,3 +238,34 @@ export function groupByStage<T>(items: T[], nameOf: (item: T) => string) {
     .map(stage => ({stage, label: stageLabel(stage), items: items.filter(i => stageOf(nameOf(i)) === stage)}))
     .filter(g => g.items.length);
 }
+
+// Classes to offer when a school adds a class later: only its own stages, branches and vocational departments
+// (worked out from the classes it already has), or everything when it has none yet or asks for all.
+export function suggestedClasses(existing: string[], all = false): CatalogClass[] {
+  const taken = new Set(existing);
+  const stagesPresent = new Set(existing.map(stageOf).filter((s): s is Stage => s !== null));
+  const departments = [...new Set(existing.map(n => /المهني · (.+)$/.exec(n)?.[1]).filter((d): d is string => !!d))];
+  const branchesPresent = new Set(
+    existing.flatMap(n => {
+      const b = normalize(n);
+      return [...(/علمي/.test(b) ? ['scientific'] : []), ...(/ادبي/.test(b) ? ['literary'] : [])];
+    })
+  );
+  const everything = [...catalog, ...vocationalDepartments.flatMap((d, i) => vocationalClasses(d.name, i))];
+  const offered =
+    all || !stagesPresent.size
+      ? everything
+      : everything.filter(c => {
+          if (!stagesPresent.has(c.stage)) return false;
+          if (c.stage === 'vocational') return !departments.length || departments.includes(c.department!);
+          if (c.stage === 'preparatory') return !branchesPresent.size || branchesPresent.has(c.branch!);
+          return true;
+        });
+  // Typed vocational departments outside the standard list still get their missing grades.
+  const extra = all
+    ? []
+    : departments
+        .filter(d => !vocationalDepartments.some(v => v.name === d))
+        .flatMap((d, i) => vocationalClasses(d, 100 + i));
+  return [...offered, ...extra].filter(c => !taken.has(c.name));
+}

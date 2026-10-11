@@ -1,6 +1,6 @@
 'use client';
 import {StageGroups} from './class-options';
-import {standardClassNames} from '@/domain/school-stages';
+import {groupByStage, suggestedClasses} from '@/domain/school-stages';
 import Link from 'next/link';
 import {useRef, useEffect, useState} from 'react';
 import {useSearchParams} from 'next/navigation';
@@ -556,28 +556,24 @@ export function AcademicManager({
                     ? ar.assignSubjects
                     : ar.confirm}
             </h2>
+            {draft.action === 'class.create' && (
+              <ClassPicker
+                existing={state.classes.filter(c => c.yearId === yearId).map(c => c.name)}
+                value={draft.name ?? ''}
+                onPick={name => setDraft({...draft, name})}
+              />
+            )}
             {'name' in draft && (
               <label className="block space-y-2 text-sm">
-                {ar.name}
+                {draft.action === 'class.create' ? ar.classNameOrType : ar.name}
                 <input
-                  autoFocus
+                  autoFocus={draft.action !== 'class.create'}
                   required
                   maxLength={100}
                   className={field}
                   value={draft.name}
                   onChange={e => setDraft({...draft, name: e.target.value})}
-                  list={
-                    draft.action === 'class.create' || draft.action === 'class.update' ? 'stage-classes' : undefined
-                  }
                 />
-                {/* Standard class names by stage, so new classes land in the right stage group. */}
-                <datalist id="stage-classes">
-                  {standardClassNames
-                    .filter(n => !classes.some(k => k.name === n))
-                    .map(n => (
-                      <option key={n} value={n} />
-                    ))}
-                </datalist>
               </label>
             )}
             {'startsOn' in draft && (
@@ -673,6 +669,40 @@ export function AcademicManager({
           </form>
         )}
       </dialog>
+    </div>
+  );
+}
+// Adding a class: only the classes of this school's own stages, branches and departments are offered (worked out
+// from its current classes); «عرض كل المراحل» shows the whole list.
+function ClassPicker({existing, value, onPick}: {existing: string[]; value: string; onPick: (name: string) => void}) {
+  const [all, setAll] = useState(false);
+  const offered = suggestedClasses(existing, all);
+  const groups = groupByStage(offered, c => c.name);
+  return (
+    <div className="space-y-2 text-sm">
+      <label className="block space-y-2">
+        {ar.pickStageClass}
+        <select
+          className={field}
+          value={offered.some(c => c.name === value) ? value : ''}
+          onChange={e => onPick(e.target.value)}
+        >
+          <option value="">{offered.length ? ar.pickStageClassPlaceholder : ar.noMoreStageClasses}</option>
+          {groups.map(g => (
+            <optgroup key={g.label} label={g.label}>
+              {g.items.map(c => (
+                <option key={c.name} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} />
+        {ar.showAllStages}
+      </label>
     </div>
   );
 }

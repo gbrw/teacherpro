@@ -32,7 +32,7 @@ test('academic demo creates, edits, archives, restores and protects closed years
   await expect(card.getByRole('button', {name: 'تعديل', exact: true})).toBeEnabled();
   await page.getByRole('navigation', {name: 'تنظيم أكاديمي'}).getByRole('link', {name: 'الصفوف', exact: true}).click();
   await page.getByRole('button', {name: 'إضافة الصفوف', exact: true}).click();
-  await page.getByLabel('الاسم', {exact: true}).fill('صف تجريبي جديد');
+  await page.getByLabel(/^اسم الصف/).fill('صف تجريبي جديد');
   await page.getByRole('button', {name: 'حفظ', exact: true}).click();
   const cls = page.locator('article').filter({has: page.getByRole('heading', {name: 'صف تجريبي جديد', exact: true})});
   await cls.getByRole('button', {name: 'إضافة الشعب', exact: true}).click();
@@ -84,4 +84,16 @@ test('classes and subjects can be deleted permanently; the current year is prote
   await expect(
     page.locator('article').filter({has: page.getByRole('heading', {name: subject, exact: true})})
   ).toHaveCount(0);
+});
+test('adding a class offers a picker of standard classes that fills the name', async ({page}) => {
+  await page.goto('/demo/academic?tab=classes');
+  await page
+    .getByRole('button', {name: /إضافة الصفوف|إضافة صف/})
+    .first()
+    .click();
+  const dialog = page.getByRole('dialog');
+  const picker = dialog.getByLabel('اختر من صفوف مدرستك');
+  await picker.selectOption('الأول المتوسط');
+  await expect(dialog.getByLabel(/اسم الصف/)).toHaveValue('الأول المتوسط');
+  await expect(dialog.getByLabel('عرض صفوف كل المراحل')).toBeVisible();
 });

@@ -5,6 +5,7 @@ import {
   groupByStage,
   stageOf,
   standardClassNames,
+  suggestedClasses,
   vocationalClasses,
 } from '@/domain/school-stages';
 
@@ -89,5 +90,30 @@ describe('Iraqi school structure', () => {
       'التعليم الإسلامي',
       'صفوف أخرى',
     ]);
+  });
+});
+describe('classes offered when adding a class later', () => {
+  const names = (list: {name: string}[]) => list.map(c => c.name);
+  it('a primary school sees only the primary classes it has not added', () => {
+    const offered = names(suggestedClasses(['الأول الابتدائي', 'الثاني الابتدائي']));
+    expect(offered).toEqual(['الثالث الابتدائي', 'الرابع الابتدائي', 'الخامس الابتدائي', 'السادس الابتدائي']);
+  });
+  it('keeps to the branches and departments the school already teaches', () => {
+    const prep = names(suggestedClasses(['الرابع العلمي']));
+    expect(prep).toContain('السادس العلمي');
+    expect(prep).not.toContain('الرابع الأدبي');
+    expect(prep).not.toContain('الأول المتوسط');
+    const voc = names(suggestedClasses(['الأول المهني · الكهرباء', 'الأول المهني · الطباعة']));
+    expect(voc).toEqual([
+      'الثاني المهني · الكهرباء',
+      'الثالث المهني · الكهرباء',
+      'الثاني المهني · الطباعة',
+      'الثالث المهني · الطباعة',
+    ]);
+  });
+  it('offers everything when the school has no recognizable classes or asks for all stages', () => {
+    expect(suggestedClasses([]).length).toBe(standardClassNames.length);
+    expect(names(suggestedClasses(['الأول الابتدائي'], true))).toContain('الرابع العلمي');
+    expect(suggestedClasses(['صف التقوية']).length).toBe(standardClassNames.length);
   });
 });

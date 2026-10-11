@@ -1,5 +1,6 @@
 'use client';
-import {ArrowDown, ArrowUp, RotateCcw, Save, SlidersHorizontal} from 'lucide-react';
+import {useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent} from 'react';
+import {ChevronLeft, ChevronRight, RotateCcw, Save, SlidersHorizontal} from 'lucide-react';
 import {
   baseTableTitle,
   orderColumns,
@@ -7,10 +8,9 @@ import {
   type ReportLayout,
   type ReportSection,
 } from '@/domain/report-layout';
-import type {ReportDocument} from '@/domain/reports';
+import {displayReportCell, type ReportDocument} from '@/domain/reports';
 import {ar} from '@/i18n/ar';
 
-const widths = [0, 6, 8, 10, 12, 16, 20, 24, 32, 40];
 const sectionNames: Record<ReportSection, string> = {
   header: ar.reportSection_header,
   metadata: ar.reportSection_metadata,
@@ -21,6 +21,162 @@ const sectionNames: Record<ReportSection, string> = {
   signatures: ar.reportSection_signatures,
   footer: ar.reportSection_footer,
 };
+const autoWidth = 12; // the starting point when an automatic column is first resized, in characters
+const pxPerChar = 8;
+
+// The report's columns laid out like a spreadsheet: tick a heading to show or hide it, drag its edge (or use the
+// arrow keys on it) to change the width, and move it with the arrows. Sample rows show the result immediately.
+function ColumnSheet({
+  base,
+  columns,
+  setting,
+  onToggle,
+  onWidth,
+  onMove,
+}: {
+  base: ReportDocument;
+  columns: string[];
+  setting: (name: string) => ReportLayout['columns'][number];
+  onToggle: (name: string) => void;
+  onWidth: (name: string, width: number) => void;
+  onMove: (index: number, step: number) => void;
+}) {
+  // While dragging, the width lives here and is saved once on release, so the preview below is not rebuilt per pixel.
+  const [drag, setDrag] = useState<{name: string; width: number} | null>(null);
+  const widthOf = (name: string) => (drag?.name === name ? drag.width : setting(name).width);
+  const sample = (name: string) => {
+    const table = base.tables.find(t => t.columns.includes(name));
+    const i = table?.columns.indexOf(name) ?? -1;
+    return table ? table.rows.slice(0, 3).map(r => r[i]) : [];
+  };
+  const rows = Math.max(0, ...columns.map(c => sample(c).length));
+  function startResize(e: ReactPointerEvent<HTMLSpanElement>, name: string) {
+    e.preventDefault();
+    const startX = e.clientX,
+      start = setting(name).width || autoWidth;
+    let current = start;
+    const target = e.currentTarget;
+    target.setPointerCapture(e.pointerId);
+    const moveTo = (ev: PointerEvent) => {
+      // Right-to-left: the edge sits on the left, so dragging left widens the column.
+      current = clampWidth(start + Math.round((startX - ev.clientX) / pxPerChar));
+      setDrag({name, width: current});
+    };
+    const end = () => {
+      target.removeEventListener('pointermove', moveTo);
+      target.removeEventListener('pointerup', end);
+      target.removeEventListener('pointercancel', end);
+      setDrag(null);
+      if (current !== setting(name).width) onWidth(name, current);
+    };
+    target.addEventListener('pointermove', moveTo);
+    target.addEventListener('pointerup', end);
+    target.addEventListener('pointercancel', end);
+  }
+  function resizeKey(e: KeyboardEvent<HTMLSpanElement>, name: string) {
+    const w = setting(name).width || autoWidth;
+    const next =
+      e.key === 'ArrowLeft'
+        ? clampWidth(w + 2)
+        : e.key === 'ArrowRight'
+          ? clampWidth(w - 2)
+          : e.key === 'Delete' || e.key === 'Backspace' || e.key === 'Home'
+            ? 0
+            : null;
+    if (next === null) return;
+    e.preventDefault();
+    onWidth(name, next);
+  }
+  return (
+    <div
+      className="overflow-x-auto rounded-xl border border-border"
+      role="region"
+      aria-label={ar.reportColumnsTitle}
+      tabIndex={0}
+    >
+      <table className="border-collapse text-right text-xs" style={{tableLayout: 'fixed'}}>
+        <thead>
+          <tr>
+            {columns.map((name, i) => {
+              const c = setting(name),
+                w = widthOf(name);
+              return (
+                <th
+                  key={name}
+                  scope="col"
+                  style={{width: w ? `${w}ch` : '9rem', minWidth: w ? `${w}ch` : '9rem'}}
+                  className={`relative border-b border-l border-border p-2 align-top font-normal ${c.hidden ? 'bg-muted/60' : 'bg-primary/5'}`}
+                >
+                  <label className="flex min-h-9 cursor-pointer items-start gap-1.5 text-[13px] font-semibold leading-5">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 shrink-0"
+                      checked={!c.hidden}
+                      onChange={() => onToggle(name)}
+                    />
+                    <span className={c.hidden ? 'text-muted-foreground line-through' : ''}>{name}</span>
+                  </label>
+                  <div className="mt-1 flex items-center justify-between gap-1">
+                    <button
+                      type="button"
+                      className="grid size-7 place-items-center rounded-md border border-border bg-card disabled:opacity-30"
+                      aria-label={`${ar.reportMoveUp}: ${name}`}
+                      disabled={i === 0}
+                      onClick={() => onMove(i, -1)}
+                    >
+                      <ChevronRight className="size-3.5" />
+                    </button>
+                    <span className="text-[11px] text-muted-foreground">{w ? `${w} حرف` : ar.reportWidthAuto}</span>
+                    <button
+                      type="button"
+                      className="grid size-7 place-items-center rounded-md border border-border bg-card disabled:opacity-30"
+                      aria-label={`${ar.reportMoveDown}: ${name}`}
+                      disabled={i === columns.length - 1}
+                      onClick={() => onMove(i, 1)}
+                    >
+                      <ChevronLeft className="size-3.5" />
+                    </button>
+                  </div>
+                  <span
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label={`${ar.reportColumnWidth}: ${name}`}
+                    aria-valuemin={0}
+                    aria-valuemax={60}
+                    aria-valuenow={w}
+                    aria-valuetext={w ? `${w} حرف` : ar.reportWidthAuto}
+                    tabIndex={0}
+                    title={ar.reportResizeHint}
+                    onPointerDown={e => startResize(e, name)}
+                    onKeyDown={e => resizeKey(e, name)}
+                    onDoubleClick={() => onWidth(name, 0)}
+                    className="absolute inset-y-0 left-0 w-2 -translate-x-1 cursor-col-resize touch-none hover:bg-primary/40 focus-visible:bg-primary/60 focus-visible:outline-none"
+                  />
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({length: rows}, (_, r) => (
+            <tr key={r}>
+              {columns.map(name => (
+                <td
+                  key={name}
+                  className={`truncate border-b border-l border-border px-2 py-1.5 ${setting(name).hidden ? 'bg-muted/60 text-muted-foreground/60' : ''}`}
+                >
+                  {sample(name)[r] === undefined ? '' : displayReportCell(sample(name)[r] ?? null)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+const clampWidth = (w: number) => Math.min(60, Math.max(4, w));
+
 const toggle = (list: string[], value: string) =>
   list.includes(value) ? list.filter(v => v !== value) : [...list, value];
 
@@ -94,7 +250,7 @@ export function ReportCustomizer({
   };
   const tables = [...new Set(base.tables.map(t => baseTableTitle(t.title)))];
   return (
-    <details className="report-controls panel group">
+    <details className="report-controls panel group min-w-0">
       <summary className="flex min-h-14 cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-5 py-3">
         <span className="flex items-center gap-2 font-bold">
           <SlidersHorizontal className="size-4" />
@@ -165,58 +321,17 @@ export function ReportCustomizer({
           onToggle={v => onChange({...layout, hiddenSections: toggle(layout.hiddenSections, v) as ReportSection[]})}
         />
         {ordered.length > 0 && (
-          <fieldset>
+          <fieldset className="min-w-0">
             <legend className="mb-1 text-sm font-bold">{ar.reportColumnsTitle}</legend>
             <p className="mb-3 text-xs text-muted-foreground">{ar.reportColumnsHint}</p>
-            <ol className="divide-y divide-border rounded-xl border border-border">
-              {ordered.map((name, i) => {
-                const c = setting(name);
-                return (
-                  <li key={name} className="flex items-center gap-2 px-3 py-2">
-                    <label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={!c.hidden}
-                        onChange={() => saveColumns(ordered, s => (s.name === name ? {...s, hidden: !s.hidden} : s))}
-                      />
-                      <span className={c.hidden ? 'text-muted-foreground line-through' : ''}>{name}</span>
-                    </label>
-                    <select
-                      className="control !min-h-10 !w-[4.5rem] shrink-0 !px-2"
-                      aria-label={`${ar.reportColumnWidth}: ${name}`}
-                      value={c.width}
-                      onChange={e =>
-                        saveColumns(ordered, s => (s.name === name ? {...s, width: Number(e.target.value)} : s))
-                      }
-                    >
-                      {widths.map(w => (
-                        <option key={w} value={w}>
-                          {w || ar.reportWidthAuto}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      className="grid size-9 shrink-0 place-items-center rounded-lg border border-border disabled:opacity-40"
-                      aria-label={`${ar.reportMoveUp}: ${name}`}
-                      disabled={i === 0}
-                      onClick={() => move(i, -1)}
-                    >
-                      <ArrowUp className="size-4" />
-                    </button>
-                    <button
-                      type="button"
-                      className="grid size-9 shrink-0 place-items-center rounded-lg border border-border disabled:opacity-40"
-                      aria-label={`${ar.reportMoveDown}: ${name}`}
-                      disabled={i === ordered.length - 1}
-                      onClick={() => move(i, 1)}
-                    >
-                      <ArrowDown className="size-4" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
+            <ColumnSheet
+              base={base}
+              columns={ordered}
+              setting={setting}
+              onToggle={name => saveColumns(ordered, s => (s.name === name ? {...s, hidden: !s.hidden} : s))}
+              onWidth={(name, width) => saveColumns(ordered, s => (s.name === name ? {...s, width} : s))}
+              onMove={move}
+            />
           </fieldset>
         )}
         {tables.length > 1 && (

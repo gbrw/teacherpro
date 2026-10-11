@@ -112,7 +112,28 @@ test('each report kind keeps its own saved customization: columns, order, width 
   await page.getByText('تخصيص التقرير').click();
   await page.getByRole('checkbox', {name: 'حالة الالتحاق'}).uncheck();
   await page.getByRole('button', {name: 'تقديم العمود: اسم الطالب'}).click();
-  await page.getByRole('combobox', {name: 'عرض العمود: اسم الطالب'}).selectOption('32');
+  // Like a spreadsheet: the column edge widens with the keyboard (or by dragging); from automatic it starts at 12.
+  const edge = page.getByRole('separator', {name: 'عرض العمود: اسم الطالب'});
+  await edge.focus();
+  await edge.press('ArrowLeft');
+  await expect(edge).toHaveAttribute('aria-valuenow', '14');
+  for (let i = 0; i < 9; i++) await edge.press('ArrowLeft');
+  await expect(edge).toHaveAttribute('aria-valuenow', '32');
+  // Dragging the edge to the left widens the column further.
+  const box = (await edge.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - 40, box.y + box.height / 2, {steps: 5});
+  await page.mouse.up();
+  await expect(edge).toHaveAttribute('aria-valuenow', '37');
+  await edge.press('ArrowRight');
+  await edge.press('ArrowRight');
+  await edge.press('ArrowRight');
+  await expect(edge).toHaveAttribute('aria-valuenow', '31');
+  await edge.press('ArrowLeft');
+  await expect(edge).toHaveAttribute('aria-valuenow', '33');
+  await edge.press('ArrowRight');
+  await edge.press('ArrowLeft');
   await page.getByRole('checkbox', {name: 'الملاحظات التوضيحية'}).uncheck();
   await page.getByLabel('عنوان التقرير').fill('كشف الصف الأول');
   await expect(page.getByText('تغييرات غير محفوظة')).toBeVisible();
@@ -126,7 +147,7 @@ test('each report kind keeps its own saved customization: columns, order, width 
   await page.reload();
   await expect(page.getByRole('heading', {name: 'كشف الصف الأول'})).toBeVisible();
   await expect(table.locator('thead th').first()).toHaveText('اسم الطالب');
-  await expect(table.locator('thead th').first()).toHaveAttribute('style', /width: 32ch/);
+  await expect(table.locator('thead th').first()).toHaveAttribute('style', /width: 33ch/);
   await expect(page.locator('#report-print .report-notes')).toHaveCount(0);
   const csvWait = page.waitForEvent('download');
   await page.getByRole('button', {name: 'تصدير CSV'}).click();

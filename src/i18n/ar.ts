@@ -603,7 +603,9 @@ export const ar = {
   reportDensityRelaxed: 'مريح',
   reportSectionsTitle: 'أجزاء التقرير',
   reportColumnsTitle: 'الأعمدة',
-  reportColumnsHint: 'أخفِ العمود أو غيّر ترتيبه وعرضه. العرض بعدد الحروف.',
+  reportColumnsHint:
+    'مثل Excel: أشّر على رأس العمود لإظهاره أو إخفائه، اسحب حافته لتغيير العرض، وحرّكه بالأسهم. الصفوف تحته معاينة.',
+  reportResizeHint: 'اسحب لتغيير العرض، أو انقر مرتين للعرض التلقائي',
   reportColumnWidth: 'عرض العمود',
   reportWidthAuto: 'تلقائي',
   reportMoveUp: 'تقديم العمود',

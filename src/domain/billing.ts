@@ -10,6 +10,7 @@ export const featureKeys = [
   'offline_mode',
   'backup_export',
   'advanced_analytics',
+  'exam_designer',
 ] as const;
 export type FeatureKey = (typeof featureKeys)[number];
 export const limitKeys = ['max_students', 'max_classes', 'max_academic_years'] as const;
@@ -30,6 +31,7 @@ export const featureNames: Record<FeatureKey, string> = {
   offline_mode: 'العمل دون إنترنت',
   backup_export: 'تصدير نسخة احتياطية',
   advanced_analytics: 'الإحصائيات المتقدمة',
+  exam_designer: 'تصميم الأسئلة الامتحانية',
 };
 export const limitNames: Record<LimitKey, string> = {
   max_students: 'الطلاب',

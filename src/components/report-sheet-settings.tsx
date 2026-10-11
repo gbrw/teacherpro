@@ -13,7 +13,7 @@ const positionNames = {right: ar.reportZoneRight, center: ar.reportZoneCenter, l
 
 // Resizes a chosen image in the browser so the logo stays small enough to live inside the saved template.
 // The file is read as a data URL: the page's Content-Security-Policy allows data: images but not blob: ones.
-async function shrinkLogo(file: File): Promise<string> {
+export async function shrinkLogo(file: File): Promise<string> {
   if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 5_000_000) throw new Error('LOGO_TYPE');
   const url = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();

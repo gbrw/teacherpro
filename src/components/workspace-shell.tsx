@@ -9,6 +9,7 @@ import {
   ClipboardList,
   CalendarCheck,
   FileText,
+  FilePenLine,
   CreditCard,
   Settings,
   ArrowUpFromLine,
@@ -30,6 +31,7 @@ type Tab =
   | 'grades'
   | 'attendance'
   | 'reports'
+  | 'exams'
   | 'academic'
   | 'promotion'
   | 'subscription'
@@ -45,6 +47,7 @@ const groups: {title: string; items: Item[]}[] = [
       {tab: 'grades', label: ar.grades, icon: ClipboardList},
       {tab: 'attendance', label: ar.attendance, icon: CalendarCheck},
       {tab: 'reports', label: ar.reports, icon: FileText},
+      {tab: 'exams', label: ar.exams, icon: FilePenLine},
     ],
   },
   {
@@ -71,6 +74,7 @@ const paths: Record<Tab, string> = {
   grades: '/grades',
   attendance: '/attendance',
   reports: '/reports',
+  exams: '/exams',
   academic: '/academic',
   promotion: '/promotion',
   subscription: '/subscription',

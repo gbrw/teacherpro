@@ -43,6 +43,7 @@ export const tiers: Tier[] = [
       backup_export: true,
       advanced_reports: true,
       academic_rollover: true,
+      exam_designer: true,
     },
     limits: {max_students: 400, max_classes: 15, max_academic_years: 5},
   },
@@ -77,6 +78,7 @@ export const featureDescriptions: Record<FeatureKey, string> = {
   advanced_reports: 'تقارير الطالب والنتائج والشهري والسنوي والكشف الرسمي',
   academic_rollover: 'ترحيل الطلاب للسنة الجديدة',
   advanced_analytics: 'الإحصائيات المتقدمة وتقرير النجاح والرسوب',
+  exam_designer: 'تصميم أوراق الأسئلة الامتحانية وطباعتها',
 };
 export const tierFeatureOrder: FeatureKey[] = [
   'export_pdf',
@@ -85,6 +87,7 @@ export const tierFeatureOrder: FeatureKey[] = [
   'backup_export',
   'advanced_reports',
   'academic_rollover',
+  'exam_designer',
   'advanced_analytics',
 ];
 

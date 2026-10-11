@@ -13,8 +13,8 @@ test('Arabic landing page is RTL and fits viewport', async ({page}) => {
   await page.getByRole('radio', {name: /^سنة/}).click();
   await expect(plans.first()).toContainText('٤٠٬٠٠٠');
   await expect(plans.first()).toContainText('توفير ٣٣%');
-  await expect(plans.nth(2).getByLabel('متاح')).toHaveCount(7);
-  await expect(plans.first().getByLabel('غير متاح')).toHaveCount(3);
+  await expect(plans.nth(2).getByLabel('متاح')).toHaveCount(8);
+  await expect(plans.first().getByLabel('غير متاح')).toHaveCount(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole('link', {name: /ابدأ تجربتك المجانية · 3 أشهر/}).click();
   await expect(page).toHaveURL(/register/);

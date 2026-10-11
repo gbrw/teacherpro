@@ -95,6 +95,14 @@ export async function erasureSuite(db) {
     await db.query('SELECT private.report_template_save($1::jsonb)', [
       JSON.stringify({workspaceId: wid, kind: 'grades', template: {teacher: 'Private Teacher Name'}}),
     ]);
+    await db.query('SELECT private.exam_save($1::jsonb)', [
+      JSON.stringify({
+        action: 'create',
+        workspaceId: wid,
+        title: 'Private exam',
+        document: {header: {right: 'Private School'}},
+      }),
+    ]);
     await as(operator);
     await reject(
       {action: 'workspace.erase', targetId: wid, baseVersion: await version(wid), confirmName: 'Private WS'},
@@ -133,8 +141,9 @@ export async function erasureSuite(db) {
       (await db.query('SELECT count(*)::int n FROM report_templates WHERE workspace_id=$1', [wid])).rows[0].n,
       0
     );
+    assert.equal((await db.query('SELECT count(*)::int n FROM exams WHERE workspace_id=$1', [wid])).rows[0].n, 0);
     pass(
-      'student identity, notes, workspace and owner names are anonymized, report templates removed; the action is audited'
+      'student identity, notes, workspace and owner names are anonymized, report templates and exams removed; the action is audited'
     );
     await as(owner);
     assert.equal((await db.query('SELECT private.student_snapshot($1) s', [wid])).rows[0].s, null);

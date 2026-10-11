@@ -10,6 +10,7 @@ for (const route of [
   '/demo/attendance',
   '/demo/promotion',
   '/demo/reports',
+  '/demo/exams',
   '/demo/subscription',
   '/demo/admin',
   '/offline-shell.html',

@@ -36,6 +36,7 @@ export async function billingSuite(db) {
       'offline_mode',
       'backup_export',
       'advanced_analytics',
+      'exam_designer',
     ].map(k => [k, k !== 'backup_export'])
   );
   const plan = {

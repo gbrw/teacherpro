@@ -5,11 +5,18 @@ const PAGE = {portrait: {w: 794, h: 1123}, landscape: {w: 1123, h: 794}}; // A4 
 const MARGIN = 40; // ≈ 10.5 mm
 const MAX_PIXELS = 14_000_000; // stay below the iOS canvas limit
 
-export async function reportToPdf(source: HTMLElement, orientation: 'portrait' | 'landscape'): Promise<Blob> {
+// Reports use the default margin and break below rows and blocks. A source that already draws its own page (an exam
+// paper) passes margin 0 and its own break points.
+export async function reportToPdf(
+  source: HTMLElement,
+  orientation: 'portrait' | 'landscape',
+  options: {margin?: number; cuts?: string} = {}
+): Promise<Blob> {
   const {toCanvas} = await import('html-to-image');
   const page = PAGE[orientation];
-  const width = page.w - MARGIN * 2;
-  const contentHeight = page.h - MARGIN * 2;
+  const margin = options.margin ?? MARGIN;
+  const width = page.w - margin * 2;
+  const contentHeight = page.h - margin * 2;
   // Lay the report out at paper width, light colors, off screen, so phones produce the same pages as computers.
   const host = document.createElement('div');
   host.setAttribute('dir', 'rtl');
@@ -22,7 +29,7 @@ export async function reportToPdf(source: HTMLElement, orientation: 'portrait' |
     const top = host.getBoundingClientRect().top;
     const height = Math.ceil(host.scrollHeight);
     // Page breaks fall below whole rows and blocks, never through the middle of a line.
-    const cuts = [...host.querySelectorAll('tr, h2, h3, p, dl, .report-metadata, .report-signatures')]
+    const cuts = [...host.querySelectorAll(options.cuts ?? 'tr, h2, h3, p, dl, .report-metadata, .report-signatures')]
       .map(el => Math.ceil(el.getBoundingClientRect().bottom - top))
       .filter(y => y > 0 && y <= height)
       .sort((a, b) => a - b);
@@ -58,7 +65,7 @@ export async function reportToPdf(source: HTMLElement, orientation: 'portrait' |
       pages.push(new Uint8Array(await blob.arrayBuffer()));
       sizes.push([part.width, part.height]);
     }
-    return writePdf(pages, sizes, slices, page, width);
+    return writePdf(pages, sizes, slices, page, width, margin);
   } finally {
     host.remove();
   }
@@ -70,7 +77,8 @@ function writePdf(
   pixels: [number, number][],
   slices: [number, number][],
   page: {w: number; h: number},
-  width: number
+  width: number,
+  margin: number
 ): Blob {
   const pt = 0.75; // CSS px → PDF points
   const encoder = new TextEncoder();
@@ -98,8 +106,8 @@ function writePdf(
     const [pageId, contentId, imageId] = [3 + i * 3, 4 + i * 3, 5 + i * 3];
     const w = width * pt;
     const h = (slices[i][1] - slices[i][0]) * pt;
-    const x = MARGIN * pt;
-    const y = page.h * pt - MARGIN * pt - h;
+    const x = margin * pt;
+    const y = page.h * pt - margin * pt - h;
     object(pageId, () =>
       push(
         `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${(page.w * pt).toFixed(2)} ${(page.h * pt).toFixed(2)}] /Resources << /XObject << /Im${i} ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>`

@@ -149,10 +149,16 @@ export function createDemoAdmin(): AdminDemoData {
         id: id(40),
         version: 1,
         workspaceName: 'مساحة مريم',
+        schoolName: 'مدرسة الأمل',
+        ownerName: 'مريم علي',
+        ownerEmail: 'maryam@example.com',
         planName: 'أساسية تجريبية',
         amountIqd: 10000,
+        paymentMethod: 'zain_cash',
+        paymentReference: 'ZC-2026-0920',
+        recordedBy: 'مشرف تجريبي',
         status: 'verified',
-        environment: 'test',
+        environment: 'manual',
         createdAt: '2026-09-20T08:00:00Z',
         verifiedAt: '2026-09-20T08:01:00Z',
       },
@@ -185,6 +191,7 @@ export function demoAdminSnapshot(
     'key',
     'action',
     'reason',
+    'paymentReference',
   ];
   const filtered = rows
     .filter(r =>
@@ -365,6 +372,32 @@ export function mutateDemoAdmin(data: AdminDemoData, cmd: AdminCommand, now: str
     });
     workspace.version++;
     after = {...r, amountIqd: plan.priceIqd, paymentMethod: cmd.paymentMethod, paymentReference: cmd.paymentReference};
+    targetType = 'subscription';
+    next.payments.unshift({
+      id: crypto.randomUUID(),
+      version: 1,
+      workspaceName: r.workspaceName,
+      schoolName: r.schoolName,
+      ownerName: r.ownerName,
+      ownerEmail: r.ownerEmail,
+      planName: plan.name,
+      amountIqd: plan.priceIqd!,
+      paymentMethod: cmd.paymentMethod,
+      paymentReference: cmd.paymentReference,
+      recordedBy: next.identity.roleName,
+      environment: 'manual',
+      status: 'verified',
+      createdAt: now,
+      verifiedAt: now,
+    });
+  } else if (cmd.action === 'subscription.cancel') {
+    const r = target(next.subscriptions);
+    if (!['active', 'trialing'].includes(r.status) || Date.parse(r.endsAt) <= Date.parse(now))
+      throw new AcademicError('INVALID_TRANSITION');
+    r.status = 'expired';
+    r.version++;
+    next.workspaces.find(w => w.id === r.workspaceId)!.version++;
+    after = r;
     targetType = 'subscription';
   } else {
     const r = target(next.flags);

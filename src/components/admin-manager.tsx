@@ -15,6 +15,13 @@ import {
   UserX,
   Ban,
   Mail,
+  LayoutDashboard,
+  Tags,
+  CreditCard,
+  Receipt,
+  History,
+  ToggleRight,
+  Info,
   type LucideIcon,
 } from 'lucide-react';
 import {Brand} from './brand';
@@ -39,6 +46,7 @@ import {
   type AdminUser,
   type AdminWorkspace,
   type AdminSubscription,
+  type AdminPayment,
 } from '@/domain/admin';
 import {featureKeys, featureNames, limitKeys, limitNames, type FeatureKey, type LimitKey} from '@/domain/billing';
 import {ar} from '@/i18n/ar';
@@ -163,6 +171,7 @@ function AdminEditor({
     else if (editor.action === 'workspace.erase') raw = {...base, ...target, action: editor.action, confirmName};
     else if (editor.action === 'subscription.activate')
       raw = {...base, ...target, action: editor.action, planId, paymentMethod: method, paymentReference: reference};
+    else if (editor.action === 'subscription.cancel') raw = {...base, ...target, action: editor.action};
     else if (editor.action === 'flag.update')
       raw = {...base, ...target, action: editor.action, enabled: !(editor.row as AdminFlag).enabled};
     else
@@ -183,6 +192,7 @@ function AdminEditor({
     setError('');
     await onSubmit(parsed.data);
   }
+  const activeRow = (editor.row as AdminUser | AdminWorkspace | null)?.status === 'active';
   const title =
     editor.action === 'plan.create'
       ? a.createPlan
@@ -190,15 +200,21 @@ function AdminEditor({
         ? a.extend
         : editor.action === 'subscription.activate'
           ? a.activate
-          : editor.action === 'workspace.erase'
-            ? a.erase
-            : editor.action === 'flag.update'
-              ? a.flags[(editor.row as AdminFlag).key]
-              : isPlan
-                ? a.edit
-                : (editor.row as AdminUser | AdminWorkspace)?.status === 'active'
-                  ? a.suspend
-                  : a.restore;
+          : editor.action === 'subscription.cancel'
+            ? a.cancelSubscription
+            : editor.action === 'workspace.erase'
+              ? a.erase
+              : editor.action === 'flag.update'
+                ? `${(editor.row as AdminFlag).enabled ? a.turnOff : a.turnOn}: ${a.flags[(editor.row as AdminFlag).key]}`
+                : isPlan
+                  ? a.edit
+                  : editor.action === 'user.status'
+                    ? activeRow
+                      ? a.suspendUser
+                      : a.restoreUser
+                    : activeRow
+                      ? a.suspendSchool
+                      : a.restoreSchool;
   return (
     <dialog
       ref={dialog}
@@ -207,7 +223,7 @@ function AdminEditor({
         if (busy) e.preventDefault();
         else onClose();
       }}
-      className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-0 text-foreground backdrop:bg-black/45"
+      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/45"
     >
       <form onSubmit={submit} className="space-y-5 p-5 sm:p-7">
         <div className="flex items-center justify-between gap-3">
@@ -216,7 +232,10 @@ function AdminEditor({
             <X className="size-4" />
           </button>
         </div>
-        <p className="rounded-xl bg-muted p-4 text-sm leading-7">
+        {editor.row && !isPlan && <TargetSummary action={editor.action} row={editor.row} />}
+        <p
+          className={`rounded-xl p-4 text-sm leading-7 ${['workspace.erase', 'subscription.cancel'].includes(editor.action) ? 'bg-red-500/8 text-red-800 dark:text-red-200' : 'bg-muted'}`}
+        >
           {isTrial
             ? a.trialHint
             : isPlan
@@ -225,11 +244,13 @@ function AdminEditor({
                 ? a.extensionHint
                 : editor.action === 'subscription.activate'
                   ? a.activateHint
-                  : editor.action === 'workspace.erase'
-                    ? a.eraseHint
-                    : editor.action === 'flag.update'
-                      ? a.flagsHint
-                      : a.suspensionHint}
+                  : editor.action === 'subscription.cancel'
+                    ? a.cancelHint
+                    : editor.action === 'workspace.erase'
+                      ? a.eraseHint
+                      : editor.action === 'flag.update'
+                        ? `${a.flagDescriptions[(editor.row as AdminFlag).key]} ${a.flagsHint}`
+                        : a.suspensionHint}
         </p>
         {isPlan && (
           <>
@@ -258,7 +279,7 @@ function AdminEditor({
               </label>
               {isTrial ? (
                 <p className="rounded-xl bg-muted p-4 text-sm">
-                  التجربة الأولى: 3 أشهر تقويمية ثابتة من إنشاء المساحة.
+                  التجربة الأولى: 3 أشهر تقويمية ثابتة من تسجيل المدرسة.
                 </p>
               ) : (
                 <>
@@ -342,10 +363,6 @@ function AdminEditor({
         )}
         {editor.action === 'subscription.activate' && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <p className="text-sm sm:col-span-2">
-              {(editor.row as AdminSubscription).workspaceName} ·{' '}
-              <bdi dir="ltr">{(editor.row as AdminSubscription).workspaceId}</bdi>
-            </p>
             <label className="field sm:col-span-2">
               <span>{a.plan}</span>
               <select className={field} value={planId} onChange={e => setPlanId(e.target.value)} required>
@@ -408,11 +425,16 @@ function AdminEditor({
             className={field}
             value={reason}
             onChange={e => setReason(e.target.value)}
+            placeholder={a.reasonPlaceholder}
+            aria-describedby="admin-reason-hint"
             minLength={5}
             maxLength={500}
             required
-            rows={3}
+            rows={2}
           />
+          <small id="admin-reason-hint" className="text-xs text-muted-foreground">
+            {a.reasonHint}
+          </small>
         </label>
         <label className="flex min-h-11 items-center gap-3 text-sm">
           <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} required />
@@ -443,7 +465,6 @@ const columns: Partial<Record<AdminTab, [string, string][]>> = {
     ['createdAt', a.createdAt],
   ],
   workspaces: [
-    ['name', a.workspace],
     ['schoolName', a.school],
     ['owner', a.teacher],
     ['status', a.status],
@@ -453,7 +474,6 @@ const columns: Partial<Record<AdminTab, [string, string][]>> = {
   ],
   plans: [
     ['name', a.name],
-    ['code', a.code],
     ['priceIqd', a.price],
     ['periodMonths', a.period],
     ['published', a.published],
@@ -466,23 +486,22 @@ const columns: Partial<Record<AdminTab, [string, string][]>> = {
     ['remaining', a.endsAt],
   ],
   payments: [
-    ['workspaceName', a.workspace],
+    ['owner', a.teacher],
+    ['school', a.school],
     ['planName', a.plan],
     ['amountIqd', a.amount],
-    ['environment', a.environment],
-    ['status', a.status],
+    ['method', a.method],
     ['createdAt', a.createdAt],
   ],
   audit: [
-    ['actorName', a.actor],
+    ['createdAt', a.createdAt],
     ['action', a.action],
     ['reason', a.reason],
-    ['createdAt', a.createdAt],
+    ['actorName', a.actor],
   ],
   flags: [
-    ['key', a.name],
+    ['key', a.service],
     ['enabled', a.status],
-    ['version', a.version],
   ],
 };
 const badgeTone: Record<string, string> = {
@@ -493,12 +512,12 @@ const badgeTone: Record<string, string> = {
   suspended: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
   past_due: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
 };
-function StatusBadge({status}: {status: string}) {
+function StatusBadge({status, label}: {status: string; label?: string}) {
   return (
     <span
       className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${badgeTone[status] ?? 'bg-muted text-muted-foreground'}`}
     >
-      {statuses[status] ?? status}
+      {label ?? statuses[status] ?? status}
     </span>
   );
 }
@@ -519,6 +538,8 @@ function Person({name, email}: {name?: string; email?: string | null}) {
     </span>
   );
 }
+const live = (row: AdminSubscription) =>
+  ['active', 'trialing'].includes(row.status) && Date.parse(row.endsAt) > Date.now();
 const daysUntil = (value: string) => Math.ceil((Date.parse(value) - Date.now()) / 86400000);
 function Remaining({endsAt}: {endsAt: string}) {
   const days = daysUntil(endsAt);
@@ -543,12 +564,42 @@ function cell(row: AdminRow, key: string) {
     const r = row as AdminSubscription;
     return (
       <span className="block min-w-32">
-        <bdi className="block">{r.schoolName || '—'}</bdi>
-        <bdi className="block text-xs text-muted-foreground">{r.workspaceName}</bdi>
+        <bdi className="block">{r.schoolName || r.workspaceName || '—'}</bdi>
       </span>
     );
   }
   if (key === 'remaining') return <Remaining endsAt={(row as AdminSubscription).endsAt} />;
+  if (key === 'method') {
+    const r = row as AdminPayment;
+    return (
+      <span className="block">
+        {r.paymentMethod ? a.paymentMethods[r.paymentMethod] : '—'}
+        {r.paymentReference && (
+          <bdi dir="ltr" className="block text-xs text-muted-foreground">
+            {r.paymentReference}
+          </bdi>
+        )}
+      </span>
+    );
+  }
+  if (key === 'key') {
+    const r = row as AdminFlag;
+    return (
+      <span className="block max-w-md">
+        <b className="block">{a.flags[r.key]}</b>
+        <span className="mt-0.5 block text-xs leading-6 text-muted-foreground">{a.flagDescriptions[r.key]}</span>
+      </span>
+    );
+  }
+  if (key === 'enabled')
+    return <StatusBadge status={(row as AdminFlag).enabled ? 'active' : 'suspended'} label={display(row, key)} />;
+  if (key === 'published')
+    return (
+      <StatusBadge
+        status={(row as AdminPlan).published ? 'active' : 'archived'}
+        label={(row as AdminPlan).published ? a.shown : a.hidden}
+      />
+    );
   if (key === 'status') return <StatusBadge status={String(Reflect.get(row, key))} />;
   return <bdi>{display(row, key)}</bdi>;
 }
@@ -556,6 +607,9 @@ function display(row: AdminRow, key: string) {
   const value = Reflect.get(row, key);
   if (value === null || value === undefined) return '—';
   if (typeof value === 'boolean') return value ? a.enabled : a.disabled;
+  if (key === 'priceIqd' || key === 'amountIqd') return `${number(Number(value))} ${a.iqd}`;
+  if (key === 'periodMonths') return periodLabels[Number(value) as keyof typeof periodLabels] ?? number(Number(value));
+  if (key === 'action') return a.actionNames[String(value)] ?? String(value);
   if (typeof value === 'number') return number(value);
   if (['createdAt', 'endsAt'].includes(key)) return date(String(value));
   if (key === 'workspaceId') return String(value).slice(0, 8);
@@ -681,48 +735,70 @@ export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoD
       setBusy(false);
     }
   }
-  const canAction = (row: AdminRow) =>
-    (state.tab === 'users' &&
-      allowed('users.suspend') &&
-      !(row as AdminUser).centralAdmin &&
-      (row as AdminUser).id !== state.identity.actorId &&
-      ['active', 'suspended'].includes((row as AdminUser).status)) ||
-    (state.tab === 'workspaces' &&
-      allowed('workspaces.suspend') &&
-      ['active', 'suspended'].includes((row as AdminWorkspace).status)) ||
-    (state.tab === 'plans' && allowed('plans.write')) ||
-    (state.tab === 'subscriptions' &&
-      allowed('trials.extend') &&
-      (row as AdminSubscription).planCode === 'trial' &&
-      ['trialing', 'expired'].includes((row as AdminSubscription).status)) ||
-    (state.tab === 'flags' && allowed('flags.write')) ||
-    state.tab === 'audit';
-  function rowAction(row: AdminRow) {
-    if (state.tab === 'audit') {
-      setAudit(row as AdminAudit);
-      return;
-    }
-    if (state.tab === 'plans') open((row as AdminPlan).code === 'trial' ? 'trial.configure' : 'plan.update', row);
-    else if (state.tab === 'subscriptions') open('trial.extend', row);
-    else if (state.tab === 'flags') open('flag.update', row);
-    else open(state.tab === 'users' ? 'user.status' : 'workspace.status', row);
+  // Every button a row offers, with a label that says exactly what it does.
+  function rowButtons(row: AdminRow): {label: string; run: () => void; tone?: 'primary' | 'danger'}[] {
+    const buttons: {label: string; run: () => void; tone?: 'primary' | 'danger'}[] = [];
+    if (state.tab === 'users') {
+      const r = row as AdminUser;
+      if (
+        allowed('users.suspend') &&
+        !r.centralAdmin &&
+        r.id !== state.identity.actorId &&
+        ['active', 'suspended'].includes(r.status)
+      )
+        buttons.push({
+          label: r.status === 'active' ? a.suspendUser : a.restoreUser,
+          run: () => open('user.status', row),
+          tone: r.status === 'active' ? 'danger' : undefined,
+        });
+    } else if (state.tab === 'workspaces') {
+      const r = row as AdminWorkspace;
+      if (allowed('workspaces.suspend') && ['active', 'suspended'].includes(r.status))
+        buttons.push({
+          label: r.status === 'active' ? a.suspendSchool : a.restoreSchool,
+          run: () => open('workspace.status', row),
+        });
+      if (allowed('workspaces.erase') && r.status === 'suspended')
+        buttons.push({label: a.erase, run: () => open('workspace.erase', row), tone: 'danger'});
+    } else if (state.tab === 'subscriptions') {
+      const r = row as AdminSubscription;
+      if (allowed('subscriptions.activate'))
+        buttons.push({label: a.activate, run: () => openActivation(row), tone: 'primary'});
+      if (allowed('trials.extend') && r.planCode === 'trial' && ['trialing', 'expired'].includes(r.status))
+        buttons.push({label: a.extend, run: () => open('trial.extend', row)});
+      if (allowed('subscriptions.activate') && live(r))
+        buttons.push({label: a.cancelSubscription, run: () => open('subscription.cancel', row), tone: 'danger'});
+    } else if (state.tab === 'plans') {
+      buttons.push({label: a.planDetails, run: () => setDetails(row as AdminPlan)});
+      if (allowed('plans.write'))
+        buttons.push({
+          label: a.edit,
+          run: () => open((row as AdminPlan).code === 'trial' ? 'trial.configure' : 'plan.update', row),
+        });
+    } else if (state.tab === 'flags') {
+      if (allowed('flags.write'))
+        buttons.push({
+          label: (row as AdminFlag).enabled ? a.turnOff : a.turnOn,
+          run: () => open('flag.update', row),
+          tone: (row as AdminFlag).enabled ? 'danger' : 'primary',
+        });
+    } else if (state.tab === 'audit') buttons.push({label: a.details, run: () => setAudit(row as AdminAudit)});
+    return buttons;
   }
-  const actionName = (row: AdminRow) =>
-    state.tab === 'audit'
-      ? a.details
-      : state.tab === 'subscriptions'
-        ? a.extend
-        : state.tab === 'plans' || state.tab === 'flags'
-          ? a.edit
-          : ['active'].includes((row as AdminUser | AdminWorkspace).status)
-            ? a.suspend
-            : a.restore;
+  const tabs = adminTabs.filter(t => state.identity.permissions.includes(tabPermission[t]));
+  const hint = state.tab === 'overview' ? a.overviewIntro : a.tabHints[state.tab];
   return (
     <div className="min-h-screen">
       <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-9">
-          <Brand />
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8">
           <div className="flex items-center gap-3">
+            <Brand />
+            <span className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary sm:inline-flex">
+              <ShieldCheck className="size-4" />
+              {a.title}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
             <Link className="btn-secondary" href={dataset ? '/demo' : '/dashboard'}>
               {a.exit}
             </Link>
@@ -735,264 +811,323 @@ export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoD
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-7xl space-y-6 p-5 sm:p-9">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="flex items-center gap-3 text-2xl font-bold">
-              <ShieldCheck className="size-7 text-primary" />
-              {a.title}
-            </h1>
-            <p className="mt-2 text-sm leading-7 text-muted-foreground">{a.description}</p>
-          </div>
-          <p className="rounded-xl border border-border bg-card p-3 text-sm">
-            {a.role}: <b>{state.identity.roleName}</b>
-          </p>
-        </div>
-        {dataset && <p className="rounded-xl bg-primary/8 p-4 text-sm leading-7">{a.demo}</p>}
-        <p className="text-xs leading-6 text-muted-foreground">{a.privacy}</p>
-        <nav className="flex flex-wrap gap-2" aria-label={a.title}>
-          {adminTabs
-            .filter(t => state.identity.permissions.includes(tabPermission[t]))
-            .map(t => (
-              <button
-                key={t}
-                className={state.tab === t ? 'btn-primary' : 'btn-secondary'}
-                aria-current={state.tab === t ? 'page' : undefined}
-                disabled={busy}
-                onClick={() => {
-                  setQ('');
-                  setNotice('');
-                  void load(t, 1, '', '');
-                }}
-              >
-                {a.tabs[t]}
-              </button>
-            ))}
-        </nav>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-bold">{a.tabs[state.tab]}</h2>
-            {(state.tab === 'overview' ? a.overviewIntro : a.tabHints[state.tab]) && (
-              <p className="mt-1 max-w-3xl text-sm leading-7 text-muted-foreground">
-                {state.tab === 'overview' ? a.overviewIntro : a.tabHints[state.tab]}
-              </p>
-            )}
-          </div>
-          <button className="btn-secondary gap-2" disabled={busy} onClick={() => load()}>
-            <RefreshCw className="size-4" />
-            {a.refresh}
-          </button>
-        </div>
-        {error && (
-          <p
-            role="alert"
-            className="rounded-xl border border-red-500/30 bg-red-500/8 p-4 text-sm text-red-600 dark:text-red-300"
-          >
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="rounded-xl bg-primary/8 p-4 text-sm">
-            {notice}
-          </p>
-        )}
-        {state.tab === 'overview' && state.overview && (
-          <Overview
-            overview={state.overview}
-            busy={busy}
-            can={t => state.identity.permissions.includes(tabPermission[t])}
-            go={(t, query = '', status: AdminFilter = '') => {
-              setQ(query);
-              setNotice('');
-              void load(t, 1, query, status);
-            }}
-          />
-        )}
-        {state.tab === 'support' && state.support && (
-          <section className="panel space-y-4 p-5">
-            <p className="text-sm leading-7">{a.supportHint}</p>
-            <dl className="space-y-3 text-sm">
-              <div>
-                {a.runtime}: <bdi dir="ltr">{state.support.runtimeRole}</bdi>
-              </div>
-              <div>
-                {a.live}: {a.disabled}
-              </div>
-              <div>{state.support.servicesConfigured ? a.configured : a.unconfigured}</div>
-            </dl>
-            <div className="grid gap-2 text-sm sm:grid-cols-2">
-              {state.identity.permissions.map(p => (
-                <p key={p}>✓ {a.permissions[p]}</p>
-              ))}
-            </div>
-          </section>
-        )}
-        {!['overview', 'support'].includes(state.tab) && (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <form
-                className="flex w-full flex-wrap gap-2 sm:w-auto"
-                role="search"
-                onSubmit={e => {
-                  e.preventDefault();
-                  void load(state.tab, 1, q);
-                }}
-              >
-                <input
-                  className={field + ' min-w-0 flex-1 sm:w-96 sm:flex-none'}
-                  type="search"
-                  aria-label={a.searchFor[state.tab] ?? a.search}
-                  placeholder={a.searchFor[state.tab] ?? a.search}
-                  maxLength={80}
-                  value={q}
-                  onChange={e => setQ(e.target.value)}
-                />
-                <button className="btn-primary gap-2" disabled={busy}>
-                  <Search className="size-4" />
-                  {a.applySearch}
-                </button>
-                {appliedQ && (
+      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 p-4 sm:p-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <nav aria-label={a.title} className="min-w-0 lg:sticky lg:top-6 lg:self-start">
+          <p className="mb-2 hidden px-2 text-xs font-bold text-muted-foreground lg:block">{a.sections}</p>
+          <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0">
+            {tabs.map(t => {
+              const Icon = tabIcons[t];
+              const current = state.tab === t;
+              return (
+                <li key={t} className="shrink-0">
                   <button
-                    type="button"
-                    className="btn-secondary"
+                    aria-current={current ? 'page' : undefined}
                     disabled={busy}
                     onClick={() => {
                       setQ('');
-                      void load(state.tab, 1, '');
+                      setNotice('');
+                      void load(t, 1, '', '');
                     }}
+                    className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-right text-sm transition ${current ? 'bg-primary text-primary-foreground shadow-sm' : 'border border-border bg-card hover:bg-muted lg:border-transparent lg:bg-transparent'}`}
                   >
-                    {a.clearSearch}
+                    <Icon className="size-5 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block whitespace-nowrap font-bold">{a.tabs[t]}</span>
+                      <span
+                        className={`hidden text-xs lg:block ${current ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}
+                      >
+                        {a.tabDescriptions[t]}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <main className="min-w-0 space-y-5">
+          {dataset && <p className="rounded-xl bg-primary/8 p-4 text-sm leading-7">{a.demo}</p>}
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold">{a.tabs[state.tab]}</h1>
+              {hint && <p className="mt-1 max-w-3xl text-sm leading-7 text-muted-foreground">{hint}</p>}
+            </div>
+            <button className="btn-secondary gap-2" disabled={busy} onClick={() => load()}>
+              <RefreshCw className="size-4" />
+              {a.refresh}
+            </button>
+          </div>
+          {error && !editor && (
+            <p
+              role="alert"
+              className="rounded-xl border border-red-500/30 bg-red-500/8 p-4 text-sm text-red-600 dark:text-red-300"
+            >
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p
+              role="status"
+              className="rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-4 text-sm text-emerald-800 dark:text-emerald-200"
+            >
+              {notice}
+            </p>
+          )}
+          {state.tab === 'overview' && state.overview && (
+            <Overview
+              overview={state.overview}
+              busy={busy}
+              can={t => state.identity.permissions.includes(tabPermission[t])}
+              go={(t, query = '', status: AdminFilter = '') => {
+                setQ(query);
+                setNotice('');
+                void load(t, 1, query, status);
+              }}
+            />
+          )}
+          {state.tab === 'support' && state.support && (
+            <section className="panel space-y-4 p-5">
+              <p className="text-sm leading-7">{a.supportHint}</p>
+              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                <div className="rounded-xl bg-muted p-3">
+                  <dt className="text-xs text-muted-foreground">{a.role}</dt>
+                  <dd className="font-bold">{state.identity.roleName}</dd>
+                </div>
+                <div className="rounded-xl bg-muted p-3">
+                  <dt className="text-xs text-muted-foreground">{a.live}</dt>
+                  <dd className="font-bold">{a.disabled}</dd>
+                </div>
+                <div className="rounded-xl bg-muted p-3">
+                  <dt className="text-xs text-muted-foreground">{a.runtime}</dt>
+                  <dd>
+                    <bdi dir="ltr">{state.support.runtimeRole}</bdi>
+                  </dd>
+                </div>
+                <div className="rounded-xl bg-muted p-3">
+                  <dt className="text-xs text-muted-foreground">{a.tabs.support}</dt>
+                  <dd className="font-bold">{state.support.servicesConfigured ? a.configured : a.unconfigured}</dd>
+                </div>
+              </dl>
+              <h2 className="font-bold">{a.role}</h2>
+              <div className="grid gap-2 text-sm sm:grid-cols-2">
+                {state.identity.permissions.map(p => (
+                  <p key={p}>✓ {a.permissions[p]}</p>
+                ))}
+              </div>
+              <p className="text-xs leading-6 text-muted-foreground">{a.privacy}</p>
+            </section>
+          )}
+          {!['overview', 'support'].includes(state.tab) && (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <form
+                  className="flex w-full flex-wrap gap-2 sm:w-auto"
+                  role="search"
+                  onSubmit={e => {
+                    e.preventDefault();
+                    void load(state.tab, 1, q);
+                  }}
+                >
+                  <input
+                    className={field + ' min-w-0 flex-1 sm:w-96 sm:flex-none'}
+                    type="search"
+                    aria-label={a.searchFor[state.tab] ?? a.search}
+                    placeholder={a.searchFor[state.tab] ?? a.search}
+                    maxLength={80}
+                    value={q}
+                    onChange={e => setQ(e.target.value)}
+                  />
+                  <button className="btn-primary gap-2" disabled={busy}>
+                    <Search className="size-4" />
+                    {a.applySearch}
+                  </button>
+                  {appliedQ && (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={busy}
+                      onClick={() => {
+                        setQ('');
+                        void load(state.tab, 1, '');
+                      }}
+                    >
+                      {a.clearSearch}
+                    </button>
+                  )}
+                </form>
+                {state.tab === 'plans' && allowed('plans.write') && (
+                  <button className="btn-primary" disabled={busy} onClick={() => open('plan.create', null)}>
+                    {a.createPlan}
                   </button>
                 )}
-              </form>
-              {state.tab === 'plans' && allowed('plans.write') && (
-                <button className="btn-primary" disabled={busy} onClick={() => open('plan.create', null)}>
-                  {a.createPlan}
-                </button>
+              </div>
+              {state.tab === 'subscriptions' && (
+                <div className="flex flex-wrap gap-2" role="group" aria-label={a.filterLabel}>
+                  {adminFilters.map(f => (
+                    <button
+                      key={f || 'all'}
+                      type="button"
+                      aria-pressed={filter === f}
+                      disabled={busy}
+                      className={`min-h-10 rounded-full border px-4 text-sm font-bold transition ${filter === f ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted'}`}
+                      onClick={() => load('subscriptions', 1, appliedQ, f)}
+                    >
+                      {a.filters[f]}
+                    </button>
+                  ))}
+                </div>
               )}
-            </div>
-            {state.tab === 'subscriptions' && (
-              <div className="flex flex-wrap gap-2" role="group" aria-label={a.filterLabel}>
-                {adminFilters.map(f => (
-                  <button
-                    key={f || 'all'}
-                    type="button"
-                    aria-pressed={filter === f}
-                    disabled={busy}
-                    className={`min-h-10 rounded-full border px-4 text-sm font-bold transition ${filter === f ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted'}`}
-                    onClick={() => load('subscriptions', 1, appliedQ, f)}
-                  >
-                    {a.filters[f]}
-                  </button>
-                ))}
-              </div>
-            )}
-            {state.tab === 'payments' && <p className="text-sm leading-7 text-muted-foreground">{a.paymentsHint}</p>}
-            {state.tab === 'flags' && <p className="text-sm leading-7 text-muted-foreground">{a.flagsHint}</p>}
-            {busy ? (
-              <div className="panel space-y-3 p-5" role="status">
-                <p>{a.loading}</p>
-                {[1, 2, 3].map(n => (
-                  <div key={n} className="h-10 animate-pulse rounded-xl bg-muted" />
-                ))}
-              </div>
-            ) : !state.rows.length ? (
-              <p className="panel p-6 text-sm">{a.empty}</p>
-            ) : (
-              <div className="panel max-w-full overflow-x-auto">
-                <table className="w-full text-right text-sm" aria-label={a.tabs[state.tab]}>
-                  <thead className="bg-muted">
-                    <tr>
-                      {columns[state.tab]?.map(([k, label]) => (
-                        <th key={k} className="whitespace-nowrap px-4 py-4" scope="col">
-                          {label}
-                        </th>
-                      ))}
-                      <th className="px-4 py-4" scope="col">
-                        {a.action}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {state.rows.map(row => (
-                      <tr key={row.id} className="border-t border-border">
-                        {columns[state.tab]?.map(([k]) => (
-                          <td key={k} className="min-w-28 max-w-xs px-4 py-3 align-top">
-                            {cell(row, k)}
-                          </td>
+              {state.tab === 'payments' && <p className="text-sm leading-7 text-muted-foreground">{a.paymentsHint}</p>}
+              {state.tab === 'flags' && (
+                <p className="rounded-xl border border-amber-500/30 bg-amber-500/8 p-4 text-sm leading-7">
+                  {a.flagsHint}
+                </p>
+              )}
+              {busy ? (
+                <div className="panel space-y-3 p-5" role="status">
+                  <p>{a.loading}</p>
+                  {[1, 2, 3].map(n => (
+                    <div key={n} className="h-10 animate-pulse rounded-xl bg-muted" />
+                  ))}
+                </div>
+              ) : !state.rows.length ? (
+                <p className="panel p-6 text-sm">{a.empty}</p>
+              ) : (
+                <div className="panel max-w-full overflow-x-auto">
+                  <table className="admin-table w-full text-right text-sm" aria-label={a.tabs[state.tab]}>
+                    <thead className="bg-muted">
+                      <tr>
+                        {columns[state.tab]?.map(([k, label]) => (
+                          <th key={k} className="whitespace-nowrap px-4 py-3" scope="col">
+                            {label}
+                          </th>
                         ))}
-                        <td className="space-y-2 px-4 py-3">
-                          {state.tab === 'plans' && (
-                            <button
-                              className="btn-secondary whitespace-nowrap"
-                              onClick={() => setDetails(row as AdminPlan)}
-                            >
-                              {a.planDetails}
-                            </button>
-                          )}
-                          {state.tab === 'workspaces' &&
-                            allowed('workspaces.erase') &&
-                            (row as AdminWorkspace).status === 'suspended' && (
-                              <button
-                                className="btn-secondary whitespace-nowrap text-red-600"
-                                onClick={() => open('workspace.erase', row)}
-                              >
-                                {a.erase}
-                              </button>
-                            )}
-                          {state.tab === 'subscriptions' && allowed('subscriptions.activate') && (
-                            <button className="btn-primary whitespace-nowrap" onClick={() => openActivation(row)}>
-                              {a.activate}
-                            </button>
-                          )}
-                          {canAction(row) && (
-                            <button className="btn-secondary whitespace-nowrap" onClick={() => rowAction(row)}>
-                              {actionName(row)}
-                            </button>
-                          )}
-                        </td>
+                        {state.tab !== 'payments' && (
+                          <th className="px-4 py-3" scope="col">
+                            <span className="sr-only">{a.action}</span>
+                          </th>
+                        )}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-              <p>
-                {a.total}: {number(state.total)} · {a.page}: {number(state.page)}
-              </p>
-              <div className="flex gap-2">
-                <button
-                  className="btn-secondary"
-                  disabled={busy || state.page <= 1}
-                  onClick={() => load(state.tab, state.page - 1)}
-                >
-                  {a.previous}
-                </button>
-                <button
-                  className="btn-secondary"
-                  disabled={busy || state.page * 25 >= state.total}
-                  onClick={() => load(state.tab, state.page + 1)}
-                >
-                  {a.next}
-                </button>
-              </div>
-            </div>
-          </>
+                    </thead>
+                    <tbody>
+                      {state.rows.map(row => (
+                        <tr key={row.id} className="border-t border-border">
+                          {columns[state.tab]?.map(([k, label]) => (
+                            <td key={k} data-label={label} className="min-w-28 max-w-xs px-4 py-3 align-top">
+                              {cell(row, k)}
+                            </td>
+                          ))}
+                          {state.tab !== 'payments' && (
+                            <td className="admin-actions px-4 py-3 align-top">
+                              <div className="flex flex-wrap gap-2">
+                                {rowButtons(row).map(b => (
+                                  <button
+                                    key={b.label}
+                                    disabled={busy}
+                                    className={`${b.tone === 'primary' ? 'btn-primary' : 'btn-secondary'} whitespace-nowrap ${b.tone === 'danger' ? 'text-red-600 dark:text-red-300' : ''}`}
+                                    onClick={b.run}
+                                  >
+                                    {b.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {state.total > 25 ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                  <p>
+                    {a.total}: {number(state.total)} · {a.page}: {number(state.page)}
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      className="btn-secondary"
+                      disabled={busy || state.page <= 1}
+                      onClick={() => load(state.tab, state.page - 1)}
+                    >
+                      {a.previous}
+                    </button>
+                    <button
+                      className="btn-secondary"
+                      disabled={busy || state.page * 25 >= state.total}
+                      onClick={() => load(state.tab, state.page + 1)}
+                    >
+                      {a.next}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                state.total > 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    {a.total}: {number(state.total)}
+                  </p>
+                )
+              )}
+            </>
+          )}
+          {editor && (
+            <AdminEditor
+              key={editor.operationId}
+              editor={editor}
+              busy={busy}
+              serverError={error}
+              onClose={() => setEditor(null)}
+              onSubmit={save}
+            />
+          )}
+          {audit && <AuditDetails row={audit} onClose={() => setAudit(null)} />}
+          {details && <PlanDetails plan={details} onClose={() => setDetails(null)} />}
+        </main>
+      </div>
+    </div>
+  );
+}
+const tabIcons: Record<AdminTab, LucideIcon> = {
+  overview: LayoutDashboard,
+  users: Users,
+  workspaces: School,
+  plans: Tags,
+  subscriptions: CreditCard,
+  payments: Receipt,
+  audit: History,
+  flags: ToggleRight,
+  support: Info,
+};
+function TargetSummary({action, row}: {action: AdminCommand['action']; row: AdminRow}) {
+  if (action === 'flag.update') {
+    const f = row as AdminFlag;
+    return (
+      <p className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-4 text-sm font-bold">
+        <StatusBadge status={f.enabled ? 'active' : 'suspended'} label={f.enabled ? a.enabled : a.disabled} />
+        {f.enabled ? a.flagOn : a.flagOff}
+      </p>
+    );
+  }
+  const r = row as Partial<AdminUser & AdminWorkspace & AdminSubscription>;
+  const person = action === 'user.status' ? {name: r.name, email: r.email} : {name: r.ownerName, email: r.ownerEmail};
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-border p-4 text-sm">
+      <div className="space-y-1">
+        <p className="text-xs text-muted-foreground">{a.target}</p>
+        <Person name={person.name} email={person.email} />
+        {action !== 'user.status' && (
+          <p className="text-xs text-muted-foreground">
+            <bdi>{r.schoolName || r.workspaceName || r.name}</bdi>
+          </p>
         )}
-        {editor && (
-          <AdminEditor
-            key={editor.operationId}
-            editor={editor}
-            busy={busy}
-            serverError={error}
-            onClose={() => setEditor(null)}
-            onSubmit={save}
-          />
-        )}{' '}
-        {audit && <AuditDetails row={audit} onClose={() => setAudit(null)} />}{' '}
-        {details && <PlanDetails plan={details} onClose={() => setDetails(null)} />}
-      </main>
+      </div>
+      {r.status && (
+        <div className="space-y-1 text-left">
+          <StatusBadge status={r.status} />
+          {r.planName && <p className="text-xs">{r.planName}</p>}
+          {r.endsAt && <Remaining endsAt={r.endsAt} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -1014,24 +1149,28 @@ function AuditDetails({row, onClose}: {row: AdminAudit; onClose: () => void}) {
           <X className="size-4" />
         </button>
       </div>
-      <dl className="my-5 space-y-3 text-sm">
-        <div>
-          {a.actor}: {row.actorName}
-        </div>
-        <div>
-          {a.action}: <bdi>{row.action}</bdi>
-        </div>
-        <div>
-          {a.reason}: {row.reason}
-        </div>
-        <div className="break-all">
-          {a.operation}: <bdi>{row.operationId}</bdi>
-        </div>
+      <dl className="my-5 grid gap-3 text-sm sm:grid-cols-2">
+        {[
+          [a.action, a.actionNames[row.action] ?? row.action],
+          [a.actor, row.actorName],
+          [a.createdAt, date(row.createdAt)],
+          [a.reason, row.reason],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-xl bg-muted p-3">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="mt-1 font-bold">{value}</dd>
+          </div>
+        ))}
       </dl>
-      <h3 className="mb-2 font-bold">{a.metadata}</h3>
-      <pre dir="ltr" className="overflow-auto rounded-xl bg-muted p-4 text-xs">
-        {JSON.stringify(row.metadata, null, 2)}
-      </pre>
+      <details className="rounded-xl border border-border p-3 text-sm">
+        <summary className="cursor-pointer text-muted-foreground">{a.technical}</summary>
+        <p className="mt-2 break-all text-xs">
+          {a.operation}: <bdi dir="ltr">{row.operationId}</bdi>
+        </p>
+        <pre dir="ltr" className="mt-2 overflow-auto rounded-xl bg-muted p-4 text-xs">
+          {JSON.stringify(row.metadata, null, 2)}
+        </pre>
+      </details>
     </dialog>
   );
 }

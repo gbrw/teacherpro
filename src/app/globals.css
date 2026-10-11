@@ -295,3 +295,39 @@ button {
 .pdf-render .cell-edited {
   background: none !important;
 }
+/* Tailwind's reset drops the browser's centring of modal dialogs; every dialog opens in the middle of the screen. */
+dialog:modal {
+  margin: auto;
+  max-height: 90dvh;
+}
+/* Admin lists: a table on wide screens, one card per row on phones (each cell shows its column name). */
+@media (max-width: 639px) {
+  .admin-table thead {
+    display: none;
+  }
+  .admin-table tr {
+    display: block;
+    padding: 0.75rem 1rem;
+  }
+  .admin-table td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-width: 0;
+    max-width: none;
+    padding: 0.4rem 0;
+  }
+  .admin-table td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    color: var(--muted-foreground);
+    font-size: 0.75rem;
+    padding-top: 0.15rem;
+  }
+  .admin-table td.admin-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding-top: 0.75rem;
+  }
+}

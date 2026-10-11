@@ -66,6 +66,7 @@ export const adminQuerySchema = z
   .strict();
 // Payments are confirmed outside the platform (WhatsApp request), then recorded with a reference on activation.
 export const paymentMethods = ['cash', 'zain_cash', 'bank_transfer', 'other'] as const;
+export type PaymentMethod = (typeof paymentMethods)[number];
 const sensitive = {operationId: z.uuid(), reason: z.string().trim().min(5).max(500), confirmed: z.literal(true)};
 const target = {targetId: z.uuid(), baseVersion: z.int().positive()};
 export const adminCommandSchema = z.discriminatedUnion('action', [
@@ -93,6 +94,7 @@ export const adminCommandSchema = z.discriminatedUnion('action', [
   z
     .object({...sensitive, ...target, action: z.literal('workspace.erase'), confirmName: z.string().min(2).max(100)})
     .strict(),
+  z.object({...sensitive, ...target, action: z.literal('subscription.cancel')}).strict(),
   z
     .object({
       ...sensitive,
@@ -114,6 +116,7 @@ export const actionPermission: Record<AdminCommand['action'], AdminPermission> =
   'trial.extend': 'trials.extend',
   'flag.update': 'flags.write',
   'subscription.activate': 'subscriptions.activate',
+  'subscription.cancel': 'subscriptions.activate',
   'workspace.erase': 'workspaces.erase',
 };
 export function requireAdminPermission(permissions: AdminPermission[], permission: AdminPermission) {
@@ -189,9 +192,15 @@ export type AdminPayment = {
   id: string;
   version: number;
   workspaceName: string;
+  schoolName?: string;
+  ownerName?: string;
+  ownerEmail?: string | null;
+  paymentMethod?: PaymentMethod | null;
+  paymentReference?: string | null;
+  recordedBy?: string;
   planName: string;
   amountIqd: number;
-  environment: 'test';
+  environment: 'test' | 'manual';
   status: string;
   createdAt: string;
   verifiedAt: string | null;

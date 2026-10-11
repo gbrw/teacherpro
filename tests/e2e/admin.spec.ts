@@ -4,7 +4,10 @@ test.beforeEach(async ({page}) => {
   await page.goto('/demo/admin');
 });
 const tab = async (page: import('@playwright/test').Page, name: string) =>
-  page.getByRole('navigation', {name: 'الإدارة المركزية'}).getByRole('button', {name, exact: true}).click();
+  page
+    .getByRole('navigation', {name: 'لوحة الإدارة'})
+    .getByRole('button', {name: new RegExp(`^${name}`)})
+    .click();
 const confirm = async (page: import('@playwright/test').Page) => {
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('سبب الإجراء').fill('طلب دعم موثق للتجربة');
@@ -13,8 +16,9 @@ const confirm = async (page: import('@playwright/test').Page) => {
   await expect(dialog).toHaveCount(0);
 };
 test('overview, bounded search, empty state and mobile layout are usable', async ({page}) => {
-  await expect(page.getByRole('heading', {name: 'الإدارة المركزية'})).toBeVisible();
-  await tab(page, 'المستخدمون');
+  await expect(page.getByRole('navigation', {name: 'لوحة الإدارة'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'نظرة عامة', level: 1})).toBeVisible();
+  await tab(page, 'المدرسون');
   await page.getByRole('searchbox', {name: 'بحث باسم المدرس أو البريد'}).fill('مريم');
   await page.getByRole('button', {name: 'بحث', exact: true}).click();
   await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(1);
@@ -29,30 +33,30 @@ test('overview, bounded search, empty state and mobile layout are usable', async
   await page.screenshot({path: test.info().outputPath('admin-overview.png'), fullPage: true});
 });
 test('suspension and restoration need explicit confirmation and create reviewable audit entries', async ({page}) => {
-  await tab(page, 'المستخدمون');
+  await tab(page, 'المدرسون');
   let row = page.getByRole('row').filter({hasText: 'أحمد حسن'});
-  await row.getByRole('button', {name: 'إيقاف', exact: true}).click();
+  await row.getByRole('button', {name: 'إيقاف الحساب', exact: true}).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await confirm(page);
   await expect(row).toContainText('موقوف');
-  await tab(page, 'سجل التدقيق');
-  await expect(page.getByRole('table')).toContainText('user.status');
+  await tab(page, 'سجل العمليات');
+  await expect(page.getByRole('table')).toContainText('تغيير حالة حساب');
   await expect(page.getByRole('table')).toContainText('طلب دعم موثق للتجربة');
-  await page.getByRole('button', {name: 'تفاصيل التدقيق'}).click();
+  await page.getByRole('button', {name: 'عرض التفاصيل'}).click();
   await expect(page.getByRole('dialog')).toContainText('before');
   await page.keyboard.press('Escape');
-  await tab(page, 'المستخدمون');
+  await tab(page, 'المدرسون');
   row = page.getByRole('row').filter({hasText: 'أحمد حسن'});
-  await row.getByRole('button', {name: 'استعادة', exact: true}).click();
+  await row.getByRole('button', {name: 'إعادة تفعيل الحساب', exact: true}).click();
   await confirm(page);
   await expect(row).toContainText('نشط');
 });
 test('trial and paid plan editors save explicit features, limits and catalogue prices', async ({page}) => {
-  await tab(page, 'الباقات والميزات');
+  await tab(page, 'الباقات والأسعار');
   const row = page.getByRole('row').filter({hasText: 'تجربة مجانية · 3 أشهر'});
   await row.getByRole('button', {name: 'تعديل', exact: true}).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('التجربة الأولى: 3 أشهر تقويمية ثابتة من إنشاء المساحة.')).toBeVisible();
+  await expect(dialog.getByText('التجربة الأولى: 3 أشهر تقويمية ثابتة من تسجيل المدرسة.')).toBeVisible();
   await dialog.getByLabel('العمل دون إنترنت', {exact: true}).uncheck();
   await confirm(page);
   await row.getByRole('button', {name: 'تفاصيل الباقة'}).click();
@@ -67,7 +71,7 @@ test('trial and paid plan editors save explicit features, limits and catalogue p
   await create.getByLabel('الطلاب', {exact: true}).fill('300');
   await create.getByLabel('الصفوف', {exact: true}).fill('12');
   await create.getByLabel('السنوات الدراسية', {exact: true}).fill('5');
-  await create.getByLabel('منشورة للعرض').check();
+  await create.getByLabel('معروضة للمدرسين').check();
   await confirm(page);
   await expect(page.getByRole('table')).toContainText('باقة المدرسة');
 });
@@ -76,19 +80,19 @@ test('trial extensions and operational flags are tracked without mutating paymen
   await page.getByRole('button', {name: 'تمديد التجربة', exact: true}).click();
   await page.getByRole('dialog').getByLabel('أيام التمديد (1–90)').fill('7');
   await confirm(page);
-  await tab(page, 'مفاتيح التشغيل');
+  await tab(page, 'إعدادات المنصة');
   const row = page.getByRole('row').filter({hasText: 'تصدير التقارير'});
-  await row.getByRole('button', {name: 'تعديل', exact: true}).click();
+  await row.getByRole('button', {name: 'إيقاف', exact: true}).click();
   await confirm(page);
   await expect(row).toContainText('متوقف');
-  await tab(page, 'المدفوعات');
+  await tab(page, 'سجل المدفوعات');
   await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(1);
-  await expect(page.getByRole('table')).toContainText('تحقق تجريبي');
+  await expect(page.getByRole('table')).toContainText('ZC-2026-0920');
   await expect(page.getByRole('table').getByRole('button')).toHaveCount(0);
 });
 test('manual activation after a WhatsApp payment records the plan and reference', async ({page}) => {
   await tab(page, 'الاشتراكات والتجارب');
-  const row = page.getByRole('row').filter({hasText: 'مساحة أحمد'});
+  const row = page.getByRole('row').filter({hasText: 'ahmed@example.com'});
   await row.getByRole('button', {name: 'تفعيل اشتراك', exact: true}).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('combobox', {name: 'الباقة'}).selectOption({index: 1});
@@ -96,25 +100,25 @@ test('manual activation after a WhatsApp payment records the plan and reference'
   await dialog.getByLabel('رقم الإيصال أو المرجع').fill('WA-2026-1');
   await confirm(page);
   await expect(row).toContainText('نشط');
-  await tab(page, 'سجل التدقيق');
-  await expect(page.getByRole('table')).toContainText('subscription.activate');
+  await tab(page, 'سجل العمليات');
+  await expect(page.getByRole('table')).toContainText('تفعيل اشتراك');
 });
 test('erasing personal data needs a suspended workspace and its exact name', async ({page}) => {
-  await tab(page, 'المساحات والاستخدام');
-  const row = page.getByRole('row').filter({hasText: 'مساحة مريم'});
+  await tab(page, 'المدارس');
+  const row = page.getByRole('row').filter({hasText: 'مدرسة الأمل'});
   const dialog = page.getByRole('dialog');
-  await row.getByRole('button', {name: 'محو البيانات الشخصية', exact: true}).click();
-  await dialog.getByLabel('اكتب اسم المساحة كما هو للتأكيد', {exact: false}).fill('اسم خاطئ');
+  await row.getByRole('button', {name: 'حذف بيانات المدرسة نهائيًا', exact: true}).click();
+  await dialog.getByLabel('اكتب اسم المدرسة كما هو للتأكيد', {exact: false}).fill('اسم خاطئ');
   await dialog.getByLabel('سبب الإجراء').fill('طلب حذف من المالك عبر واتساب');
   await dialog.getByLabel('أؤكد مراجعة هذا التغيير وتأثيره').check();
   await dialog.getByRole('button', {name: 'تأكيد وحفظ', exact: true}).click();
   await expect(dialog.getByRole('alert')).toBeVisible();
-  await dialog.getByLabel('اكتب اسم المساحة كما هو للتأكيد', {exact: false}).fill('مساحة مريم');
+  await dialog.getByLabel('اكتب اسم المدرسة كما هو للتأكيد', {exact: false}).fill('مساحة مريم');
   await dialog.getByRole('button', {name: 'تأكيد وحفظ', exact: true}).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole('table')).toContainText('مساحة محذوفة');
+  await expect(page.getByRole('table')).toContainText('محذوفة');
   await expect(
-    page.getByRole('row').filter({hasText: 'مساحة أحمد'}).getByRole('button', {name: 'محو البيانات الشخصية'})
+    page.getByRole('row').filter({hasText: 'مدرسة المستقبل'}).getByRole('button', {name: 'حذف بيانات المدرسة نهائيًا'})
   ).toHaveCount(0);
 });
 test('admin endpoints stay protected without configured services and no admin page is cached', async ({
@@ -157,4 +161,29 @@ test('subscriptions and trials are searchable by teacher name or email and filte
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(
     true
   );
+});
+test('a subscription can be cancelled at once and a manual activation appears in the payments list', async ({page}) => {
+  await tab(page, 'الاشتراكات والتجارب');
+  let row = page.getByRole('row').filter({hasText: 'ahmed@example.com'});
+  await row.getByRole('button', {name: 'إلغاء الاشتراك', exact: true}).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('أحمد حسن');
+  await expect(dialog).toBeInViewport();
+  const box = (await dialog.boundingBox())!,
+    view = page.viewportSize()!;
+  expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(4);
+  await confirm(page);
+  await expect(row).toContainText('منتهي');
+  await expect(row.getByRole('button', {name: 'إلغاء الاشتراك'})).toHaveCount(0);
+  row = page.getByRole('row').filter({hasText: 'ahmed@example.com'});
+  await row.getByRole('button', {name: 'تفعيل اشتراك', exact: true}).click();
+  await page.getByRole('dialog').getByRole('combobox', {name: 'الباقة'}).selectOption({index: 1});
+  await page.getByRole('dialog').getByLabel('رقم الإيصال أو المرجع').fill('WA-2026-7');
+  await confirm(page);
+  await tab(page, 'سجل المدفوعات');
+  await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(2);
+  await expect(page.getByRole('table')).toContainText('WA-2026-7');
+  await expect(page.getByRole('table')).toContainText('أحمد حسن');
+  await tab(page, 'إعدادات المنصة');
+  await expect(page.getByText('يسمح للمدرسين بتنزيل التقارير كملفات PDF أو Excel.')).toBeVisible();
 });

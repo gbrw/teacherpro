@@ -74,9 +74,12 @@ export async function mutateAdmin(actorId: string, command: AdminCommand) {
       actorId,
       async c =>
         (
-          await c.query<{result: {targetId: string}}>('SELECT private.admin_mutate($1::jsonb) result', [
-            JSON.stringify(command),
-          ])
+          await c.query<{result: {targetId: string}}>(
+            command.action === 'subscription.cancel'
+              ? 'SELECT private.admin_cancel_subscription($1::jsonb) result'
+              : 'SELECT private.admin_mutate($1::jsonb) result',
+            [JSON.stringify(command)]
+          )
         ).rows[0].result
     );
   } catch (e) {

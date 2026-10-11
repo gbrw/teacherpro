@@ -271,6 +271,33 @@ export async function adminSuite(db) {
     assert.equal((await db.query('SELECT private.entitlements($1) e', [wid])).rows[0].e.status, 'active');
     await app(operator);
     pass('manual activation extends from the trial end, records the payment reference and is idempotent');
+    // The payments page lists the payment recorded at activation.
+    const payments = await snap('payments', 1, 'wa-1001');
+    assert.equal(payments.total, 1);
+    assert.equal(payments.rows[0].paymentReference, 'WA-1001');
+    assert.equal(payments.rows[0].paymentMethod, 'zain_cash');
+    assert.equal(payments.rows[0].amountIqd, paid.priceIqd);
+    // Cancelling ends access at once, is confirmed, audited and idempotent.
+    const cancel = command('subscription.cancel', current);
+    const cancelSql = 'SELECT private.admin_cancel_subscription($1::jsonb)';
+    await reject(cancelSql, [JSON.stringify({...cancel, confirmed: false})], /INVALID_INPUT/);
+    await reject(cancelSql, [JSON.stringify({...cancel, baseVersion: current.version - 1})], /VERSION_CONFLICT/);
+    await db.query(cancelSql, [JSON.stringify(cancel)]);
+    await db.query(cancelSql, [JSON.stringify(cancel)]);
+    current = (await snap('subscriptions')).rows[0];
+    assert.equal(current.status, 'expired');
+    assert.equal((await snap('subscriptions', 1, '', 'expired')).total, 1);
+    assert.equal((await snap('audit', 1, 'subscription.cancel')).total, 1);
+    await reject(cancelSql, [JSON.stringify(command('subscription.cancel', current))], /INVALID_TRANSITION/);
+    await app(ordinary);
+    assert.notEqual((await db.query('SELECT private.entitlements($1) e', [wid])).rows[0].e.status, 'active');
+    await app(operator);
+    await mutate(
+      command('subscription.activate', current, {planId: paid.id, paymentMethod: 'cash', paymentReference: 'WA-1002'})
+    );
+    assert.equal((await snap('subscriptions')).rows[0].status, 'active');
+    assert.equal((await snap('payments')).total, 2);
+    pass('cancelling ends access at once and is audited; payments list every manual activation');
     const flag = (await snap('flags')).rows.find(f => f.key === 'allow_checkout');
     await mutate(command('flag.update', flag, {enabled: false}));
     assert.equal((await db.query("SELECT private.flag_enabled('allow_checkout') enabled")).rows[0].enabled, false);

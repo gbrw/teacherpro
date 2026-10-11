@@ -2,9 +2,21 @@ import {test, expect} from '@playwright/test';
 test('Arabic landing page is RTL and fits viewport', async ({page}) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.getByRole('heading', {name: 'منصتك التعليمية، بترتيب أبسط.'})).toBeVisible();
+  await expect(page.getByRole('heading', {level: 1})).toContainText('في مكان واحد');
+  // The page explains the platform and no longer links to the internal setup status.
+  await expect(page.getByRole('heading', {name: 'كل ما يحتاجه المدرّس'})).toBeVisible();
+  await expect(page.getByRole('link', {name: 'حالة إعداد المنصة'})).toHaveCount(0);
+  // Three plans, each with its own features; switching the duration changes the price.
+  const plans = page.locator('#pricing article');
+  await expect(plans).toHaveCount(3);
+  await expect(plans.first()).toContainText('٥٬٠٠٠');
+  await page.getByRole('radio', {name: /^سنة/}).click();
+  await expect(plans.first()).toContainText('٤٠٬٠٠٠');
+  await expect(plans.first()).toContainText('توفير ٣٣%');
+  await expect(plans.nth(2).getByLabel('متاح')).toHaveCount(7);
+  await expect(plans.first().getByLabel('غير متاح')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('link', {name: 'ابدأ مساحة عملك'}).click();
+  await page.getByRole('link', {name: /ابدأ تجربتك المجانية · 3 أشهر/}).click();
   await expect(page).toHaveURL(/register/);
 });
 test('missing services fail closed and do not show a fabricated workspace', async ({page}) => {

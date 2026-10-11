@@ -5,9 +5,11 @@ test.beforeEach(async ({page}) => {
 });
 test('subscription navigation, usage and plans are available on desktop and phone', async ({page}) => {
   await expect(page.getByRole('heading', {name: 'الاشتراك والباقات', exact: true})).toBeVisible();
-  for (const name of ['شهري', '3 أشهر', '6 أشهر', 'سنوي'])
+  for (const name of ['الباقة الأساسية', 'الباقة المتقدمة', 'الباقة الاحترافية'])
     await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
-  await expect(page.locator('article')).toHaveCount(4);
+  await expect(page.locator('article')).toHaveCount(3);
+  for (const name of ['شهر', '3 أشهر', '6 أشهر', 'سنة'])
+    await expect(page.getByRole('radio', {name: new RegExp(`^${name}`)})).toBeVisible();
   await expect(page.getByText('تحتسب البيانات المؤرشفة ضمن الاستخدام')).toHaveCount(3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(
     true
@@ -16,12 +18,14 @@ test('subscription navigation, usage and plans are available on desktop and phon
 });
 test('subscribing opens a WhatsApp chat to the owner with the teacher details and chosen plan', async ({page}) => {
   const link = page.getByRole('link', {name: 'طلب الاشتراك عبر واتساب'}).first();
-  await expect(page.getByRole('link', {name: 'طلب الاشتراك عبر واتساب'})).toHaveCount(4);
+  await expect(page.getByRole('link', {name: 'طلب الاشتراك عبر واتساب'})).toHaveCount(3);
+  await page.getByRole('radio', {name: /^6 أشهر/}).click();
   const href = await link.getAttribute('href');
   expect(href!.startsWith('https://wa.me/9647730694474?text=')).toBe(true);
   const text = decodeURIComponent(new URL(href!).searchParams.get('text')!);
   for (const part of [
-    'الباقة المطلوبة: شهري',
+    'الباقة المطلوبة: الباقة الأساسية · 6 أشهر',
+    '٢٢٬٠٠٠',
     'أحمد علي',
     'teacher@example.com',
     'مدرسة المستقبل',

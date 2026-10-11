@@ -61,8 +61,8 @@ export async function securitySuite(db) {
     pass('atomic onboarding and identical retry return one workspace');
     assert.equal((await db.query('SELECT count(*)::integer AS n FROM sections')).rows[0].n, 2);
     pass('onboarding preserves sections');
-    assert.equal((await db.query('SELECT count(*)::integer AS n FROM subscription_plans')).rows[0].n, 5);
-    pass('scoped trial and four published subscription offers');
+    assert.equal((await db.query('SELECT count(*)::integer AS n FROM subscription_plans')).rows[0].n, 13);
+    pass('scoped trial and twelve published offers (three plans in four durations)');
     await failure(
       'SELECT private.onboard($1::jsonb)',
       [JSON.stringify({...inputA, schoolName: 'Different School'})],

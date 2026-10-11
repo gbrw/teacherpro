@@ -1,5 +1,6 @@
 import {it, expect} from 'vitest';
-import {addCalendarMonths, billingPeriods, standardPlans} from '@/domain/subscription-policy';
+import {addCalendarMonths, billingPeriods} from '@/domain/subscription-policy';
+import {tiers} from '@/domain/plan-tiers';
 import {createDemoBilling} from '@/demo/billing-fixtures';
 import {planConfigSchema} from '@/domain/billing';
 import {adminCommandSchema} from '@/domain/admin';
@@ -13,10 +14,11 @@ it('initial trial is exactly three UTC calendar months, including end-of-month c
   const snapshot = createDemoBilling(new Date('2026-10-11T08:00:00Z'));
   expect(snapshot.subscription.entitlements.endsAt).toBe('2027-01-11T08:00:00.000Z');
 });
-it('offers the four approved durations/prices with increasing long-term savings', () => {
+it('every plan offers the four durations with increasing long-term savings', () => {
   expect(billingPeriods).toEqual([1, 3, 6, 12]);
-  expect(standardPlans.map(p => p.priceIqd)).toEqual([5000, 12000, 21000, 36000]);
-  for (const p of standardPlans.filter(p => p.periodMonths > 1)) expect(p.priceIqd).toBeLessThan(5000 * p.periodMonths);
+  expect(tiers[0].prices).toEqual({1: 5000, 3: 12000, 6: 22000, 12: 40000});
+  for (const t of tiers)
+    for (const months of [3, 6, 12] as const) expect(t.prices[months]).toBeLessThan(t.prices[1] * months);
 });
 it('paid plan schemas reject other durations and unknown actor data', () => {
   const p = createDemoBilling().plans[0],

@@ -25,16 +25,32 @@ export async function subscriptionPolicySuite(db) {
     pass('initial duration is fixed in database configuration and raw writes');
     const plans = (
       await db.query(
-        "SELECT period_months,price_iqd FROM subscription_plans WHERE code LIKE 'subscription_%' AND active AND published ORDER BY period_months"
+        "SELECT code,price_iqd FROM subscription_plans WHERE active AND published AND code<>'trial' ORDER BY price_iqd"
       )
     ).rows;
-    assert.deepEqual(plans, [
-      {period_months: 1, price_iqd: 5000},
-      {period_months: 3, price_iqd: 12000},
-      {period_months: 6, price_iqd: 21000},
-      {period_months: 12, price_iqd: 36000},
-    ]);
-    pass('four published offers have approved exact IQD prices');
+    assert.equal(plans.length, 12);
+    assert.deepEqual(
+      plans.filter(r => r.code.startsWith('basic_')).map(r => r.price_iqd),
+      [5000, 12000, 22000, 40000]
+    );
+    const features = async code =>
+      (
+        await db.query(
+          'SELECT count(*)::int n FROM plan_features f JOIN subscription_plans p ON p.id=f.plan_id WHERE p.code=$1 AND f.enabled',
+          [code]
+        )
+      ).rows[0].n;
+    assert.ok((await features('basic_1m')) < (await features('plus_1m')));
+    assert.ok((await features('plus_1m')) < (await features('pro_1m')));
+    assert.equal(
+      (
+        await db.query(
+          "SELECT count(*)::int n FROM subscription_plans WHERE code LIKE 'subscription\\_%' AND published"
+        )
+      ).rows[0].n,
+      0
+    );
+    pass('three plans in four durations are published; higher plans unlock more; the old offers are withdrawn');
     const jan = (await db.query("SELECT (timestamp '2026-01-31 12:30:00'+interval '3 months')::text value")).rows[0]
       .value;
     assert.equal(jan, '2026-04-30 12:30:00');
@@ -80,7 +96,7 @@ export async function subscriptionPolicySuite(db) {
     pass('retry does not restart or extend a trial and another operation cannot claim it again');
     await db.exec(`SET LOCAL SESSION AUTHORIZATION "${owner.replaceAll('"', '""')}"`);
     await db.exec('RESET ROLE');
-    const p = (await db.query("SELECT id FROM subscription_plans WHERE code='subscription_1m'")).rows[0].id;
+    const p = (await db.query("SELECT id FROM subscription_plans WHERE code='basic_1m'")).rows[0].id;
     await reject('UPDATE subscription_plans SET period_months=2 WHERE id=$1', [p], /supported_paid_duration/);
     pass('unsupported active paid durations are rejected at SQL boundary');
   } finally {

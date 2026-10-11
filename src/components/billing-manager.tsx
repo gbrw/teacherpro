@@ -1,7 +1,6 @@
 'use client';
 import {useState} from 'react';
 import {WorkspaceExportPanel} from './workspace-export-panel';
-import {periodLabels} from '@/domain/subscription-policy';
 import {
   featureKeys,
   featureNames,
@@ -12,6 +11,8 @@ import {
   type BillingCommand,
 } from '@/domain/billing';
 import {subscriptionRequestMessage, whatsappLink} from '@/domain/subscription-request';
+import {planCode, toPricedTiers} from '@/domain/plan-tiers';
+import {PricingTable} from './pricing-table';
 const number = (v: number) => v.toLocaleString('ar-IQ');
 export function BillingManager({
   initial,
@@ -212,39 +213,25 @@ export function BillingManager({
             لم تُنشر باقات بعد. تُحدد الأسعار والحدود في إعدادات الباقات.
           </p>
         )}
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {state.plans.map(p => (
-            <article key={p.id} className="rounded-2xl border border-border bg-card p-6">
-              <h3 className="font-bold">{p.name}</h3>
-              <p className="my-4 text-xl font-bold">
-                {p.priceIqd === null ? 'السعر لم يُحدد بعد' : `${number(p.priceIqd)} د.ع`}{' '}
-                <span className="mt-2 block text-sm font-normal">{periodLabels[p.periodMonths!]}</span>
-              </p>
-              <div className="space-y-2 text-sm">
-                {limitKeys.map(k => (
-                  <p key={k}>
-                    {limitNames[k]}:{' '}
-                    {p.limits[k] === null || p.limits[k] === undefined ? 'غير مهيأ' : number(p.limits[k]!)}
-                  </p>
-                ))}
-                {featureKeys.map(k => (
-                  <p key={k}>
-                    {p.features[k] ? '✓' : '—'} {featureNames[k]}
-                  </p>
-                ))}
-              </div>
-              {allowed && p.priceIqd !== null && p.periodMonths !== null ? (
-                <a className="btn-primary mt-5" href={request(p)} target="_blank" rel="noopener noreferrer">
-                  طلب الاشتراك عبر واتساب
-                </a>
-              ) : (
-                <p className="mt-5 text-xs text-muted-foreground">
-                  {allowed ? 'السعر لم يُحدد بعد.' : 'طلب الاشتراك متاح لمالك المساحة ومديرها.'}
-                </p>
-              )}
-            </article>
-          ))}
-        </div>
+        <PricingTable
+          tiers={toPricedTiers(state.plans)}
+          current={state.subscription.planName}
+          cta={(t, months) => {
+            const p = state.plans.find(x => x.code === planCode(t.key, months));
+            return allowed && p ? (
+              <a
+                className={t.highlight ? 'btn-primary' : 'btn-secondary'}
+                href={request(p)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                طلب الاشتراك عبر واتساب
+              </a>
+            ) : (
+              <p className="text-center text-xs text-muted-foreground">طلب الاشتراك متاح لمالك المساحة ومديرها.</p>
+            );
+          }}
+        />
       </section>
     </div>
   );

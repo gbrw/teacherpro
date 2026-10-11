@@ -23,7 +23,8 @@ export function subscriptionRequestMessage(r: SubscriptionRequest) {
   return [
     'السلام عليكم، أريد الاشتراك في منصة مسار.',
     '',
-    `الباقة المطلوبة: ${r.plan.name} (${periodLabels[r.plan.periodMonths] ?? `${r.plan.periodMonths} أشهر`})`,
+    `الباقة المطلوبة: ${r.plan.name}`,
+    `مدة الاشتراك: ${periodLabels[r.plan.periodMonths] ?? `${r.plan.periodMonths} أشهر`}`,
     `السعر: ${r.plan.priceIqd.toLocaleString('ar-IQ')} د.ع`,
     '',
     `الاسم: ${r.teacherName || '—'}`,

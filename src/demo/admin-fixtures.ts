@@ -15,6 +15,7 @@ import {
   type AdminPayment,
   type AdminAudit,
   type AdminFlag,
+  type AdminFilter,
 } from '@/domain/admin';
 import {createDemoBilling} from './billing-fixtures';
 import {addCalendarMonths} from '@/domain/subscription-policy';
@@ -39,15 +40,25 @@ export function createDemoAdmin(): AdminDemoData {
         id: id(1),
         version: 1,
         name: 'مشرف تجريبي',
+        email: 'admin@example.com',
         status: 'active',
         createdAt: '2026-09-01T08:00:00Z',
         workspaceCount: 0,
       },
-      {id: id(2), version: 1, name: 'أحمد حسن', status: 'active', createdAt: '2026-09-05T08:00:00Z', workspaceCount: 1},
+      {
+        id: id(2),
+        version: 1,
+        name: 'أحمد حسن',
+        email: 'ahmed@example.com',
+        status: 'active',
+        createdAt: '2026-09-05T08:00:00Z',
+        workspaceCount: 1,
+      },
       {
         id: id(3),
         version: 1,
         name: 'مريم علي',
+        email: 'maryam@example.com',
         status: 'suspended',
         createdAt: '2026-09-10T08:00:00Z',
         workspaceCount: 1,
@@ -60,6 +71,7 @@ export function createDemoAdmin(): AdminDemoData {
         name: 'مساحة أحمد',
         schoolName: 'مدرسة المستقبل',
         ownerName: 'أحمد حسن',
+        ownerEmail: 'ahmed@example.com',
         status: 'active',
         students: 42,
         classes: 3,
@@ -72,6 +84,7 @@ export function createDemoAdmin(): AdminDemoData {
         name: 'مساحة مريم',
         schoolName: 'مدرسة الأمل',
         ownerName: 'مريم علي',
+        ownerEmail: 'maryam@example.com',
         status: 'suspended',
         students: 18,
         classes: 2,
@@ -109,6 +122,9 @@ export function createDemoAdmin(): AdminDemoData {
         version: 1,
         workspaceId: id(10),
         workspaceName: 'مساحة أحمد',
+        schoolName: 'مدرسة المستقبل',
+        ownerName: 'أحمد حسن',
+        ownerEmail: 'ahmed@example.com',
         planCode: 'trial',
         planName: 'تجربة مجانية · 3 أشهر',
         status: 'trialing',
@@ -119,6 +135,9 @@ export function createDemoAdmin(): AdminDemoData {
         version: 1,
         workspaceId: id(11),
         workspaceName: 'مساحة مريم',
+        schoolName: 'مدرسة الأمل',
+        ownerName: 'مريم علي',
+        ownerEmail: 'maryam@example.com',
         planCode: 'demo_basic',
         planName: 'أساسية تجريبية',
         status: 'expired',
@@ -148,18 +167,45 @@ export function demoAdminSnapshot(
   tab: AdminTab,
   page = 1,
   q = '',
-  now = Date.now()
+  now = Date.now(),
+  filter: AdminFilter = ''
 ): AdminSnapshot {
+  const week = 7 * 86400000,
+    live = (s: AdminSubscription) => ['active', 'trialing'].includes(s.status) && Date.parse(s.endsAt) > now,
+    ending = (s: AdminSubscription) => live(s) && Date.parse(s.endsAt) <= now + week;
   const rows = tab === 'overview' || tab === 'support' ? [] : data[tab];
-  const filtered = rows.filter(r =>
-    Object.entries(r)
-      .filter(([key]) => ['name', 'schoolName', 'workspaceName', 'code', 'key', 'action', 'reason'].includes(key))
-      .some(([, v]) => String(v).toLocaleLowerCase().includes(q.toLocaleLowerCase()))
-  );
+  const searchable = [
+    'name',
+    'email',
+    'schoolName',
+    'workspaceName',
+    'ownerName',
+    'ownerEmail',
+    'code',
+    'key',
+    'action',
+    'reason',
+  ];
+  const filtered = rows
+    .filter(r =>
+      Object.entries(r)
+        .filter(([key]) => searchable.includes(key))
+        .some(([, v]) => String(v).toLocaleLowerCase().includes(q.toLocaleLowerCase()))
+    )
+    .filter(r => {
+      if (tab !== 'subscriptions' || !filter) return true;
+      const sub = r as AdminSubscription;
+      if (filter === 'ending') return ending(sub);
+      if (filter === 'expired') return !live(sub);
+      return sub.status === filter && live(sub);
+    });
+  const plan = (workspaceId: string) => data.subscriptions.find(s => s.workspaceId === workspaceId)?.planName ?? null;
   return {
     identity: data.identity,
     tab,
     page,
+    q,
+    filter,
     total: filtered.length,
     rows: filtered.slice((page - 1) * 25, page * 25),
     overview:
@@ -176,6 +222,34 @@ export function demoAdminSnapshot(
             expiredSubscriptions: data.subscriptions.filter(s => s.status === 'expired' || Date.parse(s.endsAt) <= now)
               .length,
             testCheckouts: data.payments.length,
+            newThisWeek: data.workspaces.filter(w => Date.parse(w.createdAt) > now - week).length,
+            endingSoon: data.subscriptions
+              .filter(ending)
+              .sort((x, y) => Date.parse(x.endsAt) - Date.parse(y.endsAt))
+              .map(s => ({
+                id: s.id,
+                version: s.version,
+                workspaceName: s.workspaceName,
+                schoolName: s.schoolName ?? '',
+                ownerName: s.ownerName ?? '',
+                ownerEmail: s.ownerEmail ?? null,
+                planName: s.planName,
+                status: s.status,
+                endsAt: s.endsAt,
+              })),
+            recentWorkspaces: [...data.workspaces]
+              .sort((x, y) => Date.parse(y.createdAt) - Date.parse(x.createdAt))
+              .slice(0, 6)
+              .map(w => ({
+                id: w.id,
+                name: w.name,
+                schoolName: w.schoolName,
+                ownerName: w.ownerName,
+                ownerEmail: w.ownerEmail ?? null,
+                createdAt: w.createdAt,
+                planName: plan(w.id),
+                students: w.students,
+              })),
           }
         : null,
     support:
@@ -267,6 +341,7 @@ export function mutateDemoAdmin(data: AdminDemoData, cmd: AdminCommand, now: str
       name: 'مساحة محذوفة',
       schoolName: 'محذوفة',
       ownerName: 'مستخدم محذوف',
+      ownerEmail: null,
       status: 'archived',
       version: r.version + 1,
     });

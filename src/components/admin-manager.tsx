@@ -1,7 +1,22 @@
 'use client';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
 import Link from 'next/link';
-import {ShieldCheck, Search, RefreshCw, X} from 'lucide-react';
+import {
+  ShieldCheck,
+  Search,
+  RefreshCw,
+  X,
+  Users,
+  School,
+  Sparkles,
+  Hourglass,
+  CircleCheck,
+  CircleX,
+  UserX,
+  Ban,
+  Mail,
+  type LucideIcon,
+} from 'lucide-react';
 import {Brand} from './brand';
 import {ThemeToggle} from './theme-toggle';
 import {adminAr as a} from '@/i18n/admin-ar';
@@ -11,6 +26,9 @@ import {
   adminCommandSchema,
   actionPermission,
   paymentMethods,
+  adminFilters,
+  type AdminFilter,
+  type AdminOverview,
   type AdminSnapshot,
   type AdminTab,
   type AdminRow,
@@ -419,7 +437,7 @@ function AdminEditor({
 }
 const columns: Partial<Record<AdminTab, [string, string][]>> = {
   users: [
-    ['name', a.name],
+    ['teacher', a.teacher],
     ['status', a.status],
     ['workspaceCount', a.memberships],
     ['createdAt', a.createdAt],
@@ -427,7 +445,7 @@ const columns: Partial<Record<AdminTab, [string, string][]>> = {
   workspaces: [
     ['name', a.workspace],
     ['schoolName', a.school],
-    ['ownerName', a.owner],
+    ['owner', a.teacher],
     ['status', a.status],
     ['students', a.students],
     ['classes', a.classes],
@@ -441,11 +459,11 @@ const columns: Partial<Record<AdminTab, [string, string][]>> = {
     ['published', a.published],
   ],
   subscriptions: [
-    ['workspaceName', a.workspace],
-    ['workspaceId', a.workspaceId],
+    ['owner', a.teacher],
+    ['school', a.school],
     ['planName', a.plan],
     ['status', a.status],
-    ['endsAt', a.endsAt],
+    ['remaining', a.endsAt],
   ],
   payments: [
     ['workspaceName', a.workspace],
@@ -467,6 +485,73 @@ const columns: Partial<Record<AdminTab, [string, string][]>> = {
     ['version', a.version],
   ],
 };
+const badgeTone: Record<string, string> = {
+  active: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+  trialing: 'bg-sky-500/12 text-sky-700 dark:text-sky-300',
+  verified: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+  expired: 'bg-red-500/12 text-red-700 dark:text-red-300',
+  suspended: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  past_due: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+};
+function StatusBadge({status}: {status: string}) {
+  return (
+    <span
+      className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${badgeTone[status] ?? 'bg-muted text-muted-foreground'}`}
+    >
+      {statuses[status] ?? status}
+    </span>
+  );
+}
+function Person({name, email}: {name?: string; email?: string | null}) {
+  return (
+    <span className="block min-w-40">
+      <bdi className="block font-bold">{name || '—'}</bdi>
+      <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+        <Mail className="size-3 shrink-0" />
+        {email ? (
+          <bdi dir="ltr" className="break-all">
+            {email}
+          </bdi>
+        ) : (
+          a.noEmail
+        )}
+      </span>
+    </span>
+  );
+}
+const daysUntil = (value: string) => Math.ceil((Date.parse(value) - Date.now()) / 86400000);
+function Remaining({endsAt}: {endsAt: string}) {
+  const days = daysUntil(endsAt);
+  return (
+    <span className="block whitespace-nowrap">
+      {date(endsAt)}
+      <span
+        className={`block text-xs ${days <= 0 ? 'text-red-600 dark:text-red-300' : days <= 7 ? 'font-bold text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`}
+      >
+        {days <= 0 ? a.ended : a.daysLeft(days)}
+      </span>
+    </span>
+  );
+}
+function cell(row: AdminRow, key: string) {
+  if (key === 'teacher') return <Person name={(row as AdminUser).name} email={(row as AdminUser).email} />;
+  if (key === 'owner') {
+    const r = row as AdminWorkspace | AdminSubscription;
+    return <Person name={r.ownerName} email={r.ownerEmail} />;
+  }
+  if (key === 'school') {
+    const r = row as AdminSubscription;
+    return (
+      <span className="block min-w-32">
+        <bdi className="block">{r.schoolName || '—'}</bdi>
+        <bdi className="block text-xs text-muted-foreground">{r.workspaceName}</bdi>
+      </span>
+    );
+  }
+  if (key === 'remaining') return <Remaining endsAt={(row as AdminSubscription).endsAt} />;
+  if (key === 'status') return <StatusBadge status={String(Reflect.get(row, key))} />;
+  return <bdi>{display(row, key)}</bdi>;
+}
 function display(row: AdminRow, key: string) {
   const value = Reflect.get(row, key);
   if (value === null || value === undefined) return '—';
@@ -484,6 +569,7 @@ export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoD
     [dataset, setDataset] = useState(demoData),
     [q, setQ] = useState(''),
     [appliedQ, setAppliedQ] = useState(''),
+    [filter, setFilter] = useState<AdminFilter>(initial.filter ?? ''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
@@ -518,14 +604,15 @@ export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoD
       setBusy(false);
     }
   }
-  async function load(tab = state.tab, page = state.page, query = appliedQ) {
+  async function load(tab = state.tab, page = state.page, query = appliedQ, status = filter) {
+    const f = tab === 'subscriptions' ? status : '';
     setBusy(true);
     setError('');
     try {
       if (dataset) {
-        setState(demoAdminSnapshot(dataset, tab, page, query));
+        setState(demoAdminSnapshot(dataset, tab, page, query, undefined, f));
       } else {
-        const r = await fetch('/api/admin?' + new URLSearchParams({tab, page: String(page), q: query}), {
+        const r = await fetch('/api/admin?' + new URLSearchParams({tab, page: String(page), q: query, filter: f}), {
           cache: 'no-store',
         });
         const body = await r.json();
@@ -533,6 +620,7 @@ export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoD
         setState(body.state);
       }
       setAppliedQ(query);
+      setFilter(f);
     } catch (e) {
       setError(errorMessage(e instanceof Error ? e.message : ''));
     } finally {
@@ -572,7 +660,7 @@ export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoD
       if (dataset) {
         const next = mutateDemoAdmin(dataset, command, new Date().toISOString());
         setDataset(next);
-        setState(demoAdminSnapshot(next, state.tab, state.page, appliedQ));
+        setState(demoAdminSnapshot(next, state.tab, state.page, appliedQ, undefined, filter));
         setEditor(null);
         setNotice(a.saved);
       } else {
@@ -674,7 +762,7 @@ export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoD
                 onClick={() => {
                   setQ('');
                   setNotice('');
-                  void load(t, 1, '');
+                  void load(t, 1, '', '');
                 }}
               >
                 {a.tabs[t]}
@@ -682,7 +770,14 @@ export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoD
             ))}
         </nav>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold">{a.tabs[state.tab]}</h2>
+          <div>
+            <h2 className="text-lg font-bold">{a.tabs[state.tab]}</h2>
+            {(state.tab === 'overview' ? a.overviewIntro : a.tabHints[state.tab]) && (
+              <p className="mt-1 max-w-3xl text-sm leading-7 text-muted-foreground">
+                {state.tab === 'overview' ? a.overviewIntro : a.tabHints[state.tab]}
+              </p>
+            )}
+          </div>
           <button className="btn-secondary gap-2" disabled={busy} onClick={() => load()}>
             <RefreshCw className="size-4" />
             {a.refresh}
@@ -702,14 +797,16 @@ export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoD
           </p>
         )}
         {state.tab === 'overview' && state.overview && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {Object.entries(state.overview).map(([k, v]) => (
-              <div key={k} className="panel p-5">
-                <p className="text-sm text-muted-foreground">{a.overviewLabels[k as keyof typeof a.overviewLabels]}</p>
-                <p className="mt-3 text-3xl font-bold">{number(v)}</p>
-              </div>
-            ))}
-          </div>
+          <Overview
+            overview={state.overview}
+            busy={busy}
+            can={t => state.identity.permissions.includes(tabPermission[t])}
+            go={(t, query = '', status: AdminFilter = '') => {
+              setQ(query);
+              setNotice('');
+              void load(t, 1, query, status);
+            }}
+          />
         )}
         {state.tab === 'support' && state.support && (
           <section className="panel space-y-4 p-5">
@@ -734,24 +831,39 @@ export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoD
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <form
-                className="flex flex-wrap gap-2"
+                className="flex w-full flex-wrap gap-2 sm:w-auto"
+                role="search"
                 onSubmit={e => {
                   e.preventDefault();
                   void load(state.tab, 1, q);
                 }}
               >
                 <input
-                  className={field + ' max-w-72'}
-                  aria-label={a.search}
-                  placeholder={a.search}
+                  className={field + ' min-w-0 flex-1 sm:w-96 sm:flex-none'}
+                  type="search"
+                  aria-label={a.searchFor[state.tab] ?? a.search}
+                  placeholder={a.searchFor[state.tab] ?? a.search}
                   maxLength={80}
                   value={q}
                   onChange={e => setQ(e.target.value)}
                 />
-                <button className="btn-secondary gap-2" disabled={busy}>
+                <button className="btn-primary gap-2" disabled={busy}>
                   <Search className="size-4" />
                   {a.applySearch}
                 </button>
+                {appliedQ && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      setQ('');
+                      void load(state.tab, 1, '');
+                    }}
+                  >
+                    {a.clearSearch}
+                  </button>
+                )}
               </form>
               {state.tab === 'plans' && allowed('plans.write') && (
                 <button className="btn-primary" disabled={busy} onClick={() => open('plan.create', null)}>
@@ -759,6 +871,22 @@ export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoD
                 </button>
               )}
             </div>
+            {state.tab === 'subscriptions' && (
+              <div className="flex flex-wrap gap-2" role="group" aria-label={a.filterLabel}>
+                {adminFilters.map(f => (
+                  <button
+                    key={f || 'all'}
+                    type="button"
+                    aria-pressed={filter === f}
+                    disabled={busy}
+                    className={`min-h-10 rounded-full border px-4 text-sm font-bold transition ${filter === f ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted'}`}
+                    onClick={() => load('subscriptions', 1, appliedQ, f)}
+                  >
+                    {a.filters[f]}
+                  </button>
+                ))}
+              </div>
+            )}
             {state.tab === 'payments' && <p className="text-sm leading-7 text-muted-foreground">{a.paymentsHint}</p>}
             {state.tab === 'flags' && <p className="text-sm leading-7 text-muted-foreground">{a.flagsHint}</p>}
             {busy ? (
@@ -789,8 +917,8 @@ export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoD
                     {state.rows.map(row => (
                       <tr key={row.id} className="border-t border-border">
                         {columns[state.tab]?.map(([k]) => (
-                          <td key={k} className="min-w-28 max-w-xs px-4 py-3">
-                            <bdi>{display(row, k)}</bdi>
+                          <td key={k} className="min-w-28 max-w-xs px-4 py-3 align-top">
+                            {cell(row, k)}
                           </td>
                         ))}
                         <td className="space-y-2 px-4 py-3">
@@ -942,5 +1070,140 @@ function PlanDetails({plan, onClose}: {plan: AdminPlan; onClose: () => void}) {
         </div>
       </dl>
     </dialog>
+  );
+}
+type Go = (tab: AdminTab, query?: string, status?: AdminFilter) => void;
+function Overview({
+  overview,
+  busy,
+  can,
+  go,
+}: {
+  overview: AdminOverview;
+  busy: boolean;
+  can: (tab: AdminTab) => boolean;
+  go: Go;
+}) {
+  const cards: {
+    key: keyof typeof a.overviewLabels;
+    icon: LucideIcon;
+    tone: string;
+    tab: AdminTab;
+    filter?: AdminFilter;
+  }[] = [
+    {key: 'users', icon: Users, tone: 'text-primary', tab: 'users'},
+    {key: 'workspaces', icon: School, tone: 'text-primary', tab: 'workspaces'},
+    {key: 'newThisWeek', icon: Sparkles, tone: 'text-violet-600 dark:text-violet-300', tab: 'workspaces'},
+    {
+      key: 'trialSubscriptions',
+      icon: Hourglass,
+      tone: 'text-sky-600 dark:text-sky-300',
+      tab: 'subscriptions',
+      filter: 'trialing',
+    },
+    {
+      key: 'activeSubscriptions',
+      icon: CircleCheck,
+      tone: 'text-emerald-600 dark:text-emerald-300',
+      tab: 'subscriptions',
+      filter: 'active',
+    },
+    {
+      key: 'expiredSubscriptions',
+      icon: CircleX,
+      tone: 'text-red-600 dark:text-red-300',
+      tab: 'subscriptions',
+      filter: 'expired',
+    },
+    {key: 'suspendedUsers', icon: UserX, tone: 'text-amber-600 dark:text-amber-300', tab: 'users'},
+    {key: 'suspendedWorkspaces', icon: Ban, tone: 'text-amber-600 dark:text-amber-300', tab: 'workspaces'},
+  ];
+  const ending = overview.endingSoon ?? [],
+    recent = overview.recentWorkspaces ?? [];
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {cards.map(({key, icon: Icon, tone, tab, filter}) => (
+          <button
+            key={key}
+            type="button"
+            disabled={busy || !can(tab)}
+            onClick={() => go(tab, '', filter)}
+            className="panel flex flex-col items-start gap-3 p-4 text-right transition hover:border-primary/50 hover:shadow-md disabled:cursor-default disabled:hover:shadow-none sm:p-5"
+          >
+            <Icon className={`size-6 ${tone}`} />
+            <span className="text-3xl font-bold">{number(overview[key] ?? 0)}</span>
+            <span className="text-sm leading-6 text-muted-foreground">{a.overviewLabels[key]}</span>
+          </button>
+        ))}
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="panel p-5" aria-labelledby="ending-soon">
+          <h3 id="ending-soon" className="flex items-center gap-2 font-bold">
+            <Hourglass className="size-5 text-amber-600 dark:text-amber-300" />
+            {a.endingSoonTitle}
+          </h3>
+          <p className="mt-1 text-sm leading-7 text-muted-foreground">{a.endingSoonHint}</p>
+          {!ending.length ? (
+            <p className="mt-4 rounded-xl bg-muted p-4 text-sm">{a.endingSoonEmpty}</p>
+          ) : (
+            <ul className="mt-4 divide-y divide-border">
+              {ending.map(s => (
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="min-w-0 space-y-1">
+                    <Person name={s.ownerName} email={s.ownerEmail} />
+                    <p className="text-xs text-muted-foreground">
+                      <bdi>{s.schoolName || s.workspaceName}</bdi> · {s.planName}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <StatusBadge status={s.status} />
+                    <Remaining endsAt={s.endsAt} />
+                    {can('subscriptions') && (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        disabled={busy}
+                        onClick={() => go('subscriptions', s.ownerEmail || s.ownerName || s.workspaceName)}
+                      >
+                        {a.open}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section className="panel p-5" aria-labelledby="recent-schools">
+          <h3 id="recent-schools" className="flex items-center gap-2 font-bold">
+            <School className="size-5 text-primary" />
+            {a.recentTitle}
+          </h3>
+          {!recent.length ? (
+            <p className="mt-4 rounded-xl bg-muted p-4 text-sm">{a.recentEmpty}</p>
+          ) : (
+            <ul className="mt-4 divide-y divide-border">
+              {recent.map(w => (
+                <li key={w.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-bold">
+                      <bdi>{w.schoolName || w.name}</bdi>
+                    </p>
+                    <Person name={w.ownerName} email={w.ownerEmail} />
+                  </div>
+                  <div className="text-left text-xs leading-6 text-muted-foreground">
+                    <p>{w.planName ?? a.noPlan}</p>
+                    <p>
+                      {a.students}: {number(w.students)} · {date(w.createdAt)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
   );
 }

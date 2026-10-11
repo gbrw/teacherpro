@@ -39,7 +39,7 @@ export async function erasureSuite(db) {
     }
   };
   const version = async wid =>
-    (await db.query("SELECT private.admin_snapshot('workspaces',1,'') s")).rows[0].s.rows.find(r => r.id === wid)
+    (await db.query("SELECT private.admin_snapshot('workspaces',1,'','') s")).rows[0].s.rows.find(r => r.id === wid)
       .version;
   await db.exec('BEGIN');
   try {

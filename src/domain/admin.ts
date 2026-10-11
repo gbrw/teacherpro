@@ -53,11 +53,15 @@ export const operationalFlags = [
   'allow_promotion',
 ] as const;
 export type OperationalFlag = (typeof operationalFlags)[number];
+// Subscription status filter; "ending" means an active or trial period that ends within 7 days.
+export const adminFilters = ['', 'trialing', 'active', 'expired', 'ending'] as const;
+export type AdminFilter = (typeof adminFilters)[number];
 export const adminQuerySchema = z
   .object({
     tab: z.enum(adminTabs).default('overview'),
     page: z.coerce.number().int().min(1).max(10000).default(1),
     q: z.string().trim().max(80).default(''),
+    filter: z.enum(adminFilters).default(''),
   })
   .strict();
 // Payments are confirmed outside the platform (WhatsApp request), then recorded with a reference on activation.
@@ -120,6 +124,7 @@ export type AdminUser = {
   id: string;
   version: number;
   name: string;
+  email?: string | null;
   status: string;
   createdAt: string;
   workspaceCount: number;
@@ -132,6 +137,7 @@ export type AdminWorkspace = {
   schoolName: string;
   status: string;
   ownerName: string;
+  ownerEmail?: string | null;
   students: number;
   classes: number;
   years: number;
@@ -150,10 +156,34 @@ export type AdminSubscription = {
   version: number;
   workspaceId: string;
   workspaceName: string;
+  schoolName?: string;
+  ownerName?: string;
+  ownerEmail?: string | null;
   planName: string;
   planCode: string;
   status: string;
   endsAt: string;
+};
+export type AdminEnding = {
+  id: string;
+  version: number;
+  workspaceName: string;
+  schoolName: string;
+  ownerName: string;
+  ownerEmail: string | null;
+  planName: string;
+  status: string;
+  endsAt: string;
+};
+export type AdminRecentWorkspace = {
+  id: string;
+  name: string;
+  schoolName: string;
+  ownerName: string;
+  ownerEmail: string | null;
+  createdAt: string;
+  planName: string | null;
+  students: number;
 };
 export type AdminPayment = {
   id: string;
@@ -196,11 +226,16 @@ export type AdminOverview = {
   trialSubscriptions: number;
   expiredSubscriptions: number;
   testCheckouts: number;
+  newThisWeek?: number;
+  endingSoon?: AdminEnding[];
+  recentWorkspaces?: AdminRecentWorkspace[];
 };
 export type AdminSnapshot = {
   identity: AdminIdentity;
   tab: AdminTab;
   page: number;
+  q?: string;
+  filter?: AdminFilter;
   total: number;
   rows: AdminRow[];
   overview: AdminOverview | null;

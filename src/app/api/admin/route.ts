@@ -38,7 +38,7 @@ export async function GET(request: Request) {
     const query = adminQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
     if (!query.success) return apiError('INVALID_INPUT', 400);
     return NextResponse.json(
-      {state: await getAdminSnapshot(user.id, query.data.tab, query.data.page, query.data.q)},
+      {state: await getAdminSnapshot(user.id, query.data.tab, query.data.page, query.data.q, query.data.filter)},
       {headers: {'Cache-Control': 'no-store'}}
     );
   } catch (e) {

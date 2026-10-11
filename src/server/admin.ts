@@ -9,6 +9,7 @@ import {
   type AdminSnapshot,
   type OperationalFlag,
   type AdminTab,
+  type AdminFilter,
 } from '@/domain/admin';
 const codes = [
   'FORBIDDEN',
@@ -40,17 +41,29 @@ export async function getAdminIdentity(actorId: string) {
     return failure(e);
   }
 }
-export async function getAdminSnapshot(actorId: string, tab: AdminTab, page = 1, q = '') {
+export async function getAdminSnapshot(actorId: string, tab: AdminTab, page = 1, q = '', filter: AdminFilter = '') {
   try {
     return await transaction(
       actorId,
       async c =>
-        (await c.query<{state: AdminSnapshot}>('SELECT private.admin_snapshot($1,$2,$3) state', [tab, page, q])).rows[0]
-          .state
+        (
+          await c.query<{state: AdminSnapshot}>('SELECT private.admin_snapshot($1,$2,$3,$4) state', [
+            tab,
+            page,
+            q,
+            filter,
+          ])
+        ).rows[0].state
     );
   } catch (e) {
     return failure(e);
   }
+}
+// Copies the verified sign-in email to the teacher's profile so administrators can find them by it.
+// Best effort: a failure here must never block the page that triggered it.
+export async function syncProfileEmail(actorId: string, email: string | undefined) {
+  if (!email) return;
+  await transaction(actorId, c => c.query('SELECT private.sync_profile_email($1)', [email])).catch(() => {});
 }
 export async function mutateAdmin(actorId: string, command: AdminCommand) {
   const identity = await getAdminIdentity(actorId);

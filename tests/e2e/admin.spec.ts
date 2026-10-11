@@ -15,11 +15,11 @@ const confirm = async (page: import('@playwright/test').Page) => {
 test('overview, bounded search, empty state and mobile layout are usable', async ({page}) => {
   await expect(page.getByRole('heading', {name: 'الإدارة المركزية'})).toBeVisible();
   await tab(page, 'المستخدمون');
-  await page.getByRole('textbox', {name: 'بحث بالاسم'}).fill('مريم');
+  await page.getByRole('searchbox', {name: 'بحث باسم المدرس أو البريد'}).fill('مريم');
   await page.getByRole('button', {name: 'بحث', exact: true}).click();
   await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(1);
   await expect(page.getByRole('table')).toContainText('مريم علي');
-  await page.getByRole('textbox', {name: 'بحث بالاسم'}).fill('غير موجود');
+  await page.getByRole('searchbox', {name: 'بحث باسم المدرس أو البريد'}).fill('غير موجود');
   await page.getByRole('button', {name: 'بحث', exact: true}).click();
   await expect(page.getByText('لا توجد نتائج لهذا البحث.')).toBeVisible();
   await tab(page, 'نظرة عامة');
@@ -131,4 +131,30 @@ test('admin endpoints stay protected without configured services and no admin pa
   }
   await page.goto('/offline-shell.html');
   await expect(page.getByRole('heading', {level: 1})).toContainText('العمل دون إنترنت');
+});
+test('subscriptions and trials are searchable by teacher name or email and filterable by status', async ({page}) => {
+  await expect(page.getByText('مدارس جديدة هذا الأسبوع')).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'أحدث المدارس المسجلة'})).toBeVisible();
+  await page.getByRole('button', {name: /تجارب سارية/}).click();
+  const filters = page.getByRole('group', {name: 'تصفية حسب الحالة'});
+  await expect(filters.getByRole('button', {name: 'تجريبي', exact: true})).toHaveAttribute('aria-pressed', 'true');
+  const rows = page.getByRole('table').locator('tbody tr');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('ahmed@example.com');
+  await filters.getByRole('button', {name: 'الكل', exact: true}).click();
+  await expect(rows).toHaveCount(2);
+  const search = page.getByRole('searchbox', {name: 'بحث باسم المدرس أو البريد أو المدرسة'});
+  await search.fill('maryam@example.com');
+  await page.getByRole('button', {name: 'بحث', exact: true}).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('مريم علي');
+  await expect(rows).toContainText('منتهي');
+  await filters.getByRole('button', {name: 'نشط', exact: true}).click();
+  await expect(page.getByText('لا توجد نتائج لهذا البحث.')).toBeVisible();
+  await page.getByRole('button', {name: 'مسح البحث'}).click();
+  await filters.getByRole('button', {name: 'منتهي', exact: true}).click();
+  await expect(rows).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(
+    true
+  );
 });

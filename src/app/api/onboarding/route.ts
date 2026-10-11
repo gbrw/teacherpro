@@ -1,4 +1,4 @@
-import {requireOperationalFlag} from '@/server/admin';
+import {requireOperationalFlag, syncProfileEmail} from '@/server/admin';
 import {NextResponse} from 'next/server';
 import {onboardingSchema} from '@/domain/validation';
 import {actor} from '@/server/auth';
@@ -23,6 +23,7 @@ export async function POST(request: Request) {
       ]);
       return rows[0].id;
     });
+    await syncProfileEmail(user.id, user.email);
     return NextResponse.json({workspaceId, redirect: '/dashboard'}, {headers: {'Cache-Control': 'no-store'}});
   } catch (error) {
     const message = error instanceof Error ? error.message : '';

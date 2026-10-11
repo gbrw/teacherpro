@@ -31,7 +31,7 @@ it('strict admin commands require confirmation, reason and versions without acto
     expect(adminCommandSchema.safeParse({...cmd, ...patch}).success).toBe(false);
 });
 it('administrative queries are bounded and whitelist tabs and filters', () => {
-  expect(adminQuerySchema.parse({})).toEqual({tab: 'overview', page: 1, q: ''});
+  expect(adminQuerySchema.parse({})).toEqual({tab: 'overview', page: 1, q: '', filter: ''});
   for (const input of [{tab: 'grades'}, {page: 0}, {page: 10001}, {q: 'x'.repeat(81)}, {actorId: crypto.randomUUID()}])
     expect(adminQuerySchema.safeParse(input).success).toBe(false);
 });
@@ -127,4 +127,20 @@ it('local snapshots support search, empty states and metadata without student re
   expect(demoAdminSnapshot(data, 'users', 2).rows).toHaveLength(0);
   expect(demoAdminSnapshot(data, 'overview', 1, '', Date.parse(now)).overview?.trialSubscriptions).toBe(1);
   expect(JSON.stringify(demoAdminSnapshot(data, 'workspaces'))).not.toContain('grades');
+});
+it('subscriptions and trials are found by teacher name or email and filtered by status', () => {
+  const data = createDemoAdmin(),
+    at = Date.parse(now);
+  expect(demoAdminSnapshot(data, 'subscriptions', 1, 'AHMED@example').rows).toHaveLength(1);
+  expect(demoAdminSnapshot(data, 'subscriptions', 1, 'مريم علي').rows).toHaveLength(1);
+  expect(demoAdminSnapshot(data, 'subscriptions', 1, '', at, 'trialing').rows.map(r => r.id)).toEqual([
+    data.subscriptions[0].id,
+  ]);
+  expect(demoAdminSnapshot(data, 'subscriptions', 1, '', at, 'expired').rows.map(r => r.id)).toEqual([
+    data.subscriptions[1].id,
+  ]);
+  expect(demoAdminSnapshot(data, 'subscriptions', 1, '', at, 'active').rows).toHaveLength(0);
+  const overview = demoAdminSnapshot(data, 'overview', 1, '', at).overview!;
+  expect(overview.recentWorkspaces?.[0].ownerEmail).toBe('maryam@example.com');
+  expect(overview.endingSoon?.every(s => Date.parse(s.endsAt) <= at + 7 * 86400000)).toBe(true);
 });

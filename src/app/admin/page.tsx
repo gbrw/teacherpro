@@ -1,7 +1,7 @@
 import {redirect, notFound} from 'next/navigation';
 import {readiness} from '@/server/config';
 import {requireActor} from '@/server/auth';
-import {getAdminIdentity, getAdminSnapshot} from '@/server/admin';
+import {getAdminIdentity, getAdminSnapshot, syncProfileEmail} from '@/server/admin';
 import {adminQuerySchema, adminTabs, tabPermission} from '@/domain/admin';
 import {AdminManager} from '@/components/admin-manager';
 export const dynamic = 'force-dynamic';
@@ -10,11 +10,16 @@ export default async function AdminPage({searchParams}: {searchParams: Promise<R
   const user = await requireActor(),
     identity = await getAdminIdentity(user.id);
   if (!identity) notFound();
+  await syncProfileEmail(user.id, user.email);
   const params = await searchParams;
   const parsed = adminQuerySchema.safeParse({
     ...params,
     tab: params.tab ?? adminTabs.find(t => identity.permissions.includes(tabPermission[t])),
   });
   if (!parsed.success || !identity.permissions.includes(tabPermission[parsed.data.tab])) notFound();
-  return <AdminManager initial={await getAdminSnapshot(user.id, parsed.data.tab, parsed.data.page, parsed.data.q)} />;
+  return (
+    <AdminManager
+      initial={await getAdminSnapshot(user.id, parsed.data.tab, parsed.data.page, parsed.data.q, parsed.data.filter)}
+    />
+  );
 }

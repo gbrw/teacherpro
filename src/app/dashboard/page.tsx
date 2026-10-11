@@ -4,7 +4,7 @@ import {DashboardView} from '@/components/dashboard-view';
 import {requireActor} from '@/server/auth';
 import {readiness} from '@/server/config';
 import {listWorkspaces} from '@/server/workspaces';
-import {getAdminIdentity} from '@/server/admin';
+import {getAdminIdentity, syncProfileEmail} from '@/server/admin';
 export const dynamic = 'force-dynamic';
 export default async function Dashboard({searchParams}: {searchParams: Promise<{workspace?: string}>}) {
   if (!readiness()) redirect('/setup');
@@ -15,6 +15,7 @@ export default async function Dashboard({searchParams}: {searchParams: Promise<{
     throw e;
   });
   if (!spaces.length) redirect('/onboarding');
+  await syncProfileEmail(user.id, user.email);
   const requested = (await searchParams).workspace;
   const ws = requested ? spaces.find(w => w.id === requested) : spaces[0];
   if (!ws) notFound();

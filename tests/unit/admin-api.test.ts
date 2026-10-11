@@ -77,7 +77,7 @@ it('GET/POST use the trusted actor and never cache administration responses', as
   const r = await GET(new Request('http://localhost:3000/api/admin?tab=users&page=2&q=abc'));
   expect(r.status).toBe(200);
   expect(r.headers.get('cache-control')).toBe('no-store');
-  expect(m.snapshot).toHaveBeenCalledWith(data.identity.actorId, 'users', 2, 'abc');
+  expect(m.snapshot).toHaveBeenCalledWith(data.identity.actorId, 'users', 2, 'abc', '');
   const write = await POST(request());
   expect(write.status).toBe(200);
   expect(m.mutate).toHaveBeenCalledWith(data.identity.actorId, cmd);

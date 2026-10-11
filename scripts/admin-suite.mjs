@@ -29,8 +29,8 @@ export async function adminSuite(db) {
       await db.exec('RELEASE SAVEPOINT rejected');
     }
   };
-  const snap = async (tab, page = 1, q = '') =>
-    (await db.query('SELECT private.admin_snapshot($1,$2,$3) state', [tab, page, q])).rows[0].state;
+  const snap = async (tab, page = 1, q = '', filter = '') =>
+    (await db.query('SELECT private.admin_snapshot($1,$2,$3,$4) state', [tab, page, q, filter])).rows[0].state;
   const command = (action, target, fields = {}) => ({
     action,
     operationId: randomUUID(),
@@ -77,7 +77,7 @@ export async function adminSuite(db) {
     await app(ordinary);
     const wid = (await db.query('SELECT private.onboard($1::jsonb) id', [JSON.stringify(onboard)])).rows[0].id;
     assert.equal((await db.query('SELECT private.admin_identity() identity')).rows[0].identity, null);
-    await reject("SELECT private.admin_snapshot($1,1,'')", ['users'], /FORBIDDEN/);
+    await reject("SELECT private.admin_snapshot($1,1,'','')", ['users'], /FORBIDDEN/);
     await reject(
       'SELECT private.admin_mutate($1::jsonb)',
       [JSON.stringify(command('user.status', {id: ordinary, version: 1}, {status: 'suspended'}))],
@@ -104,8 +104,33 @@ export async function adminSuite(db) {
     assert.equal(work.classes, 1);
     assert.equal(work.students, 0);
     assert.equal((await snap('workspaces', 1, 'nonexistent')).rows.length, 0);
-    await reject('SELECT private.admin_snapshot($1,$2,$3)', ['users', 0, ''], /INVALID_INPUT/);
+    await reject("SELECT private.admin_snapshot($1,$2,$3,'')", ['users', 0, ''], /INVALID_INPUT/);
+    await reject("SELECT private.admin_snapshot($1,1,'','bogus')", ['subscriptions'], /INVALID_INPUT/);
     pass('bounded searchable metadata, counts and overview are authoritative');
+    // The teacher's verified sign-in email is copied to their profile and becomes searchable for administrators.
+    await app(ordinary);
+    await db.query('SELECT private.sync_profile_email($1)', ['Teacher@Example.COM']);
+    await db.query('SELECT private.sync_profile_email($1)', ['not an email']);
+    await app(operator);
+    const found = (await snap('users', 1, 'teacher@example')).rows;
+    assert.deepEqual(
+      found.map(u => [u.id, u.email]),
+      [[ordinary, 'teacher@example.com']]
+    );
+    const subs = await snap('subscriptions', 1, 'ordinary teacher');
+    assert.equal(subs.rows.length, 1);
+    assert.equal(subs.rows[0].ownerEmail, 'teacher@example.com');
+    assert.equal((await snap('subscriptions', 1, 'teacher@example.com')).rows.length, 1);
+    assert.equal((await snap('subscriptions', 1, '', 'trialing')).rows.length, 1);
+    assert.equal((await snap('subscriptions', 1, '', 'active')).rows.length, 0);
+    assert.equal((await snap('subscriptions', 1, '', 'expired')).rows.length, 0);
+    assert.equal((await snap('workspaces', 1, 'teacher@example')).rows.length, 1);
+    const overview = (await snap('overview')).overview;
+    assert.equal(overview.newThisWeek, 1);
+    assert.equal(overview.recentWorkspaces[0].ownerEmail, 'teacher@example.com');
+    pass(
+      'users, workspaces, subscriptions and trials are searchable by teacher name or email and filterable by status'
+    );
     const user = (await snap('users')).rows.find(u => u.id === ordinary),
       stop = command('user.status', user, {status: 'suspended'});
     await reject(
@@ -260,8 +285,8 @@ export async function adminSuite(db) {
     );
     await app(support);
     assert.ok((await snap('users')).rows.length);
-    await reject("SELECT private.admin_snapshot($1,1,'')", ['payments'], /FORBIDDEN/);
-    await reject("SELECT private.admin_snapshot($1,1,'')", ['audit'], /FORBIDDEN/);
+    await reject("SELECT private.admin_snapshot($1,1,'','')", ['payments'], /FORBIDDEN/);
+    await reject("SELECT private.admin_snapshot($1,1,'','')", ['audit'], /FORBIDDEN/);
     pass('auditor is read-only; support has no payment, audit or mutation permissions');
     await owner();
     const member = (await db.query('SELECT version FROM platform_admin_members WHERE profile_id=$1', [support]))
@@ -279,7 +304,7 @@ export async function adminSuite(db) {
     ]);
     await app(support);
     assert.equal((await db.query('SELECT private.admin_identity() identity')).rows[0].identity, null);
-    await reject("SELECT private.admin_snapshot($1,1,'')", ['users'], /FORBIDDEN/);
+    await reject("SELECT private.admin_snapshot($1,1,'','')", ['users'], /FORBIDDEN/);
     pass('revocation is rechecked on every read and mutation');
     await owner();
     const custom = {
@@ -313,7 +338,7 @@ export async function adminSuite(db) {
     ]);
     await app(support);
     assert.ok((await snap('plans')).rows.length);
-    await reject("SELECT private.admin_snapshot($1,1,'')", ['users'], /FORBIDDEN/);
+    await reject("SELECT private.admin_snapshot($1,1,'','')", ['users'], /FORBIDDEN/);
     await reject(
       'SELECT private.admin_mutate($1::jsonb)',
       [JSON.stringify(command('flag.update', flag, {enabled: true}))],

@@ -6,6 +6,7 @@ export type ListRules = {label: string; min: number; max: number; limit: number}
 export const subjectRules: ListRules = {label: 'المادة', min: 2, max: 100, limit: 30};
 export const classRules: ListRules = {label: 'الصف', min: 2, max: 100, limit: 30};
 export const sectionRules: ListRules = {label: 'الشعبة', min: 1, max: 100, limit: 15};
+export const departmentRules: ListRules = {label: 'القسم', min: 2, max: 60, limit: 40};
 
 // Accepts one name or several separated by commas (Arabic or English) or new lines.
 export function addNames(list: string[], input: string, rules: ListRules): {list: string[]; error: string} {

@@ -14,20 +14,28 @@ import {
   defaultSchoolYear,
   normalizeName,
   sectionRules,
+  departmentRules,
   subjectRules,
   type AcademicErrors,
   type ClassDraft,
 } from '@/domain/onboarding-builder';
 import {
+  academicSchoolTypes,
   branches,
   branchNames,
   catalog,
   catalogFor,
+  educationTypeNames,
+  educationTypes,
   groupByStage,
   schoolTypeNames,
-  schoolTypes,
   schoolTypeStages,
+  vocationalClasses,
+  vocationalDepartments,
+  vocationalFieldNames,
+  vocationalFields,
   type Branch,
+  type EducationType,
   type SchoolType,
 } from '@/domain/school-stages';
 import {ar} from '@/i18n/ar';
@@ -119,8 +127,11 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
   const [operationId] = useState(() => crypto.randomUUID());
   const router = useRouter();
   const [year, setYear] = useState(() => ({...defaultSchoolYear(), passingScore: '50'}));
+  const [education, setEducation] = useState<EducationType | ''>('');
   const [schoolType, setSchoolType] = useState<SchoolType | ''>('');
   const [chosenBranches, setChosenBranches] = useState<Branch[]>(['scientific', 'literary']);
+  const [departments, setDepartments] = useState<string[]>([]);
+  const [extraDepartments, setExtraDepartments] = useState<string[]>([]);
   const [classes, setClasses] = useState<ClassDraft[]>([]);
   const subjects = allSubjects(classes);
   const [fieldErrors, setFieldErrors] = useState<AcademicErrors>({});
@@ -135,27 +146,62 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
   const icons = [School, CalendarDays, ClipboardCheck];
   const draft = {...year, subjects, classes};
 
+  // Every class the lists can offer: the fixed ladder plus three grades for each vocational department.
+  const known = [
+    ...catalog,
+    ...[...vocationalDepartments.map(d => d.name), ...extraDepartments].flatMap((d, i) => vocationalClasses(d, i)),
+  ];
   // Catalogue classes stay in ladder order; classes the teacher types go after them.
-  const rank = (name: string) => catalog.find(c => c.name === name)?.order ?? 10_000;
+  const rank = (name: string) => known.find(c => c.name === name)?.order ?? 10_000;
   const sorted = (list: ClassDraft[]) =>
     list
       .map((c, i) => ({c, i}))
       .sort((x, y) => rank(x.c.name) - rank(y.c.name) || x.i - y.i)
       .map(x => x.c);
-  const offered = schoolType ? catalogFor(schoolType, chosenBranches) : [];
+  const groups =
+    education === 'vocational'
+      ? departments.map(d => ({label: `${ar.department} ${d}`, items: vocationalClasses(d)}))
+      : schoolType
+        ? groupByStage(catalogFor(schoolType, chosenBranches), c => c.name)
+        : [];
+  // Keeps typed classes and the catalogue classes `keep` allows; drops the rest.
+  const prune = (keep: (c: (typeof known)[number]) => boolean) =>
+    setClasses(cs =>
+      cs.filter(c => {
+        const item = known.find(k => k.name === c.name);
+        return !item || keep(item);
+      })
+    );
+  function chooseEducation(e: EducationType) {
+    setEducation(e);
+    const type = e === 'academic' ? '' : e;
+    setSchoolType(type);
+    prune(c => (e === 'academic' ? !['vocational', 'islamic'].includes(c.stage) : c.stage === e));
+  }
   function chooseType(type: SchoolType) {
     setSchoolType(type);
-    // Classes from stages the new type does not include are dropped; typed classes stay.
-    const allowed = new Set(catalogFor(type, [...branches]).map(c => c.name));
-    setClasses(cs => cs.filter(c => allowed.has(c.name) || !catalog.some(k => k.name === c.name)));
+    prune(c => schoolTypeStages[type].includes(c.stage));
   }
   function toggleBranch(b: Branch) {
     const removing = chosenBranches.includes(b);
     setChosenBranches(removing ? chosenBranches.filter(x => x !== b) : [...chosenBranches, b]);
-    if (removing) setClasses(cs => cs.filter(c => catalog.find(k => k.name === c.name)?.branch !== b));
+    if (removing) prune(c => c.branch !== b);
+  }
+  function toggleDepartment(d: string) {
+    const removing = departments.includes(d);
+    setDepartments(removing ? departments.filter(x => x !== d) : [...departments, d]);
+    if (removing) prune(c => c.department !== d);
+  }
+  function addDepartment(value: string) {
+    const r = addNames([...vocationalDepartments.map(d => d.name), ...extraDepartments], value, departmentRules);
+    if (r.error) return r.error;
+    const added = r.list.slice(vocationalDepartments.length + extraDepartments.length);
+    setExtraDepartments([...extraDepartments, ...added]);
+    setDepartments([...departments, ...added]);
+    return '';
   }
   function toggleClass(name: string) {
-    const item = catalog.find(c => c.name === name)!;
+    const item = known.find(c => c.name === name)!;
     setClasses(cs =>
       cs.some(c => c.name === name)
         ? cs.filter(c => c.name !== name)
@@ -348,24 +394,83 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
               {yearField('startsOn', ar.startsOn, 'date')}
               {yearField('endsOn', ar.endsOn, 'date')}
             </div>
-            <section aria-labelledby="type-title" className="space-y-4">
-              <h3 id="type-title" className="font-semibold">
-                {ar.schoolType}
+            <section aria-labelledby="education-title" className="space-y-4">
+              <h3 id="education-title" className="font-semibold">
+                {ar.educationType}
               </h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-labelledby="type-title">
-                {schoolTypes.map(t => (
+              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="education-title">
+                {educationTypes.map(e => (
                   <button
-                    key={t}
+                    key={e}
                     type="button"
                     role="radio"
-                    aria-checked={schoolType === t}
-                    onClick={() => chooseType(t)}
-                    className={`min-h-12 rounded-xl border px-3 text-sm font-semibold ${schoolType === t ? 'border-primary bg-primary text-white' : 'border-border bg-card hover:bg-muted'}`}
+                    aria-checked={education === e}
+                    onClick={() => chooseEducation(e)}
+                    className={`min-h-12 rounded-xl border px-3 text-sm font-semibold ${education === e ? 'border-primary bg-primary text-white' : 'border-border bg-card hover:bg-muted'}`}
                   >
-                    {schoolTypeNames[t]}
+                    {educationTypeNames[e]}
                   </button>
                 ))}
               </div>
+              {education === 'academic' && (
+                <div>
+                  <h4 id="type-title" className="mb-2 text-sm font-semibold">
+                    {ar.schoolType}
+                  </h4>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-labelledby="type-title">
+                    {academicSchoolTypes.map(t => (
+                      <button
+                        key={t}
+                        type="button"
+                        role="radio"
+                        aria-checked={schoolType === t}
+                        onClick={() => chooseType(t)}
+                        className={`min-h-12 rounded-xl border px-3 text-sm font-semibold ${schoolType === t ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-card hover:bg-muted'}`}
+                      >
+                        {schoolTypeNames[t]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {education === 'vocational' && (
+                <fieldset className="space-y-3">
+                  <legend className="mb-2 text-sm font-semibold">{ar.vocationalDepartments}</legend>
+                  {[
+                    ...vocationalFields.map(f => ({
+                      label: vocationalFieldNames[f],
+                      items: vocationalDepartments.filter(d => d.field === f).map(d => d.name),
+                    })),
+                    {label: ar.addedDepartments, items: extraDepartments},
+                  ]
+                    .filter(g => g.items.length)
+                    .map(g => (
+                      <div key={g.label}>
+                        <p className="mb-1 text-xs font-semibold text-muted-foreground">{g.label}</p>
+                        <div className="flex flex-wrap gap-2">
+                          {g.items.map(d => (
+                            <label
+                              key={d}
+                              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={departments.includes(d)}
+                                onChange={() => toggleDepartment(d)}
+                              />
+                              {d}
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  <AddInput
+                    label={ar.otherDepartment}
+                    placeholder={ar.otherDepartmentPlaceholder}
+                    onAdd={addDepartment}
+                  />
+                </fieldset>
+              )}
               {schoolType && schoolTypeStages[schoolType].includes('preparatory') && (
                 <fieldset>
                   <legend className="mb-2 text-sm font-semibold">{ar.prepBranches}</legend>
@@ -382,10 +487,10 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
                   </div>
                 </fieldset>
               )}
-              {schoolType && (
+              {groups.length > 0 && (
                 <div className="space-y-4">
                   <p className="text-sm text-muted-foreground">{ar.pickClassesHint}</p>
-                  {groupByStage(offered, c => c.name).map(g => (
+                  {groups.map(g => (
                     <fieldset key={g.label} className="rounded-xl border border-border p-4">
                       <legend className="px-1 text-sm font-bold">{g.label}</legend>
                       <div className="grid gap-1 sm:grid-cols-2">

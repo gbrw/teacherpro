@@ -1,8 +1,15 @@
 import {describe, it, expect} from 'vitest';
-import {catalog, catalogFor, groupByStage, stageOf} from '@/domain/school-stages';
+import {
+  catalog,
+  catalogFor,
+  groupByStage,
+  stageOf,
+  standardClassNames,
+  vocationalClasses,
+} from '@/domain/school-stages';
 
-describe('Iraqi school stages', () => {
-  it('builds the ladder: six primary, three intermediate, and four branches for each preparatory grade', () => {
+describe('Iraqi school structure', () => {
+  it('academic: six primary, three intermediate, and scientific/literary for each preparatory grade', () => {
     expect(catalog.filter(c => c.stage === 'primary').map(c => c.name)).toEqual([
       'الأول الابتدائي',
       'الثاني الابتدائي',
@@ -16,37 +23,67 @@ describe('Iraqi school stages', () => {
       'الثاني المتوسط',
       'الثالث المتوسط',
     ]);
-    const prep = catalog.filter(c => c.stage === 'preparatory');
-    expect(prep).toHaveLength(12);
-    expect(prep.slice(0, 4).map(c => c.name)).toEqual([
+    expect(catalog.filter(c => c.stage === 'preparatory').map(c => c.name)).toEqual([
       'الرابع العلمي',
       'الرابع الأدبي',
-      'الرابع المهني',
-      'الرابع الإسلامي',
+      'الخامس العلمي',
+      'الخامس الأدبي',
+      'السادس العلمي',
+      'السادس الأدبي',
     ]);
-    expect(new Set(catalog.map(c => c.name)).size).toBe(catalog.length);
+    expect(new Set(standardClassNames).size).toBe(standardClassNames.length);
     expect(catalog.every(c => c.subjects.length > 0 && new Set(c.subjects).size === c.subjects.length)).toBe(true);
   });
+  it('Islamic education runs from the first to the sixth grade', () => {
+    expect(catalogFor('islamic', []).map(c => c.name)).toEqual([
+      'الأول الإسلامي',
+      'الثاني الإسلامي',
+      'الثالث الإسلامي',
+      'الرابع الإسلامي',
+      'الخامس الإسلامي',
+      'السادس الإسلامي',
+    ]);
+    expect(catalogFor('islamic', [])[0].subjects).toContain('القرآن الكريم');
+  });
+  it('vocational education has three grades in each chosen department, typed departments included', () => {
+    expect(catalogFor('vocational', [], ['الكهرباء', 'تجميع وصيانة الحاسوب']).map(c => c.name)).toEqual([
+      'الأول المهني · الكهرباء',
+      'الثاني المهني · الكهرباء',
+      'الثالث المهني · الكهرباء',
+      'الأول المهني · تجميع وصيانة الحاسوب',
+      'الثاني المهني · تجميع وصيانة الحاسوب',
+      'الثالث المهني · تجميع وصيانة الحاسوب',
+    ]);
+    expect(vocationalClasses('المحاسبة')[0].subjects).toContain('المحاسبة');
+    expect(vocationalClasses('الأمن السيبراني')[0].subjects).toContain('علوم الحاسوب');
+    expect(vocationalClasses('الطباعة')[0].subjects).toContain('العلوم الصناعية');
+  });
   it('a secondary school offers intermediate and the chosen preparatory branches only', () => {
-    const names = catalogFor('secondary', ['scientific', 'islamic']).map(c => c.name);
+    const names = catalogFor('secondary', ['scientific']).map(c => c.name);
     expect(names).toContain('الثالث المتوسط');
-    expect(names).toContain('السادس الإسلامي');
+    expect(names).toContain('السادس العلمي');
     expect(names).not.toContain('الرابع الأدبي');
     expect(names).not.toContain('الأول الابتدائي');
-    expect(catalogFor('primary', []).map(c => c.stage)).toEqual(Array(6).fill('primary'));
+    expect(names).not.toContain('الأول الإسلامي');
   });
-  it('recognizes stages in names teachers type and groups in ladder order', () => {
+  it('recognizes stages in names teachers type and groups them in order', () => {
     expect(stageOf('الصف الثالث الابتدائي')).toBe('primary');
     expect(stageOf('اول متوسط')).toBe('intermediate');
     expect(stageOf('الخامس الاعدادي العلمي')).toBe('preparatory');
-    expect(stageOf('السادس الإسلامي')).toBe('preparatory');
+    expect(stageOf('الثاني مهني كهرباء')).toBe('vocational');
+    expect(stageOf('الرابع الإسلامي')).toBe('islamic');
     expect(stageOf('الأول')).toBeNull();
-    const groups = groupByStage(['الرابع العلمي', 'صف التقوية', 'الأول المتوسط', 'الثاني الابتدائي'], n => n);
-    expect(groups.map(g => [g.label, g.items])).toEqual([
-      ['المرحلة الابتدائية', ['الثاني الابتدائي']],
-      ['المرحلة المتوسطة', ['الأول المتوسط']],
-      ['المرحلة الإعدادية', ['الرابع العلمي']],
-      ['صفوف أخرى', ['صف التقوية']],
+    const groups = groupByStage(
+      ['الأول الإسلامي', 'الرابع العلمي', 'صف التقوية', 'الأول المهني · الكهرباء', 'الأول المتوسط', 'الثاني الابتدائي'],
+      n => n
+    );
+    expect(groups.map(g => g.label)).toEqual([
+      'المرحلة الابتدائية',
+      'المرحلة المتوسطة',
+      'المرحلة الإعدادية',
+      'التعليم المهني',
+      'التعليم الإسلامي',
+      'صفوف أخرى',
     ]);
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 import {StageGroups} from './class-options';
-import {catalog} from '@/domain/school-stages';
+import {standardClassNames} from '@/domain/school-stages';
 import Link from 'next/link';
 import {useRef, useEffect, useState} from 'react';
 import {useSearchParams} from 'next/navigation';
@@ -513,10 +513,10 @@ export function AcademicManager({
                 />
                 {/* Standard class names by stage, so new classes land in the right stage group. */}
                 <datalist id="stage-classes">
-                  {catalog
-                    .filter(c => !classes.some(k => k.name === c.name))
-                    .map(c => (
-                      <option key={c.name} value={c.name} />
+                  {standardClassNames
+                    .filter(n => !classes.some(k => k.name === n))
+                    .map(n => (
+                      <option key={n} value={n} />
                     ))}
                 </datalist>
               </label>

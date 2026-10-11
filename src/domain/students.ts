@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { AcademicSnapshot } from './academic';
 import { AcademicError } from './academic';
-export const studentFields=z.object({code:z.string().trim().min(1).max(40).regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/),name:z.string().trim().min(2).max(150),phone:z.string().trim().max(30).regex(/^[+\d\s()-]*$/),notes:z.string().trim().max(1000)}).strict();
+export const studentFields=z.object({code:z.string().trim().min(1).max(40).regex(/^[A-Za-z0-9ء-ي٠-٩][A-Za-z0-9ء-ي٠-٩_-]*$/),name:z.string().trim().min(2).max(150),phone:z.string().trim().max(30).regex(/^[+\d\s()-]*$/),notes:z.string().trim().max(1000)}).strict();
 const base={operationId:z.uuid(),workspaceId:z.uuid(),workspaceVersion:z.int().positive()};const target={targetId:z.uuid(),baseVersion:z.int().positive()};
 export const placement=z.object({yearId:z.uuid(),classId:z.uuid(),sectionId:z.uuid()}).strict();
 export const studentCommandSchema=z.discriminatedUnion('action',[

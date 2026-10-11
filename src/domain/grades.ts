@@ -3,7 +3,7 @@ import {AcademicError} from './academic';
 import type {StudentSnapshot} from './students';
 export const gradeKinds=['daily','homework','oral','activity','quiz','monthly','first_term','mid_year','second_term','final_exam','second_round','custom'] as const;
 export const decimal=z.number().finite().min(0).max(10000).refine(n=>Math.abs(n*100-Math.round(n*100))<1e-7);
-export const gradingPolicySchema=z.object({annualIds:z.array(z.uuid()).min(1).max(20),annualWeights:z.array(z.int().min(1).max(100)).min(1).max(20),examId:z.uuid(),annualWeight:z.int().min(1).max(100),examWeight:z.int().min(1).max(100),missing:z.enum(['incomplete','zero','ignore']),rounding:z.enum(['none','half_up']),decimals:z.int().min(0).max(2),passingScore:decimal.refine(n=>n<=100),passBasis:z.enum(['raw','rounded'])}).strict().superRefine((p,ctx)=>{if(p.annualIds.length!==p.annualWeights.length||new Set(p.annualIds).size!==p.annualIds.length||p.annualIds.includes(p.examId))ctx.addIssue({code:'custom',message:'INVALID_POLICY'});});
+export const gradingPolicySchema=z.object({annualIds:z.array(z.uuid()).min(1).max(20),annualWeights:z.array(z.int().min(1).max(100)).min(1).max(20),examId:z.uuid(),annualWeight:z.int().min(1).max(100),examWeight:z.int().min(1).max(100),missing:z.enum(['incomplete','zero','ignore']),rounding:z.enum(['none','half_up']),decimals:z.int().min(0).max(2),passingScore:decimal.refine(n=>n<=100),passBasis:z.enum(['raw','rounded']),secondRound:z.enum(['with_annual','exam_only']).optional()}).strict().superRefine((p,ctx)=>{if(p.annualIds.length!==p.annualWeights.length||new Set(p.annualIds).size!==p.annualIds.length||p.annualIds.includes(p.examId))ctx.addIssue({code:'custom',message:'INVALID_POLICY'});});
 export type GradingPolicy=z.infer<typeof gradingPolicySchema>;
 const base={operationId:z.uuid(),workspaceId:z.uuid(),workspaceVersion:z.int().positive()};const target={targetId:z.uuid(),baseVersion:z.int().positive()};
 const column={name:z.string().trim().min(1).max(100),kind:z.enum(gradeKinds),maxScore:decimal.refine(n=>n>0)};
@@ -62,10 +62,11 @@ export function calculateGrade(policy:GradingPolicy,columns:GradeColumn[],scores
  return{annualAverage,finalGrade,passed};
 }
 export type SubjectResult=ReturnType<typeof calculateGrade>&{secondRoundGrade:number|null;secondRoundPassed:boolean|null;effectiveGrade:number|null;effectivePassed:boolean|null};
-// Second round: the annual effort is combined with the second-round exam using the final exam's weights.
+// Second round: by default the annual effort is combined with the second-round exam using the final exam's weights;
+// policy.secondRound='exam_only' uses the second-round exam alone.
 export function calculateSubjectResult(policy:GradingPolicy,columns:GradeColumn[],scores:Record<string,number|null|undefined>):SubjectResult{
  const first=calculateGrade(policy,columns,scores);const second=secondRoundColumn(columns);let secondRoundGrade:number|null=null,secondRoundPassed:boolean|null=null;
- if(first.passed===false&&second){const normalized=normalize(columns,scores);const exam=normalized(second.id);const annual=weighted(policy.annualIds.map(normalized),policy.annualWeights,policy.missing);const final=exam&&annual?weighted([annual,exam],[policy.annualWeight,policy.examWeight],'incomplete'):null;if(final){secondRoundGrade=display(final,policy);secondRoundPassed=passes(final,secondRoundGrade,policy);}}
+ if(first.passed===false&&second){const normalized=normalize(columns,scores);const exam=normalized(second.id);const annual=weighted(policy.annualIds.map(normalized),policy.annualWeights,policy.missing);const final=policy.secondRound==='exam_only'?exam:exam&&annual?weighted([annual,exam],[policy.annualWeight,policy.examWeight],'incomplete'):null;if(final){secondRoundGrade=display(final,policy);secondRoundPassed=passes(final,secondRoundGrade,policy);}}
  return{...first,secondRoundGrade,secondRoundPassed,effectiveGrade:secondRoundGrade??first.finalGrade,effectivePassed:first.passed===false?secondRoundPassed??false:first.passed};
 }
 export const overallStatuses=['passed','second_round','failed','incomplete'] as const;

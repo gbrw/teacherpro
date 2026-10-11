@@ -83,7 +83,7 @@ export const ar = {
   resultStatus:'حالة النتيجة', gradePolicy:'سياسة احتساب النتائج', annualAverage:'السعي السنوي', finalGrade:'النتيجة النهائية', passed:'ناجح', failed:'راسب', incomplete:'غير مكتمل',
   missingPolicy:'التعامل مع القيم الناقصة', missingIncomplete:'النتيجة غير مكتملة حتى إدخال القيم المطلوبة', missingZero:'احتساب القيم الناقصة صفرًا', missingIgnore:'تجاهل الناقص وإعادة توزيع الأوزان',
   annualColumns:'أعمدة السعي السنوي وأوزانها', weight:'الوزن', annualWeight:'وزن السعي في النتيجة', examWeight:'وزن الامتحان في النتيجة', examColumn:'عمود الامتحان',
-  rounding:'التقريب', roundingNone:'دون تقريب', roundingHalfUp:'تقريب النصف إلى الأعلى', decimalPlaces:'المنازل العشرية', passBasis:'أساس قرار النجاح', rawResult:'النتيجة قبل التقريب', roundedResult:'النتيجة بعد التقريب',
+  rounding:'التقريب', roundingNone:'دون تقريب', roundingHalfUp:'تقريب النصف إلى الأعلى', decimalPlaces:'المنازل العشرية', passBasis:'أساس قرار النجاح',reportAbsenceLimit:'حد الغياب للتنبيه %',reportAbsenceLimitOff:'بدون تنبيه',secondRoundMode:'احتساب الدور الثاني',secondRoundWithAnnual:'السعي السنوي مع درجة الدور الثاني',secondRoundExamOnly:'درجة الدور الثاني وحدها', rawResult:'النتيجة قبل التقريب', roundedResult:'النتيجة بعد التقريب',
   gradePolicyHint:'تُحوّل الدرجات إلى نسبة من 100 قبل حساب المتوسطات الموزونة. لا يُقرّب السعي داخل معادلة النتيجة؛ التقريب للعرض وقرار النجاح حسب السياسة.',
   sheetHint:'الخانة الفارغة مختلفة عن الصفر. Enter للطالب التالي، وTab للخانة التالية. يمكنك لصق نطاق درجات من Excel؛ تُراجع القيم كلها قبل إدخالها.',
   savePending:'تعديلات تنتظر الحفظ…', savingGrades:'جارٍ حفظ الدرجات…', gradesSaved:'الدرجات محفوظة', scoreError:'أدخل درجة بين صفر والحد الأعلى، بمنزلتين عشريتين كحد أقصى.',

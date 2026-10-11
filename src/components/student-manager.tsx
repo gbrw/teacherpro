@@ -2,7 +2,14 @@
 import {useState, useEffect, useRef} from 'react';
 import Link from 'next/link';
 import {useSearchParams} from 'next/navigation';
-import {studentCommandSchema, type StudentSnapshot, type Student, type StudentFields} from '@/domain/students';
+import {ChevronLeft} from 'lucide-react';
+import {
+  studentCommandSchema,
+  nextStudentCode,
+  type StudentSnapshot,
+  type Student,
+  type StudentFields,
+} from '@/domain/students';
 import {AcademicError} from '@/domain/academic';
 import {ar} from '@/i18n/ar';
 import {
@@ -98,7 +105,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
     setPreview([]);
     retry.current = null;
     setForm({
-      code: student?.code ?? '',
+      code: student?.code ?? (value === 'create' ? nextStudentCode(s.students.map(x => x.code)) : ''),
       name: student?.name ?? '',
       phone: student?.phone ?? '',
       notes: student?.notes ?? '',
@@ -278,12 +285,26 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
   return (
     <div className="space-y-6">
       {demo && <p className="demo-banner">{ar.demoNotice}</p>}
-      <div>
-        <h1 className="text-2xl font-bold">{ar.studentManagement}</h1>
-        <p className="mt-3 text-sm leading-7 text-muted-foreground">{ar.studentDescription}</p>
-        <p className="mt-2 text-xs text-muted-foreground">{ar.studentCodeHint}</p>
+      <div className="page-head">
+        <div>
+          <h1>{ar.studentManagement}</h1>
+          <p>{ar.studentDescription}</p>
+        </div>
       </div>
       <div className="panel filter-bar">
+        <label className="filter-wide">
+          {ar.searchCodeName}
+          <input
+            type="search"
+            placeholder={ar.searchPlaceholder}
+            className={input}
+            value={search}
+            onChange={e => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+          />
+        </label>
         <label className="space-y-2 text-sm">
           {ar.year}
           <select
@@ -346,17 +367,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
             ))}
           </select>
         </label>
-        <label className="space-y-2 text-sm">
-          {ar.searchCodeName}
-          <input
-            className={input}
-            value={search}
-            onChange={e => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-          />
-        </label>
+
         <label className="space-y-2 text-sm">
           {ar.allStates}
           <select
@@ -381,12 +392,11 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
             ))}
           </select>
         </label>
-        <p className="self-end text-sm leading-7">
-          {ar.recordCount}: {results.length}
-          <br />
-          {ar.studentQuota}: {s.students.filter(st => !st.archived).length} / {s.maxStudents ?? '—'}
-        </p>
       </div>
+      <p className="-mt-3 text-xs text-muted-foreground">
+        {ar.recordCount}: {results.length} · {ar.studentQuota}: {s.students.filter(st => !st.archived).length} /{' '}
+        {s.maxStudents ?? '—'}
+      </p>
       {!writable && <p className="rounded-xl bg-muted p-4 text-sm">{ar.readOnly}</p>}
       {year?.status !== 'open' && <p className="rounded-xl bg-muted p-4 text-sm">{ar.closedHint}</p>}
       <div className="flex flex-wrap gap-3">
@@ -425,26 +435,32 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
       {!rows.length ? (
         <p className="panel p-8 text-center text-muted-foreground">{ar.studentEmpty}</p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-2 md:grid-cols-2 md:gap-3">
           {rows.map(st => {
             const e = s.enrollments.find(e => e.studentId === st.id && e.yearId === yearId);
             return (
-              <article key={st.id} className="panel space-y-4 p-5">
-                <div className="flex justify-between gap-3">
-                  <h2 className="font-bold">{st.name}</h2>
-                  <span className="text-sm" dir="ltr">
-                    {st.code}
-                  </span>
+              <article
+                key={st.id}
+                className="panel relative flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:border-primary"
+              >
+                <div className="min-w-0">
+                  <h2 className="truncate font-bold">{st.name}</h2>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    <bdi dir="ltr">{st.code}</bdi>
+                    {' · '}
+                    {st.archived
+                      ? ar.archived
+                      : e
+                        ? `${s.academic.classes.find(c => c.id === e.classId)?.name} · ${s.academic.sections.find(r => r.id === e.sectionId)?.name} · ${e.status === 'active' ? ar.enrolled : ar.withdrawn}`
+                        : ar.unassigned}
+                  </p>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  {st.archived
-                    ? ar.archived
-                    : e
-                      ? `${s.academic.classes.find(c => c.id === e.classId)?.name} · ${s.academic.sections.find(r => r.id === e.sectionId)?.name} · ${e.status === 'active' ? ar.enrolled : ar.withdrawn}`
-                      : ar.unassigned}
-                </p>
-                <button className={button} onClick={() => open('profile', st)}>
+                <button
+                  className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary after:absolute after:inset-0 after:rounded-[inherit]"
+                  onClick={() => open('profile', st)}
+                >
                   {ar.viewStudent}
+                  <ChevronLeft className="size-4" />
                 </button>
               </article>
             );
@@ -554,35 +570,42 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
             )}
             {(mode === 'create' || mode === 'update') && (
               <>
-                {(['code', 'name', 'phone', 'notes'] as const).map(k => (
-                  <label className="block space-y-2 text-sm" key={k}>
-                    {k === 'code'
-                      ? ar.studentCode
-                      : k === 'name'
-                        ? ar.studentName
-                        : k === 'phone'
-                          ? ar.phone
-                          : ar.notes}
-                    {k === 'notes' ? (
-                      <textarea
-                        className={`${input} py-3`}
-                        maxLength={1000}
-                        disabled={busy}
-                        value={form[k]}
-                        onChange={e => setForm({...form, [k]: e.target.value})}
-                      />
-                    ) : (
-                      <input
-                        autoFocus={k === 'code'}
-                        disabled={busy}
-                        className={input}
-                        required={k === 'code' || k === 'name'}
-                        maxLength={k === 'name' ? 150 : k === 'code' ? 40 : 30}
-                        value={form[k]}
-                        onChange={e => setForm({...form, [k]: e.target.value})}
-                      />
+                {(['name', 'code', 'phone', 'notes'] as const).map(k => (
+                  <div key={k} className="space-y-1">
+                    <label className="block space-y-2 text-sm">
+                      {k === 'code'
+                        ? ar.studentCode
+                        : k === 'name'
+                          ? ar.studentName
+                          : k === 'phone'
+                            ? ar.phone
+                            : ar.notes}
+                      {k === 'notes' ? (
+                        <textarea
+                          className={`${input} py-3`}
+                          maxLength={1000}
+                          disabled={busy}
+                          value={form[k]}
+                          onChange={e => setForm({...form, [k]: e.target.value})}
+                        />
+                      ) : (
+                        <input
+                          autoFocus={k === 'name'}
+                          disabled={busy}
+                          className={input}
+                          required={k === 'code' || k === 'name'}
+                          maxLength={k === 'name' ? 150 : k === 'code' ? 40 : 30}
+                          value={form[k]}
+                          onChange={e => setForm({...form, [k]: e.target.value})}
+                          dir={k === 'phone' ? 'ltr' : undefined}
+                          inputMode={k === 'phone' ? 'tel' : undefined}
+                        />
+                      )}
+                    </label>
+                    {k === 'code' && (
+                      <small className="block text-xs text-muted-foreground">{ar.studentCodeHint}</small>
                     )}
-                  </label>
+                  </div>
                 ))}
               </>
             )}

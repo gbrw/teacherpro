@@ -145,3 +145,16 @@ export function requireStudentAction(s: StudentSnapshot, c: StudentCommand, now 
   if (added && (s.maxStudents === null || s.students.filter(r => !r.archived).length + added > s.maxStudents))
     fail('ENTITLEMENT_LIMIT');
 }
+
+// Suggests the next code after the highest numbered one, keeping its prefix and zero padding (ST-008 → ST-009).
+export function nextStudentCode(codes: string[]) {
+  let best: {prefix: string; number: number; width: number} | null = null;
+  for (const code of codes) {
+    const match = /^(.*?)(\d+)$/.exec(code);
+    if (!match) continue;
+    const number = Number(match[2]);
+    if (!best || number > best.number) best = {prefix: match[1], number, width: match[2].length};
+  }
+  if (!best) return codes.length ? '' : '1';
+  return `${best.prefix}${String(best.number + 1).padStart(best.width, '0')}`;
+}

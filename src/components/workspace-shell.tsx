@@ -97,7 +97,7 @@ export function WorkspaceShell({
   const currentTab = tabFor(pathname);
   const selected = allItems.find(n => n.tab === currentTab);
   const href = (tab: Tab) => {
-    const base = demo ? (tab === 'home' ? '/demo' : `/demo${paths[tab]}`) : paths[tab];
+    const base = demo ? `/demo${paths[tab]}` : paths[tab];
     const query = new URLSearchParams();
     if (tab === 'academic') query.set('tab', 'classes');
     if (workspaceId) query.set('workspace', workspaceId);
@@ -199,7 +199,7 @@ export function WorkspaceShell({
         className={
           compact
             ? `flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${active ? 'text-primary' : 'text-muted-foreground'}`
-            : `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${active ? 'bg-primary/10 text-primary' : 'text-foreground/80 hover:bg-muted'}`
+            : `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${active ? 'bg-primary/10 text-foreground [&>svg]:text-primary' : 'text-foreground/80 hover:bg-muted'}`
         }
       >
         <item.icon className="size-5 shrink-0" />

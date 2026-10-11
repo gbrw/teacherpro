@@ -1,5 +1,5 @@
 import {describe, it, expect} from 'vitest';
-import {studentCommandSchema, requireStudentAction} from '@/domain/students';
+import {studentCommandSchema, requireStudentAction, nextStudentCode} from '@/domain/students';
 import {createDemoStudents} from '@/demo/student-fixtures';
 import {applyDemoStudents} from '@/demo/student-reducer';
 import {studentCounts} from '@/domain/student-counts';
@@ -160,5 +160,11 @@ describe('students and enrollment rules', () => {
     );
     for (const code of ['=1+1', '-٥', '@a'])
       expect(() => command(s, {action: 'student.create', ...fields, code, ...placement(s)})).toThrow();
+  });
+  it('suggests the next student code keeping prefix and padding', () => {
+    expect(nextStudentCode(['ST-001', 'ST-008', 'ST-003'])).toBe('ST-009');
+    expect(nextStudentCode(['9', '10'])).toBe('11');
+    expect(nextStudentCode([])).toBe('1');
+    expect(nextStudentCode(['ABC'])).toBe('');
   });
 });

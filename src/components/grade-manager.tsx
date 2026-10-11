@@ -449,11 +449,11 @@ export function GradeManager({initial, demo = false}: {initial: GradeSnapshot; d
               />
             </label>
           </div>
-          <p className="text-xs leading-7 text-muted-foreground">{ar.sheetHint}</p>
+          <p className="hidden text-xs leading-7 text-muted-foreground md:block">{ar.sheetHint}</p>
           <p role="status" aria-live="polite" className="text-sm">
             {busy ? ar.savingGrades : dirty ? ar.savePending : message || ar.gradesSaved}
           </p>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <dl className="panel grid grid-cols-2 gap-y-3 py-3 text-center sm:grid-cols-4">
             {[
               [ar.completedResults, String(complete.length)],
               [ar.incompleteResults, String(live.length - complete.length)],
@@ -465,14 +465,14 @@ export function GradeManager({initial, demo = false}: {initial: GradeSnapshot; d
                   : '—',
               ],
             ].map(([title, value]) => (
-              <div key={title} className="panel p-4">
-                <p className="text-xs text-muted-foreground">{title}</p>
-                <p className="mt-3 text-xl font-bold" dir="ltr">
+              <div key={title} className="px-2">
+                <dt className="text-xs text-muted-foreground">{title}</dt>
+                <dd className="mt-1 text-lg font-bold" dir="ltr">
                   {value}
-                </p>
+                </dd>
               </div>
             ))}
-          </div>
+          </dl>
           {!roster.length ? (
             <p className="panel p-8 text-center">{ar.studentEmpty}</p>
           ) : (
@@ -650,8 +650,8 @@ export function GradeManager({initial, demo = false}: {initial: GradeSnapshot; d
               </table>
             </div>
           )}
-          <section className="panel space-y-3 p-5 text-sm leading-7">
-            <h2 className="font-bold">{ar.gradePolicy}</h2>
+          <details className="panel space-y-3 p-4 text-sm leading-7">
+            <summary className="cursor-pointer font-bold">{ar.howCalculated}</summary>
             <p>{ar.gradePolicyHint}</p>
             <p>
               {ar.annualColumns}:{' '}
@@ -676,7 +676,7 @@ export function GradeManager({initial, demo = false}: {initial: GradeSnapshot; d
               {ar.decimalPlaces}: {book.policy.decimals} · {ar.passingScore}: {book.policy.passingScore} ·{' '}
               {ar.passBasis}: {book.policy.passBasis === 'raw' ? ar.rawResult : ar.roundedResult}
             </p>
-          </section>
+          </details>
         </>
       )}
       {error && !mode && (

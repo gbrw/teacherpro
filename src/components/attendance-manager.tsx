@@ -1,6 +1,7 @@
 'use client';
 import {useState, useRef, useEffect, useCallback, useSyncExternalStore} from 'react';
 import {useSearchParams} from 'next/navigation';
+import {History} from 'lucide-react';
 import {ar} from '@/i18n/ar';
 import {AcademicError} from '@/domain/academic';
 import {
@@ -265,24 +266,30 @@ export function AttendanceManager({initial, demo = false}: {initial: AttendanceS
     .filter(r => historyIds.has(r.enrollmentId))
     .map(r => ({r, session: s.sessions.find(se => se.id === r.sessionId)!}))
     .sort((a, b) => b.session.date.localeCompare(a.session.date));
+  const statusStyle: Record<AttendanceStatus, string> = {
+    present: 'border-emerald-600 bg-emerald-600 text-white',
+    absent: 'border-red-600 bg-red-600 text-white',
+    late: 'border-amber-500 bg-amber-500 text-white',
+    excused: 'border-sky-600 bg-sky-600 text-white',
+  };
   function statsCards(values: ReturnType<typeof attendanceStats>) {
     return (
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+      <dl className="panel grid grid-cols-3 gap-y-3 py-3 text-center sm:grid-cols-6">
         {[...attendanceStates, 'unmarked', 'rate'].map(k => (
-          <div className="panel p-4" key={k}>
-            <p className="text-xs text-muted-foreground">
+          <div className="px-2" key={k}>
+            <dt className="text-xs text-muted-foreground">
               {k === 'unmarked' ? ar.unmarked : k === 'rate' ? ar.attendanceRate : ar[k as AttendanceStatus]}
-            </p>
-            <p className="mt-3 text-xl font-bold" dir="ltr">
+            </dt>
+            <dd className="mt-1 text-lg font-bold" dir="ltr">
               {k === 'rate'
                 ? values.rate === null
                   ? '—'
                   : `${values.rate.toFixed(1)}%`
                 : values[k as AttendanceStatus | 'unmarked']}
-            </p>
+            </dd>
           </div>
         ))}
-      </div>
+      </dl>
     );
   }
   return (
@@ -511,63 +518,69 @@ export function AttendanceManager({initial, demo = false}: {initial: AttendanceS
             {busy ? ar.savingAttendance : dirty ? ar.savePending : message || ar.attendanceSaved}
           </p>
           {statsCards(stats)}
-          <p className="text-xs leading-7 text-muted-foreground">{ar.attendanceStatsHint}</p>
+          <p className="hidden text-xs leading-7 text-muted-foreground md:block">{ar.attendanceStatsHint}</p>
           {!people.length ? (
             <p className="panel p-6 text-center">{ar.studentEmpty}</p>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-3 lg:grid-cols-2">
               {people.map(p => {
                 const value = effective(p.r);
                 const readonly = !rowEditable || !eligible.some(e => e.id === p.e.id);
                 return (
-                  <article key={p.e.id} className="panel space-y-4 p-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <h2 className="font-semibold">{p.student.name}</h2>
-                      <span className="text-sm" dir="ltr">
-                        {p.student.code}
-                      </span>
+                  <article key={p.e.id} className="panel space-y-3 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <h2 className="truncate font-semibold">{p.student.name}</h2>
+                        <p className="text-xs text-muted-foreground" dir="ltr">
+                          {p.student.code}
+                        </p>
+                      </div>
+                      <button
+                        className="icon-button shrink-0"
+                        disabled={busy}
+                        aria-label={`${ar.studentAttendanceHistory} · ${p.student.name}`}
+                        title={ar.studentAttendanceHistory}
+                        onClick={() => {
+                          setStudentId(p.student.id);
+                          setMode('history');
+                          setError('');
+                        }}
+                      >
+                        <History className="size-4" />
+                      </button>
                     </div>
                     {readonly && <p className="text-xs text-muted-foreground">{ar.attendanceReadonlyRow}</p>}
-                    <label className="block space-y-2 text-sm">
-                      {ar.attendanceStatus}
-                      <select
-                        className={field}
-                        aria-label={`${ar.attendanceStatus} ${p.student.name}`}
-                        disabled={readonly}
-                        value={value.status ?? ''}
-                        onChange={e => edit(p.r, {status: (e.target.value || null) as AttendanceStatus | null})}
-                      >
-                        <option value="">{ar.unmarked}</option>
-                        {attendanceStates.map(state => (
-                          <option key={state} value={state}>
-                            {ar[state]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block space-y-2 text-sm">
-                      {ar.notes}
-                      <textarea
-                        className={`${field} py-3`}
-                        aria-label={`${ar.attendanceNotes} ${p.student.name}`}
-                        maxLength={500}
-                        rows={2}
-                        disabled={readonly}
-                        value={value.notes}
-                        onChange={e => edit(p.r, {notes: e.target.value})}
-                      />
-                    </label>
-                    <button
-                      className={button}
-                      disabled={busy}
-                      onClick={() => {
-                        setStudentId(p.student.id);
-                        setMode('history');
-                        setError('');
-                      }}
+                    {/* One tap per student; tapping the selected status again clears it to "unmarked". */}
+                    <div
+                      role="group"
+                      aria-label={`${ar.attendanceStatus} ${p.student.name}`}
+                      className="grid grid-cols-4 gap-2"
                     >
-                      {ar.studentAttendanceHistory} · {p.student.name}
-                    </button>
+                      {attendanceStates.map(state => {
+                        const active = value.status === state;
+                        return (
+                          <button
+                            key={state}
+                            type="button"
+                            disabled={readonly}
+                            aria-pressed={active}
+                            onClick={() => edit(p.r, {status: active ? null : state})}
+                            className={`min-h-11 rounded-xl border text-sm font-semibold transition-colors disabled:opacity-50 ${active ? statusStyle[state] : 'border-border bg-card text-foreground/80'}`}
+                          >
+                            {ar[state]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <input
+                      className={field}
+                      aria-label={`${ar.attendanceNotes} ${p.student.name}`}
+                      placeholder={ar.optionalNote}
+                      maxLength={500}
+                      disabled={readonly}
+                      value={value.notes}
+                      onChange={e => edit(p.r, {notes: e.target.value})}
+                    />
                   </article>
                 );
               })}

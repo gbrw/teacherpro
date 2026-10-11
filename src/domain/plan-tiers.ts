@@ -49,7 +49,7 @@ export const tiers: Tier[] = [
   {
     key: 'pro',
     name: 'الباقة الاحترافية',
-    audience: 'للمدارس والكادر التدريسي الكامل',
+    audience: 'لأعداد الطلاب الكبيرة وكل المزايا',
     highlight: false,
     prices: {1: 12000, 3: 30000, 6: 56000, 12: 100000},
     features: Object.fromEntries(featureKeys.map(k => [k, true])) as Record<FeatureKey, boolean>,

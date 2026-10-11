@@ -1,65 +1,169 @@
 'use client';
-import {useState} from 'react';
+import {useState, type KeyboardEvent} from 'react';
 import {useRouter} from 'next/navigation';
 import {useForm} from 'react-hook-form';
-import {ArrowLeft, ArrowRight, Check, Loader2, School, CalendarDays, ClipboardCheck} from 'lucide-react';
+import {ArrowLeft, ArrowRight, Check, Loader2, Plus, School, CalendarDays, ClipboardCheck, X} from 'lucide-react';
 import {Button} from './ui/button';
 import {Input} from './ui/input';
 import {onboardingSchema} from '@/domain/validation';
+import {
+  academicErrors,
+  addNames,
+  classRules,
+  defaultSchoolYear,
+  normalizeName,
+  sectionRules,
+  subjectRules,
+  type AcademicErrors,
+  type ClassDraft,
+} from '@/domain/onboarding-builder';
 import {ar} from '@/i18n/ar';
-type Fields = {
-  fullName: string;
-  schoolName: string;
-  workspaceName: string;
-  yearName: string;
-  startsOn: string;
-  endsOn: string;
-  passingScore: string;
-  subjectsText: string;
-  classesText: string;
-};
-function split(value: string) {
-  return value
-    .split(/[,،]/)
-    .map(v => v.trim())
-    .filter(Boolean);
+
+type Fields = {fullName: string; schoolName: string; workspaceName: string};
+
+// Text box + "إضافة" button; Enter also adds. Shows a specific message instead of rejecting the whole form later.
+function AddInput({
+  label,
+  placeholder,
+  onAdd,
+  disabled,
+}: {
+  label: string;
+  placeholder: string;
+  onAdd: (value: string) => string;
+  disabled?: boolean;
+}) {
+  const [value, setValue] = useState('');
+  const [error, setError] = useState('');
+  function add() {
+    const message = onAdd(value);
+    setError(message);
+    if (!message) setValue('');
+  }
+  function key(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      add();
+    }
+  }
+  return (
+    <div>
+      <div className="flex gap-2">
+        <Input
+          aria-label={label}
+          placeholder={placeholder}
+          value={value}
+          disabled={disabled}
+          onChange={e => {
+            setValue(e.target.value);
+            setError('');
+          }}
+          onKeyDown={key}
+        />
+        <Button type="button" variant="outline" disabled={disabled} onClick={add} className="shrink-0">
+          <Plus className="size-4" />
+          {ar.add}
+        </Button>
+      </div>
+      {error && (
+        <small role="alert" className="mt-1 block text-red-600">
+          {error}
+        </small>
+      )}
+    </div>
+  );
 }
-export function OnboardingForm() {
+
+function Chips({items, onRemove, label}: {items: string[]; onRemove: (index: number) => void; label: string}) {
+  if (!items.length) return null;
+  return (
+    <ul className="mt-3 flex flex-wrap gap-2" aria-label={label}>
+      {items.map((item, i) => (
+        <li
+          key={item}
+          className="flex items-center gap-1 rounded-full bg-primary/10 py-1 ps-3 pe-1 text-sm text-primary"
+        >
+          {item}
+          <button
+            type="button"
+            className="grid size-6 place-items-center rounded-full hover:bg-primary/20"
+            aria-label={`${ar.remove} ${item}`}
+            onClick={() => onRemove(i)}
+          >
+            <X className="size-3.5" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function OnboardingForm({demo = false}: {demo?: boolean}) {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
   const [operationId] = useState(() => crypto.randomUUID());
   const router = useRouter();
+  const [year, setYear] = useState(() => ({...defaultSchoolYear(), passingScore: '50'}));
+  const [subjects, setSubjects] = useState<string[]>([]);
+  const [classes, setClasses] = useState<ClassDraft[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<AcademicErrors>({});
   const {
     register,
     handleSubmit,
     getValues,
     trigger,
     formState: {errors},
-  } = useForm<Fields>({
-    defaultValues: {
-      fullName: '',
-      schoolName: '',
-      workspaceName: '',
-      yearName: '',
-      startsOn: '',
-      endsOn: '',
-      passingScore: '50',
-      subjectsText: '',
-      classesText: '',
-    },
-  });
+  } = useForm<Fields>({defaultValues: {fullName: '', schoolName: '', workspaceName: ''}});
   const labels = [ar.stepIdentity, ar.stepAcademic, ar.stepReview];
   const icons = [School, CalendarDays, ClipboardCheck];
-  async function next() {
-    const fields: (keyof Fields)[] =
-      step === 0
-        ? ['fullName', 'schoolName', 'workspaceName']
-        : ['yearName', 'startsOn', 'endsOn', 'passingScore', 'subjectsText', 'classesText'];
-    if (await trigger(fields)) {
-      setError('');
-      setStep(s => Math.min(s + 1, 2));
+  const draft = {...year, subjects, classes};
+
+  function addSubject(value: string) {
+    const r = addNames(subjects, value, subjectRules);
+    if (!r.error) {
+      setSubjects(r.list);
+      setFieldErrors(e => ({...e, subjects: undefined}));
     }
+    return r.error;
+  }
+  function addClass(value: string) {
+    const r = addNames(
+      classes.map(c => c.name),
+      value,
+      classRules
+    );
+    if (r.error) return r.error;
+    // Every class needs at least one section: start with «أ», which the teacher can rename or extend.
+    setClasses([...classes, ...r.list.slice(classes.length).map(name => ({name, sections: ['أ']}))]);
+    setFieldErrors(e => ({...e, classes: undefined}));
+    return '';
+  }
+  function addSection(index: number, value: string) {
+    const r = addNames(classes[index].sections, value, sectionRules);
+    if (!r.error) {
+      setClasses(classes.map((c, i) => (i === index ? {...c, sections: r.list} : c)));
+      setFieldErrors(e => ({...e, classes: undefined}));
+    }
+    return r.error;
+  }
+  async function next() {
+    if (step === 0) {
+      if (await trigger(['fullName', 'schoolName', 'workspaceName'])) {
+        setError('');
+        setStep(1);
+      }
+      return;
+    }
+    const found = academicErrors(draft);
+    setFieldErrors(found);
+    if (Object.keys(found).length) {
+      setError(ar.onboardingFixFields);
+      return;
+    }
+    setError('');
+    setStep(2);
   }
   async function submit(values: Fields) {
     if (step < 2) {
@@ -68,33 +172,29 @@ export function OnboardingForm() {
     }
     const result = onboardingSchema.safeParse({
       operationId,
-      fullName: values.fullName,
-      schoolName: values.schoolName,
-      workspaceName: values.workspaceName,
-      yearName: values.yearName,
-      startsOn: values.startsOn,
-      endsOn: values.endsOn,
-      passingScore: Number(values.passingScore),
-      subjects: split(values.subjectsText),
-      classes: values.classesText
-        .split('\n')
-        .map(v => v.trim())
-        .filter(Boolean)
-        .map(line => {
-          const colon = line.indexOf(':');
-          return {
-            name: colon < 0 ? line : line.slice(0, colon).trim(),
-            sections: colon < 0 ? [] : split(line.slice(colon + 1)),
-          };
-        }),
+      fullName: normalizeName(values.fullName),
+      schoolName: normalizeName(values.schoolName),
+      workspaceName: normalizeName(values.workspaceName),
+      yearName: normalizeName(year.yearName),
+      startsOn: year.startsOn,
+      endsOn: year.endsOn,
+      passingScore: Number(year.passingScore),
+      subjects,
+      classes,
     });
     if (!result.success) {
-      setError(ar.onboardingInvalid);
+      setFieldErrors(academicErrors(draft));
+      setError(ar.onboardingFixFields);
       setStep(1);
       return;
     }
     setBusy(true);
     setError('');
+    if (demo) {
+      setDone(true);
+      setBusy(false);
+      return;
+    }
     try {
       const response = await fetch('/api/onboarding', {
         method: 'POST',
@@ -127,24 +227,49 @@ export function OnboardingForm() {
       setBusy(false);
     }
   }
-  function field(key: keyof Fields, label: string, type = 'text') {
+  function field(key: keyof Fields, label: string) {
     return (
       <label className="field">
         <span>{label}</span>
         <Input
-          type={type}
-          dir={type === 'date' ? 'ltr' : undefined}
           aria-invalid={!!errors[key]}
           {...register(key, {
             required: ar.required,
-            ...(type === 'text' ? {minLength: {value: 2, message: ar.required}, maxLength: 100} : {}),
+            setValueAs: (v: string) => v,
+            validate: (v: string) => (normalizeName(v).length >= 2 && normalizeName(v).length <= 100) || ar.nameLength,
           })}
         />
         {errors[key] && <small className="text-red-600">{errors[key]?.message}</small>}
       </label>
     );
   }
+  function yearField(key: 'yearName' | 'startsOn' | 'endsOn' | 'passingScore', label: string, type = 'text') {
+    return (
+      <label className="field">
+        <span>{label}</span>
+        <Input
+          type={type}
+          dir={type === 'date' || type === 'number' ? 'ltr' : 'auto'}
+          min={type === 'number' ? 0 : undefined}
+          max={type === 'number' ? 100 : undefined}
+          aria-invalid={!!fieldErrors[key]}
+          value={year[key]}
+          onChange={e => {
+            setYear(y => ({...y, [key]: e.target.value}));
+            setFieldErrors(f => ({...f, [key]: undefined}));
+          }}
+        />
+        {fieldErrors[key] && <small className="text-red-600">{fieldErrors[key]}</small>}
+      </label>
+    );
+  }
   const values = getValues();
+  if (done)
+    return (
+      <div className="panel p-6 sm:p-9" role="status">
+        <h2 className="text-xl font-bold">{ar.demoOnboardingDone}</h2>
+      </div>
+    );
   return (
     <div>
       <ol className="mb-8 grid grid-cols-3 gap-3">
@@ -171,24 +296,64 @@ export function OnboardingForm() {
           </div>
         )}
         {step === 1 && (
-          <div className="grid gap-6 sm:grid-cols-2">
-            {field('yearName', ar.yearName)}
-            {field('passingScore', ar.passingScore, 'number')}
-            {field('startsOn', ar.startsOn, 'date')}
-            {field('endsOn', ar.endsOn, 'date')}
-            <label className="field sm:col-span-2">
-              <span>{ar.subjects}</span>
-              <Input {...register('subjectsText', {required: ar.required, maxLength: 2000})} />
-              <small className="text-muted-foreground">{ar.subjectsHint}</small>
-            </label>
-            <label className="field sm:col-span-2">
-              <span>{ar.classEntry}</span>
-              <textarea
-                className="min-h-32 rounded-xl border border-border bg-background p-4 text-sm"
-                {...register('classesText', {required: ar.required, maxLength: 10000})}
+          <div className="space-y-8">
+            <div className="grid gap-6 sm:grid-cols-2">
+              {yearField('yearName', ar.yearName)}
+              {yearField('passingScore', ar.passingScore, 'number')}
+              {yearField('startsOn', ar.startsOn, 'date')}
+              {yearField('endsOn', ar.endsOn, 'date')}
+            </div>
+            <section aria-labelledby="subjects-title">
+              <h3 id="subjects-title" className="mb-2 font-semibold">
+                {ar.subjects}
+              </h3>
+              <AddInput label={ar.subjectName} placeholder={ar.subjectPlaceholder} onAdd={addSubject} />
+              <Chips
+                items={subjects}
+                label={ar.subjects}
+                onRemove={i => setSubjects(subjects.filter((_, j) => j !== i))}
               />
-              <small className="text-muted-foreground">{ar.classesHint}</small>
-            </label>
+              {fieldErrors.subjects && <small className="mt-2 block text-red-600">{fieldErrors.subjects}</small>}
+            </section>
+            <section aria-labelledby="classes-title">
+              <h3 id="classes-title" className="mb-2 font-semibold">
+                {ar.classEntry}
+              </h3>
+              <AddInput label={ar.className} placeholder={ar.classPlaceholder} onAdd={addClass} />
+              {fieldErrors.classes && <small className="mt-2 block text-red-600">{fieldErrors.classes}</small>}
+              <div className="mt-4 space-y-3">
+                {classes.map((c, index) => (
+                  <div key={c.name} className="rounded-xl border border-border p-4">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <p className="font-semibold">{c.name}</p>
+                      <button
+                        type="button"
+                        className="text-sm text-red-600 hover:underline"
+                        onClick={() => setClasses(classes.filter((_, j) => j !== index))}
+                      >
+                        {ar.remove} {c.name}
+                      </button>
+                    </div>
+                    <AddInput
+                      label={`${ar.sectionName} ${c.name}`}
+                      placeholder={ar.sectionPlaceholder}
+                      onAdd={v => addSection(index, v)}
+                    />
+                    <Chips
+                      items={c.sections}
+                      label={`${ar.sections} ${c.name}`}
+                      onRemove={i =>
+                        setClasses(
+                          classes.map((k, j) =>
+                            j === index ? {...k, sections: k.sections.filter((_, s) => s !== i)} : k
+                          )
+                        )
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </section>
           </div>
         )}
         {step === 2 && (
@@ -203,10 +368,11 @@ export function OnboardingForm() {
                 [ar.fullName, values.fullName],
                 [ar.school, values.schoolName],
                 [ar.workspace, values.workspaceName],
-                [ar.year, values.yearName],
-                [ar.passingScore, values.passingScore],
-                [ar.subjects, values.subjectsText],
-                [ar.classEntry, values.classesText],
+                // Left-to-right isolates keep "2026–2027" and the dates from being reordered in right-to-left text.
+                [ar.year, `⁦${year.yearName}⁩ (⁦${year.startsOn} — ${year.endsOn}⁩)`],
+                [ar.passingScore, year.passingScore],
+                [ar.subjects, subjects.join('، ')],
+                [ar.classEntry, classes.map(c => `${c.name}: ${c.sections.join('، ')}`).join('\n')],
               ].map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-xs text-muted-foreground">{label}</dt>

@@ -8,3 +8,4 @@ public/
 node_modules/
 test-results/
 tmp/
+next-env.d.ts

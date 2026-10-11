@@ -11,6 +11,8 @@ import {adminSuite} from './admin-suite.mjs';
 import {subscriptionPolicySuite} from './subscription-policy-suite.mjs';
 import {exportSuite} from './export-suite.mjs';
 import {settingsSuite} from './settings-suite.mjs';
+import {membersSuite} from './members-suite.mjs';
+import {erasureSuite} from './erasure-suite.mjs';
 import {ownerMigrationSuite} from './owner-migration-suite.mjs';
 const db=new PGlite();
-try{await securitySuite(db);await academicSuite(db);await studentSuite(db);await gradeSuite(db);await attendanceSuite(db);await promotionSuite(db);await reportSuite(db);await billingSuite(db);await adminSuite(db);await subscriptionPolicySuite(db);await exportSuite(db);await settingsSuite(db);await ownerMigrationSuite();}catch(error){console.error(error.message);process.exitCode=1;}finally{await db.close();}
+try{await securitySuite(db);await academicSuite(db);await studentSuite(db);await gradeSuite(db);await attendanceSuite(db);await promotionSuite(db);await reportSuite(db);await billingSuite(db);await adminSuite(db);await subscriptionPolicySuite(db);await exportSuite(db);await settingsSuite(db);await membersSuite(db);await erasureSuite(db);await ownerMigrationSuite();}catch(error){console.error(error.message);process.exitCode=1;}finally{await db.close();}

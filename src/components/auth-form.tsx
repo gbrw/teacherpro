@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { inviteTokenPattern, pendingInviteKey } from '@/domain/members';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -14,7 +15,7 @@ const schema=z.object({email:z.string(),password:z.string()});
 export function AuthForm({mode,enabled,google,apple,authError=false}:{mode:Mode;enabled:boolean;google:boolean;apple:boolean;authError?:boolean}) {
   const [message,setMessage]=useState(authError?ar.authError:''); const [busy,setBusy]=useState(false);const router=useRouter();
   const {register,handleSubmit}=useForm<z.infer<typeof schema>>({resolver:zodResolver(schema),defaultValues:{email:'',password:''}});
-  async function submit(values:z.infer<typeof schema>){setBusy(true);setMessage('');try { const response=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:mode,...values})});const data=await response.json();if(!response.ok){setMessage(data.error?.code==='RATE_LIMITED'?ar.rateLimited:ar.authError);return;}if(data.redirect){router.replace('/dashboard');router.refresh();return;}setMessage(mode==='reset-password'?ar.passwordUpdated:ar.sent);}catch{setMessage(ar.servicesUnavailable);}finally{setBusy(false);}}
+  async function submit(values:z.infer<typeof schema>){setBusy(true);setMessage('');try { const response=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:mode,...values})});const data=await response.json();if(!response.ok){setMessage(data.error?.code==='RATE_LIMITED'?ar.rateLimited:ar.authError);return;}if(data.redirect){let invite='';try{invite=localStorage.getItem(pendingInviteKey)??'';}catch{/* Optional convenience. */}router.replace(inviteTokenPattern.test(invite)?`/invite/${invite}`:'/dashboard');router.refresh();return;}setMessage(mode==='reset-password'?ar.passwordUpdated:ar.sent);}catch{setMessage(ar.servicesUnavailable);}finally{setBusy(false);}}
   const text=mode==='login'?ar.login:mode==='register'?ar.register:mode==='reset-password'?ar.updatePassword:ar.reset;
   return <div>{!enabled&&<div className="mb-6 rounded-xl border border-amber-500/20 bg-amber-500/8 p-4 text-sm leading-7" role="status">{ar.notConfigured} · <Link className="text-primary underline" href="/setup">{ar.setupLink}</Link></div>}
     {(mode==='login'||mode==='register')&&(google||apple)&&<><div className="grid gap-3 sm:grid-cols-2">{google&&(enabled?<Button asChild variant="outline"><a href="/auth/oauth?provider=google">{ar.googleLogin}</a></Button>:<Button disabled variant="outline">{ar.googleLogin}</Button>)}{apple&&(enabled?<Button asChild variant="outline"><a href="/auth/oauth?provider=apple">{ar.appleLogin}</a></Button>:<Button disabled variant="outline">{ar.appleLogin}</Button>)}</div><p className="my-6 text-center text-xs text-muted-foreground">{ar.or}</p></>}

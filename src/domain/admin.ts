@@ -3,7 +3,7 @@ import {planConfigSchema} from './billing';
 import {AcademicError} from './academic';
 import {trialDaysCompatibility} from './subscription-policy';
 
-export const adminPermissions=['overview.read','users.read','users.suspend','workspaces.read','workspaces.suspend','plans.read','plans.write','subscriptions.read','trials.extend','subscriptions.activate','payments.read','audit.read','flags.read','flags.write','support.read'] as const;
+export const adminPermissions=['overview.read','users.read','users.suspend','workspaces.read','workspaces.suspend','workspaces.erase','plans.read','plans.write','subscriptions.read','trials.extend','subscriptions.activate','payments.read','audit.read','flags.read','flags.write','support.read'] as const;
 export type AdminPermission=typeof adminPermissions[number];
 export const adminTabs=['overview','users','workspaces','plans','subscriptions','payments','audit','flags','support'] as const;
 export type AdminTab=typeof adminTabs[number];
@@ -23,10 +23,11 @@ export const adminCommandSchema=z.discriminatedUnion('action',[
  z.object({...sensitive,...target,action:z.literal('trial.configure'),name:z.string().trim().min(2).max(100),trialDays:z.literal(trialDaysCompatibility),features:planConfigSchema.shape.features,limits:planConfigSchema.shape.limits}).strict(),
  z.object({...sensitive,...target,action:z.literal('trial.extend'),days:z.int().min(1).max(90)}).strict(),
  z.object({...sensitive,...target,action:z.literal('flag.update'),enabled:z.boolean()}).strict(),
+ z.object({...sensitive,...target,action:z.literal('workspace.erase'),confirmName:z.string().min(2).max(100)}).strict(),
  z.object({...sensitive,...target,action:z.literal('subscription.activate'),planId:z.uuid(),paymentMethod:z.enum(paymentMethods),paymentReference:z.string().trim().min(2).max(100)}).strict(),
 ]);
 export type AdminCommand=z.infer<typeof adminCommandSchema>;
-export const actionPermission:Record<AdminCommand['action'],AdminPermission>={'user.status':'users.suspend','workspace.status':'workspaces.suspend','plan.create':'plans.write','plan.update':'plans.write','trial.configure':'plans.write','trial.extend':'trials.extend','flag.update':'flags.write','subscription.activate':'subscriptions.activate'};
+export const actionPermission:Record<AdminCommand['action'],AdminPermission>={'user.status':'users.suspend','workspace.status':'workspaces.suspend','plan.create':'plans.write','plan.update':'plans.write','trial.configure':'plans.write','trial.extend':'trials.extend','flag.update':'flags.write','subscription.activate':'subscriptions.activate','workspace.erase':'workspaces.erase'};
 export function requireAdminPermission(permissions:AdminPermission[],permission:AdminPermission){if(!permissions.includes(permission))throw new AcademicError('FORBIDDEN');}
 export type AdminIdentity={actorId:string;roleName:string;permissions:AdminPermission[]};
 export type AdminUser={id:string;version:number;name:string;status:string;createdAt:string;workspaceCount:number;centralAdmin?:boolean};

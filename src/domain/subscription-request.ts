@@ -30,3 +30,18 @@ export function subscriptionRequestMessage(r:SubscriptionRequest){
 }
 
 export const whatsappLink=(text:string)=>`https://wa.me/${subscriptionWhatsApp}?text=${encodeURIComponent(text)}`;
+
+// Deletion is also requested through WhatsApp; the platform admin suspends the workspace and then erases its personal data.
+export function deletionRequestMessage(r:{teacherName:string;email:string;schoolName:string;workspaceName:string;workspaceId:string}){
+ return [
+  'السلام عليكم، أطلب حذف مساحتي في TeacherPro ومحو بياناتها الشخصية نهائيًا.',
+  '',
+  `الاسم: ${r.teacherName||'—'}`,
+  `البريد الإلكتروني: ${r.email||'—'}`,
+  `المدرسة: ${r.schoolName}`,
+  `المساحة: ${r.workspaceName}`,
+  `رقم المساحة: ${r.workspaceId}`,
+  '',
+  'أؤكد أنني صدّرت ما أحتاجه من بيانات قبل الحذف.',
+ ].join('\n');
+}

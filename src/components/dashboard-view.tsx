@@ -2,6 +2,7 @@ import Link from 'next/link';
 import {AlertTriangle, CalendarCheck, ClipboardList, FileText, ShieldCheck, UserPlus, Users} from 'lucide-react';
 import {ar} from '@/i18n/ar';
 import {adminAr} from '@/i18n/admin-ar';
+import {StageGroups} from './class-options';
 
 export type DashboardData = {
   workspaceId: string;
@@ -184,26 +185,33 @@ export function DashboardView({
         {!data.classes.length ? (
           <p className="text-sm text-muted-foreground">{ar.noClassesYet}</p>
         ) : (
-          <ul className="divide-y divide-border">
-            {data.classes.map(c => (
-              <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <p className="font-semibold">{c.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {ar.sections}: {c.sections.join('، ') || '—'}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Link href={href('/grades', {class: c.id})} className="btn-secondary min-h-10! px-3! text-xs!">
-                    {ar.grades}
-                  </Link>
-                  <Link href={href('/attendance', {class: c.id})} className="btn-secondary min-h-10! px-3! text-xs!">
-                    {ar.attendance}
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <StageGroups items={data.classes} nameOf={c => c.name}>
+            {list => (
+              <ul className="divide-y divide-border">
+                {list.map(c => (
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{c.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {ar.sections}: {c.sections.join('، ') || '—'}
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      <Link href={href('/grades', {class: c.id})} className="btn-secondary min-h-10! px-3! text-xs!">
+                        {ar.grades}
+                      </Link>
+                      <Link
+                        href={href('/attendance', {class: c.id})}
+                        className="btn-secondary min-h-10! px-3! text-xs!"
+                      >
+                        {ar.attendance}
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </StageGroups>
         )}
       </section>
       {!expired && !endingSoon && (

@@ -9,6 +9,7 @@ import {onboardingSchema} from '@/domain/validation';
 import {
   academicErrors,
   addNames,
+  allSubjects,
   classRules,
   defaultSchoolYear,
   normalizeName,
@@ -17,6 +18,18 @@ import {
   type AcademicErrors,
   type ClassDraft,
 } from '@/domain/onboarding-builder';
+import {
+  branches,
+  branchNames,
+  catalog,
+  catalogFor,
+  groupByStage,
+  schoolTypeNames,
+  schoolTypes,
+  schoolTypeStages,
+  type Branch,
+  type SchoolType,
+} from '@/domain/school-stages';
 import {ar} from '@/i18n/ar';
 
 type Fields = {fullName: string; schoolName: string; workspaceName: string};
@@ -106,8 +119,10 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
   const [operationId] = useState(() => crypto.randomUUID());
   const router = useRouter();
   const [year, setYear] = useState(() => ({...defaultSchoolYear(), passingScore: '50'}));
-  const [subjects, setSubjects] = useState<string[]>([]);
+  const [schoolType, setSchoolType] = useState<SchoolType | ''>('');
+  const [chosenBranches, setChosenBranches] = useState<Branch[]>(['scientific', 'literary']);
   const [classes, setClasses] = useState<ClassDraft[]>([]);
+  const subjects = allSubjects(classes);
   const [fieldErrors, setFieldErrors] = useState<AcademicErrors>({});
   const {
     register,
@@ -120,13 +135,33 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
   const icons = [School, CalendarDays, ClipboardCheck];
   const draft = {...year, subjects, classes};
 
-  function addSubject(value: string) {
-    const r = addNames(subjects, value, subjectRules);
-    if (!r.error) {
-      setSubjects(r.list);
-      setFieldErrors(e => ({...e, subjects: undefined}));
-    }
-    return r.error;
+  // Catalogue classes stay in ladder order; classes the teacher types go after them.
+  const rank = (name: string) => catalog.find(c => c.name === name)?.order ?? 10_000;
+  const sorted = (list: ClassDraft[]) =>
+    list
+      .map((c, i) => ({c, i}))
+      .sort((x, y) => rank(x.c.name) - rank(y.c.name) || x.i - y.i)
+      .map(x => x.c);
+  const offered = schoolType ? catalogFor(schoolType, chosenBranches) : [];
+  function chooseType(type: SchoolType) {
+    setSchoolType(type);
+    // Classes from stages the new type does not include are dropped; typed classes stay.
+    const allowed = new Set(catalogFor(type, [...branches]).map(c => c.name));
+    setClasses(cs => cs.filter(c => allowed.has(c.name) || !catalog.some(k => k.name === c.name)));
+  }
+  function toggleBranch(b: Branch) {
+    const removing = chosenBranches.includes(b);
+    setChosenBranches(removing ? chosenBranches.filter(x => x !== b) : [...chosenBranches, b]);
+    if (removing) setClasses(cs => cs.filter(c => catalog.find(k => k.name === c.name)?.branch !== b));
+  }
+  function toggleClass(name: string) {
+    const item = catalog.find(c => c.name === name)!;
+    setClasses(cs =>
+      cs.some(c => c.name === name)
+        ? cs.filter(c => c.name !== name)
+        : sorted([...cs, {name, sections: ['أ'], subjects: [...item.subjects]}])
+    );
+    setFieldErrors(e => ({...e, classes: undefined, subjects: undefined}));
   }
   function addClass(value: string) {
     const r = addNames(
@@ -136,9 +171,19 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
     );
     if (r.error) return r.error;
     // Every class needs at least one section: start with «أ», which the teacher can rename or extend.
-    setClasses([...classes, ...r.list.slice(classes.length).map(name => ({name, sections: ['أ']}))]);
+    setClasses(
+      sorted([...classes, ...r.list.slice(classes.length).map(name => ({name, sections: ['أ'], subjects: []}))])
+    );
     setFieldErrors(e => ({...e, classes: undefined}));
     return '';
+  }
+  function addClassSubject(index: number, value: string) {
+    const r = addNames(classes[index].subjects, value, subjectRules);
+    if (!r.error) {
+      setClasses(classes.map((c, i) => (i === index ? {...c, subjects: r.list} : c)));
+      setFieldErrors(e => ({...e, subjects: undefined}));
+    }
+    return r.error;
   }
   function addSection(index: number, value: string) {
     const r = addNames(classes[index].sections, value, sectionRules);
@@ -303,24 +348,73 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
               {yearField('startsOn', ar.startsOn, 'date')}
               {yearField('endsOn', ar.endsOn, 'date')}
             </div>
-            <section aria-labelledby="subjects-title">
-              <h3 id="subjects-title" className="mb-2 font-semibold">
-                {ar.subjects}
+            <section aria-labelledby="type-title" className="space-y-4">
+              <h3 id="type-title" className="font-semibold">
+                {ar.schoolType}
               </h3>
-              <AddInput label={ar.subjectName} placeholder={ar.subjectPlaceholder} onAdd={addSubject} />
-              <Chips
-                items={subjects}
-                label={ar.subjects}
-                onRemove={i => setSubjects(subjects.filter((_, j) => j !== i))}
-              />
-              {fieldErrors.subjects && <small className="mt-2 block text-red-600">{fieldErrors.subjects}</small>}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-labelledby="type-title">
+                {schoolTypes.map(t => (
+                  <button
+                    key={t}
+                    type="button"
+                    role="radio"
+                    aria-checked={schoolType === t}
+                    onClick={() => chooseType(t)}
+                    className={`min-h-12 rounded-xl border px-3 text-sm font-semibold ${schoolType === t ? 'border-primary bg-primary text-white' : 'border-border bg-card hover:bg-muted'}`}
+                  >
+                    {schoolTypeNames[t]}
+                  </button>
+                ))}
+              </div>
+              {schoolType && schoolTypeStages[schoolType].includes('preparatory') && (
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">{ar.prepBranches}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {branches.map(b => (
+                      <label
+                        key={b}
+                        className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                      >
+                        <input type="checkbox" checked={chosenBranches.includes(b)} onChange={() => toggleBranch(b)} />
+                        {ar.branch} {branchNames[b]}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
+              {schoolType && (
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">{ar.pickClassesHint}</p>
+                  {groupByStage(offered, c => c.name).map(g => (
+                    <fieldset key={g.label} className="rounded-xl border border-border p-4">
+                      <legend className="px-1 text-sm font-bold">{g.label}</legend>
+                      <div className="grid gap-1 sm:grid-cols-2">
+                        {g.items.map(c => (
+                          <label
+                            key={c.name}
+                            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm hover:bg-muted"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={classes.some(k => k.name === c.name)}
+                              onChange={() => toggleClass(c.name)}
+                            />
+                            {c.name}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  ))}
+                </div>
+              )}
             </section>
             <section aria-labelledby="classes-title">
               <h3 id="classes-title" className="mb-2 font-semibold">
-                {ar.classEntry}
+                {ar.otherClass}
               </h3>
               <AddInput label={ar.className} placeholder={ar.classPlaceholder} onAdd={addClass} />
               {fieldErrors.classes && <small className="mt-2 block text-red-600">{fieldErrors.classes}</small>}
+              {fieldErrors.subjects && <small className="mt-2 block text-red-600">{fieldErrors.subjects}</small>}
               <div className="mt-4 space-y-3">
                 {classes.map((c, index) => (
                   <div key={c.name} className="rounded-xl border border-border p-4">
@@ -350,6 +444,27 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
                         )
                       }
                     />
+                    <div className="mt-4 border-t border-border pt-3">
+                      <p className="mb-2 text-sm font-semibold">
+                        {ar.subjects} ({c.subjects.length})
+                      </p>
+                      <AddInput
+                        label={`${ar.subjectName} ${c.name}`}
+                        placeholder={ar.subjectPlaceholder}
+                        onAdd={v => addClassSubject(index, v)}
+                      />
+                      <Chips
+                        items={c.subjects}
+                        label={`${ar.subjects} ${c.name}`}
+                        onRemove={i =>
+                          setClasses(
+                            classes.map((k, j) =>
+                              j === index ? {...k, subjects: k.subjects.filter((_, s) => s !== i)} : k
+                            )
+                          )
+                        }
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -371,6 +486,7 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
                 // Left-to-right isolates keep "2026–2027" and the dates from being reordered in right-to-left text.
                 [ar.year, `⁦${year.yearName}⁩ (⁦${year.startsOn} — ${year.endsOn}⁩)`],
                 [ar.passingScore, year.passingScore],
+                [ar.schoolType, schoolType ? schoolTypeNames[schoolType] : '—'],
                 [ar.subjects, subjects.join('، ')],
                 [ar.classEntry, classes.map(c => `${c.name}: ${c.sections.join('، ')}`).join('\n')],
               ].map(([label, value]) => (

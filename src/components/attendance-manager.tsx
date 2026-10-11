@@ -1,4 +1,5 @@
 'use client';
+import {ClassOptions} from './class-options';
 import {useState, useRef, useEffect, useCallback, useSyncExternalStore} from 'react';
 import {useSearchParams} from 'next/navigation';
 import {History} from 'lucide-react';
@@ -332,14 +333,10 @@ export function AttendanceManager({initial, demo = false}: {initial: AttendanceS
               changeScope(yearId, e.target.value, sec?.id ?? '');
             }}
           >
-            {s.roster.academic.classes
-              .filter(c => c.yearId === yearId)
-              .map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                  {c.archived ? ` · ${ar.archived}` : ''}
-                </option>
-              ))}
+            <ClassOptions
+              classes={s.roster.academic.classes.filter(c => c.yearId === yearId)}
+              label={c => `${c.name}${c.archived ? ` · ${ar.archived}` : ''}`}
+            />
           </select>
         </label>
         <label className="space-y-2 text-sm">

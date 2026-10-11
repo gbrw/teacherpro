@@ -1,4 +1,5 @@
 'use client';
+import {ClassOptions} from './class-options';
 import {requireReportFeatures, type Entitlements} from '@/domain/billing';
 import {useState, useSyncExternalStore, type ComponentProps, type CSSProperties} from 'react';
 import {Download, FileDown, Printer, RefreshCw, BarChart3} from 'lucide-react';
@@ -548,12 +549,7 @@ function ReportsWorkspace({
           <span>{ar.sourceClass}</span>
           <select className={field} value={options.classId ?? ''} onChange={e => setClass(e.target.value)}>
             <option value="">{ar.reportAllClasses}</option>
-            {classes.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-                {c.archived ? ' (مؤرشف)' : ''}
-              </option>
-            ))}
+            <ClassOptions classes={classes} label={c => `${c.name}${c.archived ? ' (مؤرشف)' : ''}`} />
           </select>
         </label>
         <label className="field">

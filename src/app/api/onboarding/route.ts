@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     const user = await actor();
     if (!user) return apiError('UNAUTHENTICATED', 401);
     if (!(await rateLimit(request, 'onboarding'))) return apiError('RATE_LIMITED', 429);
-    const result = onboardingSchema.safeParse(await readJson(request, 20000));
+    const result = onboardingSchema.safeParse(await readJson(request, 65536));
     if (!result.success) return apiError('INVALID_INPUT', 400);
     await requireOperationalFlag(user.id, 'allow_trial_onboarding');
     const workspaceId = await transaction(user.id, async client => {

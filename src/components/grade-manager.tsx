@@ -1,4 +1,5 @@
 'use client';
+import {ClassOptions} from './class-options';
 import {useState, useRef, useEffect, useCallback, useSyncExternalStore} from 'react';
 import {useSearchParams} from 'next/navigation';
 import Link from 'next/link';
@@ -335,13 +336,7 @@ export function GradeManager({initial, demo = false}: {initial: GradeSnapshot; d
               setSearch('');
             }}
           >
-            {s.roster.academic.classes
-              .filter(c => c.yearId === yearId)
-              .map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
+            <ClassOptions classes={s.roster.academic.classes.filter(c => c.yearId === yearId)} />
           </select>
         </label>
         <label className="space-y-2 text-sm">

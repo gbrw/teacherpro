@@ -1,4 +1,5 @@
 'use client';
+import {ClassOptions} from './class-options';
 import {useState, useEffect, useRef} from 'react';
 import Link from 'next/link';
 import {useSearchParams} from 'next/navigation';
@@ -340,14 +341,10 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
             }}
           >
             <option value="">{ar.allClasses}</option>
-            {s.academic.classes
-              .filter(c => c.yearId === yearId)
-              .map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                  {c.archived ? ` · ${ar.archived}` : ''}
-                </option>
-              ))}
+            <ClassOptions
+              classes={s.academic.classes.filter(c => c.yearId === yearId)}
+              label={c => `${c.name}${c.archived ? ` · ${ar.archived}` : ''}`}
+            />
           </select>
         </label>
         <label className="space-y-2 text-sm">
@@ -683,11 +680,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
                     }}
                   >
                     <option value="">{ar.classes}</option>
-                    {classes.map(c => (
-                      <option value={c.id} key={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
+                    <ClassOptions classes={classes} />
                   </select>
                 </label>
                 <label className="block space-y-2 text-sm">

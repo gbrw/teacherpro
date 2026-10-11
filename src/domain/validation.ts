@@ -12,11 +12,20 @@ export const onboardingSchema = z
     startsOn: z.iso.date(),
     endsOn: z.iso.date(),
     passingScore: z.number().min(0).max(100),
-    subjects: z.array(name).min(1).max(20),
+    subjects: z.array(name).min(1).max(60),
+    // Each class may list its own subjects (names from `subjects`); they are linked to the class on creation.
     classes: z
-      .array(z.object({name, sections: z.array(z.string().trim().min(1).max(100)).min(1).max(15)}).strict())
+      .array(
+        z
+          .object({
+            name,
+            sections: z.array(z.string().trim().min(1).max(100)).min(1).max(15),
+            subjects: z.array(name).max(30).optional(),
+          })
+          .strict()
+      )
       .min(1)
-      .max(20),
+      .max(30),
   })
   .strict()
   .superRefine((v, ctx) => {
@@ -28,6 +37,14 @@ export const onboardingSchema = z
       v.classes.some(c => new Set(c.sections).size !== c.sections.length)
     )
       ctx.addIssue({code: 'custom', path: ['classes'], message: 'duplicate'});
+    if (
+      v.classes.some(
+        c =>
+          c.subjects &&
+          (new Set(c.subjects).size !== c.subjects.length || c.subjects.some(s => !v.subjects.includes(s)))
+      )
+    )
+      ctx.addIssue({code: 'custom', path: ['classes'], message: 'unknown_subject'});
   });
 export type OnboardingInput = z.infer<typeof onboardingSchema>;
 export function safeNext(value: string | null): '/dashboard' | '/reset-password' {

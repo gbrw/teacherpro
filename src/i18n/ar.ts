@@ -625,5 +625,10 @@ export const ar = {
   reportSection_notes: 'الملاحظات التوضيحية',
   reportSection_signatures: 'التواقيع',
   reportSection_footer: 'التذييل',
+  schoolType: 'نوع المدرسة',
+  prepBranches: 'فروع الإعدادية',
+  branch: 'الفرع',
+  pickClassesHint: 'اختر الصفوف التي تدرّسها. لكل صف شعبة «أ» ومواد المنهج جاهزة، ويمكنك تعديلها بالأسفل.',
+  otherClass: 'الصفوف المختارة، أو أضف صفًا آخر',
   brandLatin: 'MASAR',
 };

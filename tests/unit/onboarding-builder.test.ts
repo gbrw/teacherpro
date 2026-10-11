@@ -1,5 +1,12 @@
 import {describe, it, expect} from 'vitest';
-import {addNames, academicErrors, defaultSchoolYear, subjectRules, sectionRules} from '@/domain/onboarding-builder';
+import {
+  addNames,
+  academicErrors,
+  allSubjects,
+  defaultSchoolYear,
+  subjectRules,
+  sectionRules,
+} from '@/domain/onboarding-builder';
 import {onboardingSchema} from '@/domain/validation';
 describe('onboarding list builder', () => {
   it('adds one name, or several pasted with Arabic or English commas or new lines, normalizing spaces', () => {
@@ -23,7 +30,7 @@ describe('onboarding list builder', () => {
     expect(addNames([], '  ', subjectRules).error).toContain('اكتب');
     expect(
       addNames(
-        Array.from({length: 20}, (_, i) => `مادة ${i}`),
+        Array.from({length: 30}, (_, i) => `مادة ${i}`),
         'جديدة',
         subjectRules
       ).error
@@ -42,7 +49,7 @@ describe('onboarding list builder', () => {
       ...defaultSchoolYear(new Date('2026-10-11T12:00:00')),
       passingScore: '50',
       subjects: ['الرياضيات'],
-      classes: [{name: 'الأول', sections: ['أ', 'ب']}],
+      classes: [{name: 'الأول', sections: ['أ', 'ب'], subjects: ['الرياضيات']}],
     };
     expect(academicErrors(draft)).toEqual({});
     expect(academicErrors({...draft, endsOn: '2026-08-01'}).endsOn).toContain('بعد');
@@ -50,7 +57,9 @@ describe('onboarding list builder', () => {
       subjects: expect.any(String),
       classes: expect.any(String),
     });
-    expect(academicErrors({...draft, classes: [{name: 'الأول', sections: []}]}).classes).toContain('الأول');
+    expect(academicErrors({...draft, classes: [{name: 'الأول', sections: [], subjects: []}]}).classes).toContain(
+      'الأول'
+    );
     expect(academicErrors({...draft, passingScore: '150'}).passingScore).toBeDefined();
     expect(
       onboardingSchema.safeParse({
@@ -62,5 +71,38 @@ describe('onboarding list builder', () => {
         passingScore: 50,
       }).success
     ).toBe(true);
+  });
+});
+describe('onboarding by school stage', () => {
+  it('rejects class subjects that are not workspace subjects and allows up to 60 subjects', () => {
+    const base = {
+      operationId: crypto.randomUUID(),
+      fullName: 'أحمد علي',
+      schoolName: 'مدرسة النور',
+      workspaceName: 'صفوفي',
+      ...defaultSchoolYear(new Date('2026-10-11T12:00:00')),
+      passingScore: 50,
+    };
+    const subjects = Array.from({length: 60}, (_, i) => `مادة ${i + 1}`);
+    expect(
+      onboardingSchema.safeParse({
+        ...base,
+        subjects,
+        classes: [{name: 'الرابع العلمي', sections: ['أ'], subjects: subjects.slice(0, 9)}],
+      }).success
+    ).toBe(true);
+    expect(
+      onboardingSchema.safeParse({
+        ...base,
+        subjects: ['الرياضيات'],
+        classes: [{name: 'الأول', sections: ['أ'], subjects: ['الفيزياء']}],
+      }).success
+    ).toBe(false);
+    expect(
+      allSubjects([
+        {name: 'أ', sections: ['أ'], subjects: ['س', 'ص']},
+        {name: 'ب', sections: ['أ'], subjects: ['ص', 'ع']},
+      ])
+    ).toEqual(['س', 'ص', 'ع']);
   });
 });

@@ -1,4 +1,6 @@
 'use client';
+import {StageGroups} from './class-options';
+import {catalog} from '@/domain/school-stages';
 import Link from 'next/link';
 import {useRef, useEffect, useState} from 'react';
 import {useSearchParams} from 'next/navigation';
@@ -385,81 +387,87 @@ export function AcademicManager({
           {year?.status !== 'open' && <p className="rounded-xl bg-muted p-4 text-sm">{ar.closedHint}</p>}
           {!classes.length && <p className="panel p-8 text-center text-muted-foreground">{ar.noAcademicRows}</p>}
           <div className="space-y-5">
-            {classes.map((c, index) => {
-              const sections = state.sections
-                .filter(s => s.classId === c.id && (archived || !s.archived))
-                .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
-              return (
-                <article key={c.id} className="panel space-y-5 p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h2 className="text-lg font-bold">
-                      {c.name} {c.archived && <span className="text-xs">· {ar.archived}</span>}
-                    </h2>
-                    {actions(c, 'class', !!editable)}
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    {ar.subjects}:{' '}
-                    {c.subjectIds.map(id => state.subjects.find(s => s.id === id)?.name).join('، ') || ar.noSubjects}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      className={btn}
-                      disabled={!editable || c.archived || busy || conflict}
-                      onClick={() => open({action: 'class.subjects', ...target(c), subjectIds: [...c.subjectIds]})}
-                    >
-                      {ar.assignSubjects}
-                    </button>
-                    <button
-                      className={btn}
-                      disabled={!editable || c.archived || busy || conflict}
-                      onClick={() => open({action: 'section.create', classId: c.id, name: ''})}
-                    >
-                      {ar.add} {ar.sections}
-                    </button>
-                    {move(c, 'class', 'up', !editable || c.archived || index === 0)}
-                    {move(c, 'class', 'down', !editable || c.archived || index === classes.length - 1)}
-                  </div>
-                  <div className="space-y-3 border-t border-border pt-4">
-                    <h3 className="text-sm font-semibold">
-                      {ar.sections} ({sections.filter(s => !s.archived).length})
-                    </h3>
-                    {sections.map((s, i) => (
-                      <div
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 p-3"
-                        key={s.id}
-                      >
-                        <span className="text-sm">
-                          {s.name} · {ar.students}: {studentCounts[s.id] ?? 0}
-                          {s.archived && ` · ${ar.archived}`}
-                        </span>
-                        <div className="flex flex-wrap gap-2">
-                          <Link
-                            className={`${btn} inline-flex items-center`}
-                            href={`${demo ? '/demo/attendance' : '/attendance'}?workspace=${state.workspace.id}&year=${yearId}&class=${c.id}&section=${s.id}`}
-                          >
-                            {ar.attendance}
-                          </Link>
-                          <Link
-                            className={`${btn} inline-flex items-center`}
-                            href={`${demo ? '/demo/grades' : '/grades'}?workspace=${state.workspace.id}&year=${yearId}&class=${c.id}&section=${s.id}`}
-                          >
-                            {ar.grades}
-                          </Link>
-                          {actions(s, 'section', !!editable && !c.archived)}
-                          {move(s, 'section', 'up', !editable || c.archived || s.archived || i === 0)}
-                          {move(
-                            s,
-                            'section',
-                            'down',
-                            !editable || c.archived || s.archived || i === sections.length - 1
-                          )}
-                        </div>
+            <StageGroups items={classes} nameOf={c => c.name}>
+              {list =>
+                list.map(c => {
+                  const index = classes.indexOf(c);
+                  const sections = state.sections
+                    .filter(s => s.classId === c.id && (archived || !s.archived))
+                    .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
+                  return (
+                    <article key={c.id} className="panel space-y-5 p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-4">
+                        <h2 className="text-lg font-bold">
+                          {c.name} {c.archived && <span className="text-xs">· {ar.archived}</span>}
+                        </h2>
+                        {actions(c, 'class', !!editable)}
                       </div>
-                    ))}
-                  </div>
-                </article>
-              );
-            })}
+                      <p className="text-sm text-muted-foreground">
+                        {ar.subjects}:{' '}
+                        {c.subjectIds.map(id => state.subjects.find(s => s.id === id)?.name).join('، ') ||
+                          ar.noSubjects}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          className={btn}
+                          disabled={!editable || c.archived || busy || conflict}
+                          onClick={() => open({action: 'class.subjects', ...target(c), subjectIds: [...c.subjectIds]})}
+                        >
+                          {ar.assignSubjects}
+                        </button>
+                        <button
+                          className={btn}
+                          disabled={!editable || c.archived || busy || conflict}
+                          onClick={() => open({action: 'section.create', classId: c.id, name: ''})}
+                        >
+                          {ar.add} {ar.sections}
+                        </button>
+                        {move(c, 'class', 'up', !editable || c.archived || index === 0)}
+                        {move(c, 'class', 'down', !editable || c.archived || index === classes.length - 1)}
+                      </div>
+                      <div className="space-y-3 border-t border-border pt-4">
+                        <h3 className="text-sm font-semibold">
+                          {ar.sections} ({sections.filter(s => !s.archived).length})
+                        </h3>
+                        {sections.map((s, i) => (
+                          <div
+                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 p-3"
+                            key={s.id}
+                          >
+                            <span className="text-sm">
+                              {s.name} · {ar.students}: {studentCounts[s.id] ?? 0}
+                              {s.archived && ` · ${ar.archived}`}
+                            </span>
+                            <div className="flex flex-wrap gap-2">
+                              <Link
+                                className={`${btn} inline-flex items-center`}
+                                href={`${demo ? '/demo/attendance' : '/attendance'}?workspace=${state.workspace.id}&year=${yearId}&class=${c.id}&section=${s.id}`}
+                              >
+                                {ar.attendance}
+                              </Link>
+                              <Link
+                                className={`${btn} inline-flex items-center`}
+                                href={`${demo ? '/demo/grades' : '/grades'}?workspace=${state.workspace.id}&year=${yearId}&class=${c.id}&section=${s.id}`}
+                              >
+                                {ar.grades}
+                              </Link>
+                              {actions(s, 'section', !!editable && !c.archived)}
+                              {move(s, 'section', 'up', !editable || c.archived || s.archived || i === 0)}
+                              {move(
+                                s,
+                                'section',
+                                'down',
+                                !editable || c.archived || s.archived || i === sections.length - 1
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </article>
+                  );
+                })
+              }
+            </StageGroups>
           </div>
         </>
       )}
@@ -499,7 +507,18 @@ export function AcademicManager({
                   className={field}
                   value={draft.name}
                   onChange={e => setDraft({...draft, name: e.target.value})}
+                  list={
+                    draft.action === 'class.create' || draft.action === 'class.update' ? 'stage-classes' : undefined
+                  }
                 />
+                {/* Standard class names by stage, so new classes land in the right stage group. */}
+                <datalist id="stage-classes">
+                  {catalog
+                    .filter(c => !classes.some(k => k.name === c.name))
+                    .map(c => (
+                      <option key={c.name} value={c.name} />
+                    ))}
+                </datalist>
               </label>
             )}
             {'startsOn' in draft && (

@@ -1,4 +1,5 @@
 'use client';
+import {ClassOptions} from './class-options';
 import {useState, useRef, useEffect, useSyncExternalStore} from 'react';
 import {useSearchParams} from 'next/navigation';
 import Link from 'next/link';
@@ -267,13 +268,7 @@ export function PromotionManager({initial, demo = false}: {initial: PromotionSna
                   })
                 }
               >
-                {academic.classes
-                  .filter(c => c.yearId === scope.sourceYearId)
-                  .map(c => (
-                    <option value={c.id} key={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
+                <ClassOptions classes={academic.classes.filter(c => c.yearId === scope.sourceYearId)} />
               </select>
             </label>
             <label className="space-y-2 text-sm">
@@ -334,11 +329,7 @@ export function PromotionManager({initial, demo = false}: {initial: PromotionSna
                   value={promoteId}
                   onChange={e => setPromoteClass(e.target.value)}
                 >
-                  {targetClasses.map(c => (
-                    <option value={c.id} key={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
+                  <ClassOptions classes={targetClasses} />
                 </select>
               </label>
               <label className="space-y-2 text-sm">
@@ -350,11 +341,7 @@ export function PromotionManager({initial, demo = false}: {initial: PromotionSna
                   value={repeatId}
                   onChange={e => setRepeatClass(e.target.value)}
                 >
-                  {targetClasses.map(c => (
-                    <option value={c.id} key={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
+                  <ClassOptions classes={targetClasses} />
                 </select>
               </label>
             </div>
@@ -433,11 +420,7 @@ export function PromotionManager({initial, demo = false}: {initial: PromotionSna
                             }
                           >
                             <option value="">{ar.targetClass}</option>
-                            {targetClasses.map(c => (
-                              <option key={c.id} value={c.id}>
-                                {c.name}
-                              </option>
-                            ))}
+                            <ClassOptions classes={targetClasses} />
                           </select>
                         </label>
                         <label className="block space-y-2 text-sm">

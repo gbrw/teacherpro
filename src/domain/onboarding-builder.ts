@@ -3,8 +3,8 @@ export const normalizeName = (value: string) => value.normalize('NFC').replace(/
 const nameKey = (value: string) => normalizeName(value).toLocaleLowerCase('ar');
 
 export type ListRules = {label: string; min: number; max: number; limit: number};
-export const subjectRules: ListRules = {label: 'المادة', min: 2, max: 100, limit: 20};
-export const classRules: ListRules = {label: 'الصف', min: 2, max: 100, limit: 20};
+export const subjectRules: ListRules = {label: 'المادة', min: 2, max: 100, limit: 30};
+export const classRules: ListRules = {label: 'الصف', min: 2, max: 100, limit: 30};
 export const sectionRules: ListRules = {label: 'الشعبة', min: 1, max: 100, limit: 15};
 
 // Accepts one name or several separated by commas (Arabic or English) or new lines.
@@ -29,7 +29,10 @@ export function addNames(list: string[], input: string, rules: ListRules): {list
   return {list: next, error: ''};
 }
 
-export type ClassDraft = {name: string; sections: string[]};
+export type ClassDraft = {name: string; sections: string[]; subjects: string[]};
+
+// Workspace subjects: every class's subjects once, in first-seen order.
+export const allSubjects = (classes: ClassDraft[]) => [...new Set(classes.flatMap(c => c.subjects))];
 
 // Iraqi school year: starts in September. Before August, the current school year began last September.
 export function defaultSchoolYear(today = new Date()) {
@@ -60,7 +63,8 @@ export function academicErrors(d: AcademicDraft): AcademicErrors {
   const score = Number(d.passingScore);
   if (d.passingScore.trim() === '' || !Number.isFinite(score) || score < 0 || score > 100)
     errors.passingScore = 'درجة النجاح رقم من 0 إلى 100.';
-  if (!d.subjects.length) errors.subjects = 'أضف مادة واحدة على الأقل.';
+  if (!d.subjects.length) errors.subjects = 'أضف مادة واحدة على الأقل لأحد الصفوف.';
+  else if (d.subjects.length > 60) errors.subjects = 'مجموع المواد أكثر من 60؛ احذف ما لا تدرّسه.';
   if (!d.classes.length) errors.classes = 'أضف صفًا واحدًا على الأقل.';
   else if (d.classes.some(c => !c.sections.length))
     errors.classes = `أضف شعبة واحدة على الأقل للصف «${d.classes.find(c => !c.sections.length)!.name}».`;

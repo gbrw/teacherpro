@@ -13,14 +13,6 @@
   --sidebar: #102a5c;
   /* The highlighted menu item; always dark enough for white text. */
   --sidebar-active: #2563eb;
-  --sidebar-active: #047857;
-  --sidebar-active: #7c3aed;
-  --sidebar-active: #e11d48;
-  --sidebar-active: #b45309;
-  --sidebar-active: #047857;
-  --sidebar-active: #7c3aed;
-  --sidebar-active: #c2410c;
-  --sidebar-active: #52525b;
 }
 .dark {
   --background: #0b1120;
@@ -348,6 +340,7 @@ dialog:modal {
   --border: #d9e9e0;
   --primary: #047857;
   --sidebar: #064e3b;
+  --sidebar-active: #047857;
 }
 :root[data-palette='violet'] {
   --background: #faf8ff;
@@ -355,6 +348,7 @@ dialog:modal {
   --border: #e6e0f5;
   --primary: #7c3aed;
   --sidebar: #2e1065;
+  --sidebar-active: #7c3aed;
 }
 :root[data-palette='rose'] {
   --background: #fff8f9;
@@ -362,6 +356,7 @@ dialog:modal {
   --border: #f3dde3;
   --primary: #e11d48;
   --sidebar: #4c0519;
+  --sidebar-active: #e11d48;
 }
 :root[data-palette='sunset'] {
   --background: #fffbf5;
@@ -369,6 +364,7 @@ dialog:modal {
   --border: #f0e2cb;
   --primary: #b45309;
   --sidebar: #451a03;
+  --sidebar-active: #b45309;
 }
 .dark[data-palette='forest'] {
   --background: #07140f;
@@ -378,6 +374,7 @@ dialog:modal {
   --primary: #34d399;
   --primary-foreground: #052e1f;
   --sidebar: #052e1f;
+  --sidebar-active: #047857;
 }
 .dark[data-palette='grape'] {
   --background: #120b1f;
@@ -387,6 +384,7 @@ dialog:modal {
   --primary: #a78bfa;
   --primary-foreground: #1a0b33;
   --sidebar: #1e0b45;
+  --sidebar-active: #7c3aed;
 }
 .dark[data-palette='ember'] {
   --background: #1a0d08;
@@ -396,6 +394,7 @@ dialog:modal {
   --primary: #fb923c;
   --primary-foreground: #2a1206;
   --sidebar: #2a1206;
+  --sidebar-active: #c2410c;
 }
 .dark[data-palette='graphite'] {
   --background: #0f0f10;
@@ -405,4 +404,5 @@ dialog:modal {
   --primary: #e4e4e7;
   --primary-foreground: #18181b;
   --sidebar: #18181b;
+  --sidebar-active: #52525b;
 }

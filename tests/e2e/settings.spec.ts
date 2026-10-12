@@ -91,7 +91,11 @@ test('five colour themes per mode apply at once and survive a reload', async ({p
   const dark = page.getByRole('radiogroup', {name: 'ألوان الوضع الداكن'});
   await expect(light.getByRole('radio')).toHaveCount(5);
   await expect(dark.getByRole('radio')).toHaveCount(5);
+  const accent = () =>
+    page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sidebar-active').trim());
+  expect(await accent()).toBe('#2563eb');
   await light.getByRole('radio', {name: 'زمردي'}).click();
+  expect(await accent()).toBe('#047857');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'emerald');
   await expect(page.locator('html')).not.toHaveClass(/dark/);
   expect((await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);

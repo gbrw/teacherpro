@@ -1,20 +1,23 @@
 import {createDemoGrades} from './grade-fixtures';
 import {createDemoAttendance} from './attendance-fixtures';
 import type {PromotionSnapshot} from '@/domain/promotion';
-export function createDemoPromotion(): PromotionSnapshot {
+// withTargetYear: an empty next year prepared by hand (the old per-section promotion needs one; the one-button new
+// year creates it itself).
+export function createDemoPromotion(withTargetYear = true): PromotionSnapshot {
   const grades = createDemoGrades();
   const a = grades.roster.academic;
   const yearId = '80000000-0000-4000-8000-000000000001';
-  a.years.push({
-    id: yearId,
-    name: '2027–2028',
-    startsOn: '2027-09-01',
-    endsOn: '2028-06-30',
-    status: 'open',
-    isCurrent: false,
-    version: 1,
-  });
-  for (const [i, name] of ['الثاني', 'الأول'].entries()) {
+  if (withTargetYear)
+    a.years.push({
+      id: yearId,
+      name: '2027–2028',
+      startsOn: '2027-09-01',
+      endsOn: '2028-06-30',
+      status: 'open',
+      isCurrent: false,
+      version: 1,
+    });
+  for (const [i, name] of (withTargetYear ? ['الثاني', 'الأول'] : []).entries()) {
     const classId = `80000000-0000-4000-8000-00000000000${i + 2}`;
     a.classes.push({
       id: classId,

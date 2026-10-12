@@ -4,7 +4,7 @@ import {requireActor} from '@/server/auth';
 import {listWorkspaces} from '@/server/workspaces';
 import {getPromotion} from '@/server/promotion';
 import {WorkspaceShell} from '@/components/workspace-shell';
-import {PromotionManager} from '@/components/promotion-manager';
+import {YearRollover} from '@/components/year-rollover';
 export const dynamic = 'force-dynamic';
 export default async function PromotionPage({searchParams}: {searchParams: Promise<{workspace?: string}>}) {
   if (!readiness()) redirect('/setup');
@@ -17,7 +17,7 @@ export default async function PromotionPage({searchParams}: {searchParams: Promi
   const s = await getPromotion(u.id, ws.id);
   return (
     <WorkspaceShell workspaceId={ws.id} name={ws.name} school={ws.school_name}>
-      <PromotionManager key={ws.id} initial={s} />
+      <YearRollover key={ws.id} initial={s.grades} />
     </WorkspaceShell>
   );
 }

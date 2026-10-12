@@ -1,100 +1,42 @@
 import {test, expect} from '@playwright/test';
-test.beforeEach(async ({page}) => {
+test.beforeEach(async () => {
   test.skip(process.env.ENABLE_LOCAL_DEMO === 'false', 'Local demo is opt-in.');
+});
+test('one button starts the new year: students move on, failing ones stay, the old year is archived', async ({
+  page,
+}) => {
   await page.goto('/demo/promotion');
-});
-test('preview, explicit confirmation and execution preserve the source and reserve destination enrollments', async ({
-  page,
-}) => {
-  const requests: string[] = [];
-  page.on('request', r => {
-    if (r.url().includes('/api/promotion')) requests.push(r.url());
-  });
-  await expect(page.getByLabel('القرار علي حسن', {exact: true})).toHaveValue('promote');
-  await expect(page.getByLabel('القرار محمد كريم', {exact: true})).toHaveValue('repeat');
-  await expect(page.getByLabel('الصف الجديد محمد كريم', {exact: true})).toHaveValue(
-    '80000000-0000-4000-8000-000000000003'
-  );
-  await page.getByRole('button', {name: 'حفظ المعاينة ومراجعة الدفعة', exact: true}).click();
-  const table = page.getByRole('table', {name: 'معاينة محفوظة'});
-  await expect(table.locator('tbody tr')).toHaveCount(2);
-  await expect(table.getByText('لم يُنشأ', {exact: true})).toHaveCount(2);
-  await expect(page.getByRole('button', {name: 'تنفيذ الترحيل', exact: true})).toBeDisabled();
-  await page.getByLabel('أؤكد مراجعة جميع القرارات والصفوف والشعب الجديدة').check();
-  await page.getByRole('button', {name: 'تنفيذ الترحيل', exact: true}).click();
+  await expect(page.getByRole('heading', {name: 'بدء سنة دراسية جديدة', level: 1})).toBeVisible();
+  await expect(page.getByLabel('اسم السنة')).toHaveValue('2027–2028');
+  // «الأول» moves to «الثاني» by default; the last class leaves.
+  await expect(page.getByLabel('وجهة ناجحي الأول')).toHaveValue(/.+/);
+  await expect(page.getByLabel('وجهة ناجحي الثاني')).toHaveValue('');
+  const summary = page.getByText(/سيُرحَّل \d+ طالبًا، ويبقى \d+ في صفوفهم، ويغادر \d+\./);
+  await expect(summary).toBeVisible();
+  await expect(page.getByText('يبقون في نفس الصف').first()).toBeVisible();
+  await page.getByRole('button', {name: 'ابدأ السنة الجديدة'}).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText(/2027–2028/)).toBeVisible();
-  await dialog.getByRole('button', {name: 'إلغاء', exact: true}).click();
-  await expect(table.getByText('لم يُنشأ', {exact: true})).toHaveCount(2);
-  await page.getByRole('button', {name: 'تنفيذ الترحيل', exact: true}).click();
-  await dialog.getByRole('button', {name: 'تأكيد العملية', exact: true}).click();
-  await expect(table.getByText('تم إنشاؤه', {exact: true})).toHaveCount(2);
-  await expect(page.getByRole('heading', {name: 'دفعة منفذة', exact: true})).toBeVisible();
-  await expect(page.getByRole('button', {name: 'تنفيذ الترحيل', exact: true})).toHaveCount(0);
-  await page.getByRole('button', {name: 'إنشاء معاينة جديدة', exact: true}).click();
-  await expect(page.getByLabel('القرار علي حسن', {exact: true})).toHaveValue('skip');
-  await expect(page.getByLabel('القرار علي حسن', {exact: true})).toBeDisabled();
-  await expect(page.getByLabel('القرار محمد كريم', {exact: true})).toBeDisabled();
-  await expect(
-    page.locator('article').filter({has: page.getByRole('heading', {name: 'علي حسن', exact: true})})
-  ).toContainText('82.5');
-  expect(requests).toEqual([]);
-  await expect(page.locator('body')).toHaveJSProperty(
-    'scrollWidth',
-    await page.locator('body').evaluate(el => el.clientWidth)
+  await expect(dialog).toContainText('لا يمكن التراجع');
+  const box = (await dialog.boundingBox())!,
+    view = page.viewportSize()!;
+  expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(4);
+  await dialog.getByRole('button', {name: 'نعم، ابدأ السنة الجديدة'}).click();
+  await expect(page.getByRole('heading', {name: 'بدأت سنة 2027–2028'})).toBeVisible();
+  await expect(page.getByText('رُحّلوا')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(
+    true
   );
 });
-test('manual override and incomplete results require a reason and show final choices in preview', async ({page}) => {
-  await page.getByLabel('الشعبة المصدر', {exact: true}).selectOption({label: 'ب'});
-  const decision = page.getByLabel('القرار نور حسين', {exact: true});
-  await expect(decision).toHaveValue('skip');
-  await decision.selectOption('promote');
-  await page.getByRole('button', {name: 'حفظ المعاينة ومراجعة الدفعة', exact: true}).click();
-  await expect(page.locator('main').getByRole('alert')).toContainText('خمسة أحرف');
-  await page.getByLabel('سبب تغيير الاقتراح نور حسين', {exact: true}).fill('قرار بعد مراجعة امتحانه');
-  await page.getByRole('button', {name: 'حفظ المعاينة ومراجعة الدفعة', exact: true}).click();
-  const row = page.getByRole('table', {name: 'معاينة محفوظة'}).getByRole('row').filter({hasText: 'نور حسين'});
-  await expect(row).toContainText('استبعاد من الدفعة');
-  await expect(row).toContainText('ترحيل');
-  await expect(row).toContainText('قرار بعد مراجعة امتحانه');
-  await expect(row).toContainText('لم يُنشأ');
+test('the destination of passing students can be changed per class', async ({page}) => {
+  await page.goto('/demo/promotion');
+  const before = await page.getByText(/سيُرحَّل/).textContent();
+  await page.getByLabel('وجهة ناجحي الأول').selectOption('');
+  await expect(page.getByText(/سيُرحَّل/)).not.toHaveText(before!);
 });
-test('a newer preview makes the earlier immutable batch stale', async ({page}) => {
-  await page.getByRole('button', {name: 'حفظ المعاينة ومراجعة الدفعة', exact: true}).click();
-  await page.getByRole('button', {name: 'إنشاء معاينة جديدة', exact: true}).click();
-  await page.getByRole('button', {name: 'حفظ المعاينة ومراجعة الدفعة', exact: true}).click();
-  await page.getByRole('button', {name: 'عرض الدفعة', exact: true}).last().click();
-  await expect(page.locator('main').getByRole('alert')).toContainText('تغيّرت البيانات');
-  await expect(page.getByRole('button', {name: 'تنفيذ الترحيل', exact: true})).toHaveCount(0);
-});
-test('suggestions show the overall result and skip-only drafts cannot silently promote students', async ({page}) => {
-  await expect(
-    page.locator('article').filter({has: page.getByRole('heading', {name: 'محمد كريم', exact: true})})
-  ).toContainText('النتيجة العامة: راسب');
-  await expect(page.getByLabel('المادة المرجعية للاقتراح', {exact: true})).toHaveCount(0);
-  for (const name of ['علي حسن', 'محمد كريم']) {
-    await page.getByLabel('القرار ' + name, {exact: true}).selectOption('skip');
-    await page.getByLabel('سبب تغيير الاقتراح ' + name, {exact: true}).fill('تأجيل القرار بعد المراجعة');
-  }
-  await page.getByRole('button', {name: 'حفظ المعاينة ومراجعة الدفعة', exact: true}).click();
-  await expect(page.locator('main').getByRole('alert')).toContainText('طالبًا واحدًا');
-  await page.getByLabel('القرار علي حسن', {exact: true}).selectOption('promote');
-  await page.getByRole('button', {name: 'حفظ المعاينة ومراجعة الدفعة', exact: true}).click();
-  await expect(page.getByRole('table', {name: 'معاينة محفوظة'}).locator('tbody tr')).toHaveCount(2);
-});
-test('offline operations are blocked and real routes fail closed without services', async ({
-  page,
-  context,
-  request,
-}) => {
-  await context.setOffline(true);
-  await expect(page.locator('main').getByRole('alert')).toContainText('يتطلب اتصالًا');
-  await expect(page.getByRole('button', {name: 'حفظ المعاينة ومراجعة الدفعة', exact: true})).toBeDisabled();
-  await context.setOffline(false);
-  await expect(page.getByRole('button', {name: 'حفظ المعاينة ومراجعة الدفعة', exact: true})).toBeEnabled();
+test('real routes fail closed without services', async ({page, request}) => {
   await page.goto('/promotion');
   await expect(page).toHaveURL(/\/setup$/);
-  const r = await request.post('/api/promotion', {data: {action: 'promotion.execute'}});
+  const r = await request.post('/api/rollover', {data: {confirmed: true}});
   expect(r.status()).toBe(503);
   expect((await r.json()).error.code).toBe('SERVICE_NOT_CONFIGURED');
 });

@@ -1,5 +1,6 @@
 import {NextResponse} from 'next/server';
 import {z} from 'zod';
+import {createClient} from '@supabase/supabase-js';
 import {loginSchema, registerSchema} from '@/domain/validation';
 import {supabase} from '@/server/auth';
 import {config, readiness} from '@/server/config';
@@ -8,9 +9,10 @@ import {readJson, InvalidBody} from '@/lib/http-body';
 export const runtime = 'nodejs';
 const envelope = z
   .object({
-    action: z.enum(['login', 'register', 'forgot-password', 'reset-password', 'logout', 'change-email']),
+    action: z.enum(['login', 'register', 'forgot-password', 'reset-password', 'logout', 'change-email', 'change-password']),
     email: z.string().optional(),
     password: z.string().optional(),
+    currentPassword: z.string().optional(),
   })
   .strict();
 export async function POST(request: Request) {
@@ -70,6 +72,23 @@ export async function POST(request: Request) {
     }
     const password = z.string().min(12).max(128).safeParse(input.data.password);
     if (!password.success) return apiError('INVALID_INPUT', 400);
+    if (input.data.action === 'change-password') {
+      // The current password is checked by signing in on a separate, unsaved session; the new password is set on that
+      // fresh session, so it also satisfies a "recent sign-in" rule. The teacher's own session stays as it is.
+      const current = z.string().min(1).max(128).safeParse(input.data.currentPassword);
+      if (!current.success) return apiError('INVALID_INPUT', 400);
+      const {data, error} = await client.auth.getUser();
+      if (error || !data.user?.email) return apiError('UNAUTHENTICATED', 401);
+      const check = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+        auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false},
+      });
+      const signIn = await check.auth.signInWithPassword({email: data.user.email, password: current.data});
+      if (signIn.error) return apiError('WRONG_PASSWORD', 400);
+      const updated = await check.auth.updateUser({password: password.data});
+      await check.auth.signOut({scope: 'local'});
+      if (updated.error) return apiError(updated.error.code === 'weak_password' ? 'WEAK_PASSWORD' : 'AUTH_FAILED', 400);
+      return NextResponse.json({ok: true}, {headers: {'Cache-Control': 'no-store'}});
+    }
     const {data, error} = await client.auth.getUser();
     if (error || !data.user) return apiError('UNAUTHENTICATED', 401);
     const updated = await client.auth.updateUser({password: password.data});

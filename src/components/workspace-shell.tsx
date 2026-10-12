@@ -10,6 +10,7 @@ import {
   CalendarCheck,
   FileText,
   FilePenLine,
+  FolderOpen,
   CreditCard,
   Settings,
   ArrowUpFromLine,
@@ -31,6 +32,7 @@ type Tab =
   | 'attendance'
   | 'reports'
   | 'exams'
+  | 'files'
   | 'academic'
   | 'promotion'
   | 'subscription'
@@ -47,6 +49,7 @@ const groups: {title: string; items: Item[]}[] = [
       {tab: 'attendance', label: ar.attendance, icon: CalendarCheck},
       {tab: 'reports', label: ar.reports, icon: FileText},
       {tab: 'exams', label: ar.exams, icon: FilePenLine},
+      {tab: 'files', label: ar.myFiles, icon: FolderOpen},
     ],
   },
   {
@@ -74,6 +77,7 @@ const paths: Record<Tab, string> = {
   attendance: '/attendance',
   reports: '/reports',
   exams: '/exams',
+  files: '/files',
   academic: '/academic',
   promotion: '/promotion',
   subscription: '/subscription',
@@ -110,6 +114,23 @@ export function WorkspaceShell({
   // Keep an up-to-date copy on this device for working without internet; silent and throttled.
   useEffect(() => {
     void import('@/offline/auto-save').then(m => m.backgroundOfflineSave(demo ? 'demo' : 'live'));
+  }, [demo]);
+  // Stay signed in while the app is open: refresh the session every ten minutes and whenever the teacher comes back to
+  // the tab or the connection returns, so it never lapses between visits.
+  useEffect(() => {
+    if (demo) return;
+    const keep = () => {
+      if (navigator.onLine && document.visibilityState === 'visible')
+        void fetch('/api/auth/session', {cache: 'no-store'}).catch(() => {});
+    };
+    const timer = window.setInterval(keep, 10 * 60 * 1000);
+    document.addEventListener('visibilitychange', keep);
+    window.addEventListener('online', keep);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', keep);
+      window.removeEventListener('online', keep);
+    };
   }, [demo]);
   // Without internet the screens keep working; waiting changes are sent automatically when the connection returns.
   const router = useRouter();

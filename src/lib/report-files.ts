@@ -1,5 +1,5 @@
 import type {ReportCell, ReportDocument} from '@/domain/reports';
-import type {ReportSection} from '@/domain/report-layout';
+import {sectionShown} from '@/domain/report-layout';
 // Includes bidi/control prefixes: a spreadsheet must never interpret user text as a formula.
 export function reportSafeCell(value: ReportCell): string | number {
   return value === null
@@ -11,7 +11,7 @@ export function reportSafeCell(value: ReportCell): string | number {
         : value;
 }
 // Sections a saved template hides are left out of every export, not only the printed page.
-const shown = (doc: ReportDocument, section: ReportSection) => !doc.style?.hidden.includes(section);
+const shown = sectionShown;
 // Header or footer zones as rows of [right, center, left], one row per line, placed at the given columns.
 function zoneRows(zones: [string, string, string] | undefined, width: number): ReportCell[][] {
   if (!zones?.some(Boolean)) return [];

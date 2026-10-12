@@ -18,6 +18,12 @@ export const reportSections = [
   'footer',
 ] as const;
 export type ReportSection = (typeof reportSections)[number];
+// Reports follow the official form only: the details block, teacher line, print time and statistics are never
+// printed, whatever an older saved template says. The plain title shows only when the teacher types one.
+export const removedSections = ['metadata', 'teacherLine', 'generatedAt', 'metrics'] as const satisfies readonly ReportSection[];
+export const sectionShown = (doc: ReportDocument, section: ReportSection) =>
+  !(removedSections as readonly string[]).includes(section) && !doc.style?.hidden.includes(section);
+export const editableSections = reportSections.filter(s => !(removedSections as readonly string[]).includes(s));
 export const logoPositions = ['right', 'center', 'left'] as const;
 // The logo is stored inside the template as a small PNG/JPEG data URL (resized in the browser before saving).
 const logo = z
@@ -270,7 +276,9 @@ export function applyReportLayout(doc: ReportDocument, layout: ReportLayout): Re
     style: {
       fontSize: layout.fontSize,
       density: layout.density,
-      hidden: layout.hiddenSections,
+      hidden: [
+        ...new Set<ReportSection>([...layout.hiddenSections, ...removedSections, ...(layout.title ? [] : (['title'] as const))]),
+      ],
       rowHeight: layout.rowHeight,
       headerZones: [fill(layout.headerRight), fill(layout.headerCenter), fill(layout.headerLeft)],
       footerZones: [fill(layout.footerRight), fill(layout.footerCenter), fill(layout.footerLeft)],

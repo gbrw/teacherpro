@@ -9,13 +9,13 @@ import {
   type Palette as PaletteName,
 } from '@/lib/palette';
 import {Palette, School, UserRound} from 'lucide-react';
-import Link from 'next/link';
 import {ar} from '@/i18n/ar';
 import {useRouter} from 'next/navigation';
 import {useDigits} from './digits-provider';
 import {saveDigits, type Digits} from '@/lib/digits';
 import {z} from 'zod';
 import {applyDemoSettings, type SettingsCommand, type SettingsSnapshot} from '@/domain/settings';
+import {PasswordDialog} from './password-dialog';
 import {WorkspaceShell} from './workspace-shell';
 import {ThemeToggle} from './theme-toggle';
 import {deletionRequestMessage, whatsappLink} from '@/domain/subscription-request';
@@ -32,7 +32,7 @@ const demoPreferences = z
   })
   .strict();
 const subscribe = () => () => {};
-export function SettingsManager(props: {initial: SettingsSnapshot; email?: string; demo?: boolean}) {
+export function SettingsManager(props: {initial: SettingsSnapshot; email?: string; pendingEmail?: string; demo?: boolean}) {
   const hydrated = useSyncExternalStore(
     subscribe,
     () => true,
@@ -73,7 +73,17 @@ export function SettingsManager(props: {initial: SettingsSnapshot; email?: strin
   }
   return <SettingsContent {...props} initial={initial} />;
 }
-function SettingsContent({initial, email, demo = false}: {initial: SettingsSnapshot; email?: string; demo?: boolean}) {
+function SettingsContent({
+  initial,
+  email,
+  pendingEmail = '',
+  demo = false,
+}: {
+  initial: SettingsSnapshot;
+  email?: string;
+  pendingEmail?: string;
+  demo?: boolean;
+}) {
   const [state, setState] = useState(initial),
     [fullName, setFullName] = useState(initial.profile.fullName),
     [school, setSchool] = useState(initial.workspace.schoolName),
@@ -82,6 +92,8 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
     [score, setScore] = useState(String(initial.workspace.passingScore)),
     [emailOpen, setEmailOpen] = useState(false),
     [newEmail, setNewEmail] = useState(''),
+    [waitingEmail, setWaitingEmail] = useState(pendingEmail),
+    [passwordOpen, setPasswordOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState('');
@@ -192,7 +204,8 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
           body: JSON.stringify({action: 'change-email', email: newEmail.trim()}),
         });
         if (!response.ok) throw new Error((await response.json()).error?.code);
-        setNotice(ar.settingsPage.emailSent(newEmail.trim()));
+        setNotice(ar.settingsPage.emailSent(newEmail.trim(), currentEmail));
+        setWaitingEmail(newEmail.trim());
       }
       setNewEmail('');
       setEmailOpen(false);
@@ -276,6 +289,11 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
                 </button>
               )}
             </div>
+            {waitingEmail && !emailOpen && (
+              <p className="mt-3 rounded-xl bg-amber-500/10 p-3 text-sm leading-7 text-amber-800 dark:text-amber-200">
+                {ar.settingsPage.emailWaiting(waitingEmail, currentEmail)}
+              </p>
+            )}
             {emailOpen && (
               <form className="mt-4 space-y-3 rounded-xl bg-muted p-4" onSubmit={changeEmail}>
                 <label className="field">
@@ -312,13 +330,21 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
               </form>
             )}
           </div>
-          {!demo && (
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
-              <p className="text-sm text-muted-foreground">{ar.settingsPage.password}</p>
-              <Link className="btn-secondary" href="/forgot-password">
-                {ar.settingsPage.changePassword}
-              </Link>
-            </div>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+            <p className="text-sm text-muted-foreground">{ar.settingsPage.password}</p>
+            <button type="button" className="btn-secondary" disabled={busy} onClick={() => setPasswordOpen(true)}>
+              {ar.settingsPage.changePassword}
+            </button>
+          </div>
+          {passwordOpen && (
+            <PasswordDialog
+              demo={demo}
+              onClose={() => setPasswordOpen(false)}
+              onChanged={() => {
+                setError('');
+                setNotice(ar.passwordDialog.changed);
+              }}
+            />
           )}
         </section>
         <section className="rounded-2xl border border-border bg-card p-6" aria-labelledby="settings-school">

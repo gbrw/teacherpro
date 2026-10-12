@@ -19,6 +19,7 @@ import {
   applyReportLayout,
   cellKey,
   orderColumns,
+  sectionShown,
   officialLayoutFor,
   reportTemplateSchema,
   type ReportLayout,
@@ -139,7 +140,7 @@ function nextCellDown(td: HTMLTableCellElement) {
 }
 function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing}) {
   const digits = useDigits();
-  const show = (section: ReportSection) => !doc.style?.hidden.includes(section);
+  const show = (section: ReportSection) => sectionShown(doc, section);
   const style = doc.style
     ? ({'--report-pad': padding[doc.style.density], '--report-font': `${doc.style.fontSize}pt`} as CSSProperties)
     : undefined;

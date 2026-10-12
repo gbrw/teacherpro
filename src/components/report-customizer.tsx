@@ -7,7 +7,7 @@ import {
   addLayoutColumns,
   baseTableTitle,
   orderColumns,
-  reportSections,
+  editableSections,
   type ReportLayout,
   type ReportSection,
 } from '@/domain/report-layout';
@@ -591,7 +591,7 @@ export function ReportCustomizer({
         </div>
         <Chips
           title={ar.reportSectionsTitle}
-          items={reportSections.map(s => ({value: s, label: sectionNames[s]}))}
+          items={editableSections.map(s => ({value: s, label: sectionNames[s]}))}
           hidden={layout.hiddenSections}
           onToggle={v => onChange({...layout, hiddenSections: toggle(layout.hiddenSections, v) as ReportSection[]})}
         />

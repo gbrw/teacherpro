@@ -1,5 +1,6 @@
 import 'server-only';
 import {createServerClient} from '@supabase/ssr';
+import {isAuthRetryableFetchError} from '@supabase/supabase-js';
 import {cookies} from 'next/headers';
 import {redirect} from 'next/navigation';
 import {config} from './config';
@@ -25,7 +26,14 @@ export async function supabase() {
 export type Actor = {id: string; email: string | undefined};
 export async function actor(): Promise<Actor | null> {
   const client = await supabase();
-  const {data, error} = await client.auth.getClaims();
+  let {data, error} = await client.auth.getClaims();
+  // A dropped connection while refreshing is not a sign-out: try once more, then show the error page instead of
+  // sending the teacher to the login screen.
+  if (error && isAuthRetryableFetchError(error)) {
+    await new Promise(r => setTimeout(r, 400));
+    ({data, error} = await client.auth.getClaims());
+    if (error && isAuthRetryableFetchError(error)) throw error;
+  }
   if (error || !data?.claims?.sub) return null;
   return {id: data.claims.sub, email: typeof data.claims.email === 'string' ? data.claims.email : undefined};
 }

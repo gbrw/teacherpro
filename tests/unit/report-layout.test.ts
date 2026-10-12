@@ -3,6 +3,7 @@ import {createDemoReports} from '@/demo/report-fixtures';
 import {buildReport, type ReportOptions} from '@/domain/reports';
 import {
   defaultReportLayout,
+  sectionShown,
   officialSheetPreset,
   applyCellEdits,
   cellKey,
@@ -38,6 +39,15 @@ function setup() {
 const layout = (patch: Partial<ReportLayout>): ReportLayout => ({...defaultReportLayout, ...patch});
 
 describe('saved report layouts', () => {
+  it('never prints the details block, teacher line, print time or statistics, even from an older template', () => {
+    const {s, o} = setup();
+    const old = buildReport(s, {...o, layout: layout({hiddenSections: [], rowNumbers: true})}, stamp);
+    for (const section of ['metadata', 'teacherLine', 'generatedAt', 'metrics'] as const)
+      expect(sectionShown(old, section)).toBe(false);
+    expect(sectionShown(old, 'title')).toBe(false);
+    expect(sectionShown(old, 'footer')).toBe(true);
+    expect(buildReport(s, {...o, layout: layout({title: 'كشف خاص'})}, stamp).style?.hidden).not.toContain('title');
+  });
   it('the default layout leaves the report unchanged', () => {
     const {s, o} = setup();
     expect(buildReport(s, {...o, layout: defaultReportLayout}, stamp)).toEqual(buildReport(s, o, stamp));

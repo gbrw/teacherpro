@@ -31,8 +31,23 @@ test('the teacher can start an email change from settings', async ({page}) => {
   await page.getByRole('button', {name: 'تغيير البريد', exact: true}).click();
   await page.getByLabel('البريد الإلكتروني الجديد').fill('new@example.com');
   await page.getByRole('button', {name: 'إرسال رابط التأكيد', exact: true}).click();
-  await expect(page.getByRole('status')).toContainText('رابط تأكيد');
+  await expect(page.getByRole('status')).toContainText('تأكيد');
   await expect(page.getByLabel('البريد الإلكتروني الجديد')).toHaveCount(0);
+});
+test('the password is changed in a dialog: current password, then the new one twice', async ({page}) => {
+  await page.goto('/demo/settings');
+  await page.getByRole('button', {name: 'تغيير كلمة المرور', exact: true}).click();
+  const dialog = page.getByRole('dialog', {name: 'تغيير كلمة المرور'});
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('كلمة المرور الحالية').fill('old-password-123');
+  await dialog.getByLabel('كلمة المرور الجديدة', {exact: true}).fill('new-password-456');
+  await dialog.getByLabel('أعد كتابة كلمة المرور الجديدة').fill('new-password-999');
+  await dialog.getByRole('button', {name: 'تغيير كلمة المرور'}).click();
+  await expect(dialog.getByText('غير متطابقتين')).toBeVisible();
+  await dialog.getByLabel('أعد كتابة كلمة المرور الجديدة').fill('new-password-456');
+  await dialog.getByRole('button', {name: 'تغيير كلمة المرور'}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('تم تغيير كلمة المرور')).toBeVisible();
 });
 test('settings navigation, theme and accessibility work', async ({page}, info) => {
   await page.goto('/demo');

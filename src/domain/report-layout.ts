@@ -119,6 +119,40 @@ export const officialSheetPreset: Partial<ReportLayout> = {
   hiddenSections: ['title', 'tableTitles', 'metadata', 'teacherLine', 'generatedAt', 'metrics', 'notes', 'signatures'],
 };
 
+// Every report opens with the same official heading («الكليشة الرسمية») unless the teacher saved their own layout:
+// the ministry block, the report's own title and year, numbered rows and the two signatures in the footer.
+const officialTitles: Record<ReportOptions['kind'], string> = {
+  grades: 'سجل درجات المدرسين',
+  official: 'سجل درجات المدرسين',
+  attendance: 'سجل الحضور والغياب',
+  monthly: 'التقرير الشهري',
+  results: 'نتائج الطلبة',
+  passFail: 'نسب النجاح والرسوب',
+  year: 'ملخص السنة الدراسية',
+  student: 'تقرير الطالب',
+};
+export function officialLayoutFor(kind: ReportOptions['kind']): ReportLayout {
+  const gradeSheet = kind === 'grades' || kind === 'official';
+  return {
+    ...defaultReportLayout,
+    headerRight: officialSheetPreset.headerRight!,
+    headerCenter: `بسم الله الرحمن الرحيم\n${officialTitles[kind]}\nللسنة الدراسية: {السنة}`,
+    headerLeft: '',
+    footerRight: officialSheetPreset.footerRight!,
+    footerCenter: '',
+    footerLeft: officialSheetPreset.footerLeft!,
+    logoPosition: 'left',
+    rowNumbers: true,
+    passRateRow: gradeSheet,
+    extraColumns: gradeSheet ? ['الملاحظات'] : [],
+    // The heading and footer replace the plain title, details and signature lines; reports with several tables keep
+    // their table titles and summaries.
+    hiddenSections: gradeSheet
+      ? officialSheetPreset.hiddenSections!
+      : (['title', 'metadata', 'teacherLine', 'generatedAt', 'signatures'] as ReportSection[]),
+  };
+}
+
 // Words a teacher can write inside header and footer zones; they are replaced with the report's own values.
 export const placeholders = ['المدرسة', 'السنة', 'الصف', 'الشعبة', 'المادة', 'المعلم', 'الموقّع', 'التاريخ'] as const;
 export function fillPlaceholders(text: string, doc: ReportDocument) {

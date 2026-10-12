@@ -550,7 +550,16 @@ export function ReportCustomizer({
               maxLength={120}
               placeholder={base.title}
               value={layout.title}
-              onChange={e => onChange({...layout, title: e.target.value})}
+              // A title typed here is meant to be seen, even under the official heading.
+              onChange={e =>
+                onChange({
+                  ...layout,
+                  title: e.target.value,
+                  hiddenSections: e.target.value.trim()
+                    ? layout.hiddenSections.filter(s => s !== 'title')
+                    : layout.hiddenSections,
+                })
+              }
             />
           </label>
           <label className="field">

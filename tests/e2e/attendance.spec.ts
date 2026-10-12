@@ -7,11 +7,16 @@ test('a weekly sheet from Sunday to Thursday: one tap cycles ✓, ✗, م and em
   await expect(page.getByRole('heading', {name: 'الحضور والغياب', level: 1})).toBeVisible();
   const table = page.getByRole('table', {name: 'الحضور والغياب'});
   const heads = table.locator('thead th');
-  // The student column and the five school days, nothing else; the whole table fits the screen.
-  await expect(heads).toHaveCount(6);
+  // The student column and the whole week from Sunday to Saturday; the whole table fits the screen.
+  await expect(heads).toHaveCount(8);
   expect(await table.evaluate(t => t.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
   await expect(heads.first()).toHaveText('الطالب');
-  for (const day of ['الجمعة', 'السبت']) await expect(table.locator('thead')).not.toContainText(day);
+  // Friday and Saturday are shown but closed.
+  await expect(table.locator('thead')).toContainText('عطلة');
+  const firstRow = table.locator('tbody tr').first().locator('td button');
+  await expect(firstRow).toHaveCount(7);
+  await expect(firstRow.nth(5)).toBeDisabled();
+  await expect(firstRow.nth(6)).toBeDisabled();
   const cell = table.locator('tbody tr').first().locator('td button').first();
   await cell.click();
   await expect(cell).toHaveText('✓');
@@ -29,7 +34,10 @@ test('“all present” fills only the empty cells of a day', async ({page}) => 
   await first.click();
   await first.click();
   await expect(first).toHaveText('✗');
-  await table.getByRole('button', {name: /تسجيل الجميع حاضرين/}).first().click();
+  await table
+    .getByRole('button', {name: /تسجيل الجميع حاضرين/})
+    .first()
+    .click();
   await expect(first).toHaveText('✗');
   await expect(table.locator('tbody tr').nth(1).locator('td button').first()).toHaveText('✓');
 });

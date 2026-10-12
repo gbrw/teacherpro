@@ -875,6 +875,7 @@ export const ar = {
     unmarked: 'لم يُسجَّل',
     names: {present: 'حاضر', absent: 'غائب', excused: 'مجاز', late: 'متأخر'},
     allPresent: 'الكل حاضر',
+    holiday: 'عطلة',
     newDay: 'يوم حضور جديد',
     savedOnDevice: 'لا يوجد اتصال: الحضور محفوظ على جهازك وسيُرسل تلقائيًا عند عودة الإنترنت.',
     allPresentOn: (d: string) => `تسجيل الجميع حاضرين يوم ${d}`,

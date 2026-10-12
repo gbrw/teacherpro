@@ -138,7 +138,8 @@ test('PDF download builds a real A4 file that works without the print dialog (in
 });
 test('each report kind keeps its own saved customization: columns, order, width and sections', async ({page}) => {
   const table = page.getByRole('table', {name: 'كشف درجات الصف', exact: true});
-  await expect(table.locator('thead th[scope=col]').first()).toHaveText('رمز الطالب');
+  await expect(table.locator('thead th[scope=col]').first()).toHaveText('ت');
+  await expect(table.locator('thead th[scope=col]').nth(1)).toHaveText('رمز الطالب');
   await customize(page);
   await page.getByRole('checkbox', {name: 'حالة الالتحاق'}).uncheck();
   // Tap a column name: its settings open under the sheet (simple on phones).
@@ -169,24 +170,24 @@ test('each report kind keeps its own saved customization: columns, order, width 
   await page.getByRole('checkbox', {name: 'الملاحظات التوضيحية'}).uncheck();
   await page.getByLabel('عنوان التقرير').fill('كشف الصف الأول');
   await expect(page.getByText('تغييرات غير محفوظة')).toBeVisible();
-  await expect(table.locator('thead th[scope=col]').first()).toHaveText('اسم الطالب');
+  await expect(table.locator('thead th[scope=col]').nth(1)).toHaveText('اسم الطالب');
   await expect(table.locator('thead th[scope=col]', {hasText: 'حالة الالتحاق'})).toHaveCount(0);
   await page.getByRole('button', {name: 'حفظ التخصيص'}).click();
   await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible();
   // Another kind starts from its own (default) layout; coming back restores the saved one, also after a reload.
   await kind(page, 'تقرير الحضور');
-  await expect(page.getByRole('heading', {name: 'تقرير الحضور'})).toBeVisible();
+  await expect(page.locator('#report-print').getByLabel('ترويسة التقرير')).toContainText('سجل الحضور والغياب');
   await page.reload();
   await expect(page.getByRole('heading', {name: 'كشف الصف الأول'})).toBeVisible();
-  await expect(table.locator('thead th[scope=col]').first()).toHaveText('اسم الطالب');
-  await expect(table.locator('thead th[scope=col]').first()).toHaveAttribute('style', /width: 32ch/);
+  await expect(table.locator('thead th[scope=col]').nth(1)).toHaveText('اسم الطالب');
+  await expect(table.locator('thead th[scope=col]').nth(1)).toHaveAttribute('style', /width: 32ch/);
   await expect(page.locator('#report-print .report-notes')).toHaveCount(0);
   const sheetText = await excelText(page);
   expect(sheetText).toContain('كشف الصف الأول');
   expect(sheetText).not.toContain('حالة الالتحاق');
   await customize(page);
   await page.getByRole('button', {name: 'استعادة الافتراضي'}).click();
-  await expect(table.locator('thead th[scope=col]').first()).toHaveText('رمز الطالب');
+  await expect(table.locator('thead th[scope=col]').nth(1)).toHaveText('رمز الطالب');
 });
 test('official sheet: header and footer zones, logo, row numbers, blank columns, pass-rate row and row height', async ({
   page,

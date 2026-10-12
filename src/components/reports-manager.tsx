@@ -19,7 +19,7 @@ import {
   applyReportLayout,
   cellKey,
   orderColumns,
-  defaultReportLayout,
+  officialLayoutFor,
   reportTemplateSchema,
   type ReportLayout,
   type ReportSection,
@@ -422,7 +422,7 @@ function ReportsWorkspace({
           absenceLimit: fallback?.absenceLimit ?? null,
         };
   const [templates, setTemplates] = useState<ReportTemplates>(initialTemplates ?? {});
-  const [layout, setLayout] = useState<ReportLayout>(initialTemplates?.grades?.layout ?? defaultReportLayout);
+  const [layout, setLayout] = useState<ReportLayout>(initialTemplates?.grades?.layout ?? officialLayoutFor('grades'));
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'error'>('idle');
   const [options, setOptions] = useState<ReportOptions>({
     ...templateOptions(initialTemplates?.grades),
@@ -501,7 +501,8 @@ function ReportsWorkspace({
   };
   const saved = templates[options.kind];
   const dirty =
-    JSON.stringify(current) !== JSON.stringify(saved ?? {...templateOptions(undefined), layout: defaultReportLayout});
+    JSON.stringify(current) !==
+    JSON.stringify(saved ?? {...templateOptions(undefined), layout: officialLayoutFor(options.kind)});
   function changeLayout(next: ReportLayout) {
     setLayout(next);
     setPrintDoc(null);
@@ -546,7 +547,7 @@ function ReportsWorkspace({
       }
       setTemplates(next);
       if (template) setOptions(o => ({...o, ...templateOptions(template)}));
-      else setLayout(defaultReportLayout);
+      else setLayout(officialLayoutFor(options.kind));
       setPrintDoc(null);
       setSaveState('idle');
     } catch {
@@ -697,7 +698,7 @@ function ReportsWorkspace({
                 disabled={locked}
                 onClick={() => {
                   // Each report kind opens with its own saved customization.
-                  setLayout(templates[k]?.layout ?? defaultReportLayout);
+                  setLayout(templates[k]?.layout ?? officialLayoutFor(k));
                   setSaveState('idle');
                   update({
                     ...templateOptions(templates[k], options),
@@ -1023,7 +1024,7 @@ function ReportsWorkspace({
               status={saveState === 'saving' ? 'saving' : saveState === 'error' ? 'error' : dirty ? 'unsaved' : 'saved'}
               onSave={() => saveTemplate(false)}
               onReset={() => saveTemplate(true)}
-              canReset={!!saved || JSON.stringify(layout) !== JSON.stringify(defaultReportLayout)}
+              canReset={!!saved || JSON.stringify(layout) !== JSON.stringify(officialLayoutFor(options.kind))}
             />
           </div>
         </details>

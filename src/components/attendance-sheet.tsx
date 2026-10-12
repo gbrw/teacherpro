@@ -21,7 +21,8 @@ const tone: Record<AttendanceStatus, string> = {
   excused: 'text-amber-600 dark:text-amber-400',
   late: 'text-sky-600 dark:text-sky-400',
 };
-const shortDays = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس'];
+// Phones show the one-letter day marks of a paper register (ح ن ث ر خ ج س).
+const shortDays = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const day = (s: string) => new Date(`${s}T00:00:00Z`);
 // The school days (Sunday to Thursday) of a month, grouped into its weeks.
@@ -184,9 +185,9 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
       }
     });
   }
-  // The five school days of the chosen week (Sunday to Thursday); days outside the month or the year are greyed out.
+  // The whole week, Sunday to Saturday. Friday and Saturday are closed; so are days outside the month or the year.
   const sunday = days[0] ? iso(new Date(day(days[0]).getTime() - day(days[0]).getUTCDay() * 86400000)) : '';
-  const fullWeek = sunday ? [0, 1, 2, 3, 4].map(i => iso(new Date(day(sunday).getTime() + i * 86400000))) : [];
+  const fullWeek = sunday ? [0, 1, 2, 3, 4, 5, 6].map(i => iso(new Date(day(sunday).getTime() + i * 86400000))) : [];
   const usable = (d: string) => days.includes(d);
   const label = (d: string) => new Intl.DateTimeFormat('ar-IQ', {weekday: 'long', timeZone: 'UTC'}).format(day(d));
   const monthName = (m: string) =>
@@ -312,11 +313,11 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
       {!students.length ? (
         <p className="panel p-6 text-sm">{t.empty}</p>
       ) : (
-        // The whole week is always visible: a fixed layout shares the width between the name and the five days.
+        // The whole week is always visible: a fixed layout shares the width between the name and the seven days.
         <div className="panel overflow-hidden">
           <table className="w-full table-fixed border-collapse text-center text-sm" aria-label={t.title}>
             <colgroup>
-              <col className="w-[34%] sm:w-[28%]" />
+              <col className="w-[27%] sm:w-[22%]" />
               {fullWeek.map(d => (
                 <col key={d} />
               ))}
@@ -332,13 +333,16 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
                     <th
                       key={d}
                       scope="col"
-                      className={`border border-border px-0.5 py-1.5 sm:px-2 ${open ? '' : 'text-muted-foreground/60'}`}
+                      className={`border border-border px-0.5 py-1.5 sm:px-2 ${open ? '' : 'text-muted-foreground'}`}
                     >
                       <span className="block truncate text-xs font-bold sm:text-sm">
                         <span className="sm:hidden">{shortDays[day(d).getUTCDay()]}</span>
                         <span className="hidden sm:inline">{label(d)}</span>
                       </span>
                       <span className="block text-[11px] font-normal text-muted-foreground">{Number(d.slice(8))}</span>
+                      {day(d).getUTCDay() > 4 && (
+                        <span className="mt-0.5 block text-[10px] font-normal">{t.holiday}</span>
+                      )}
                       {open && !readOnly && (
                         <button
                           className="mx-auto mt-0.5 grid size-7 place-items-center rounded-lg text-primary hover:bg-primary/10"
@@ -377,7 +381,10 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
                     const st = open ? statusOf(d, e.id) : null;
                     const saving = `${d}:${e.id}` in pending;
                     return (
-                      <td key={d} className={`border border-border p-0 ${open ? '' : 'bg-muted/50'}`}>
+                      <td
+                        key={d}
+                        className={`border border-border p-0 ${open ? '' : day(d).getUTCDay() > 4 ? 'bg-muted' : 'bg-muted/50'}`}
+                      >
                         <button
                           className={`h-11 w-full text-lg font-bold transition hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent ${st ? tone[st] : ''} ${saving ? 'opacity-60' : ''}`}
                           disabled={readOnly || !open}

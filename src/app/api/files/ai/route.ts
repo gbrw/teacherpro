@@ -1,11 +1,10 @@
 import {NextResponse} from 'next/server';
-import Anthropic from '@anthropic-ai/sdk';
 import {aiRequestSchema} from '@/domain/files';
 import {AcademicError} from '@/domain/academic';
 import {actor} from '@/server/auth';
 import {readiness} from '@/server/config';
 import {apiError, rateLimit, sameOrigin} from '@/server/http';
-import {askAboutFile} from '@/server/files';
+import {AiUnavailable, askAboutFile} from '@/server/files';
 import {readJson, InvalidBody} from '@/lib/http-body';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,8 +35,7 @@ export async function POST(request: Request) {
   } catch (e) {
     if (e instanceof InvalidBody) return apiError('INVALID_INPUT', 400);
     if (e instanceof AcademicError && codes[e.code]) return apiError(e.code, codes[e.code]);
-    if (e instanceof Anthropic.RateLimitError) return apiError('AI_BUSY', 503);
-    if (e instanceof Anthropic.APIError) return apiError('AI_UNAVAILABLE', 503);
+    if (e instanceof AiUnavailable) return apiError(e.message, 503);
     return apiError('SERVICE_UNAVAILABLE', 503);
   }
 }

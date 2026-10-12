@@ -1,5 +1,4 @@
 import 'server-only';
-import Anthropic from '@anthropic-ai/sdk';
 import {transaction} from './db';
 import {supabase} from './auth';
 import {AcademicError} from '@/domain/academic';
@@ -15,7 +14,7 @@ const fail = (e: unknown): never => {
       : 'SERVICE_UNAVAILABLE'
   );
 };
-export const aiConfigured = () => !!process.env.ANTHROPIC_API_KEY;
+export const aiConfigured = () => !!process.env.OPENROUTER_API_KEY;
 export async function listFiles(actor: string, workspaceId: string) {
   return transaction(actor, async c => {
     const files = (
@@ -83,46 +82,64 @@ export async function askAboutFile(actor: string, workspaceId: string, fileId: s
   const {data, error} = await (await supabase()).storage.from(fileBucket).download(file.path);
   if (error || !data) throw new AcademicError('NOT_FOUND');
   const bytes = Buffer.from(await data.arrayBuffer());
-  let content: Anthropic.Beta.BetaContentBlockParam;
+  const data64 = bytes.toString('base64');
+  let content: OpenRouterPart;
   if (file.mime === 'application/pdf')
-    content = {type: 'document', source: {type: 'base64', media_type: 'application/pdf', data: bytes.toString('base64')}};
+    content = {type: 'file', file: {filename: 'file.pdf', file_data: `data:application/pdf;base64,${data64}`}};
   else if (file.mime.startsWith('image/'))
-    content = {
-      type: 'image',
-      source: {
-        type: 'base64',
-        media_type: file.mime as 'image/jpeg' | 'image/png' | 'image/webp',
-        data: bytes.toString('base64'),
-      },
-    };
+    content = {type: 'image_url', image_url: {url: `data:${file.mime};base64,${data64}`}};
   else {
     const mammoth = await import('mammoth');
     const text = (await mammoth.extractRawText({buffer: bytes})).value.trim();
     if (!text) throw new AcademicError('EMPTY_FILE');
-    content = {type: 'text', text: `نص الملف «${file.name}»:\n\n${text}`};
+    content = {type: 'text', text: `نص الملف «${file.name}»:\n\n${text.slice(0, 120_000)}`};
   }
-  const client = new Anthropic();
-  const response = await client.beta.messages.create({
-    model: 'claude-opus-5-5',
-    // Low effort keeps answers within the hosting time limit; these are short teaching tasks.
-    max_tokens: 8000,
-    output_config: {effort: 'low'},
-    // If the model declines, the request is re-run on a fallback model inside the same call.
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    system:
-      'أنت مساعد تعليمي لمدرّسي المدارس العراقية داخل منصة «مسار». أجب دائمًا بالعربية، بتنسيق بسيط (عناوين قصيرة وقوائم)، ودون مقدمات طويلة.',
-    messages: [
-      {
-        role: 'user',
-        content: [content, {type: 'text', text: kind === 'ask' ? `${instructions.ask}\n\n${question}` : instructions[kind]}],
-      },
-    ],
-  });
-  if (response.stop_reason === 'refusal') throw new AcademicError('AI_REFUSED');
-  const answer = response.content
-    .flatMap(b => (b.type === 'text' ? [b.text] : []))
-    .join('\n')
-    .trim();
+  const answer = await openRouter([
+    {role: 'system', content: system},
+    {
+      role: 'user',
+      content: [content, {type: 'text', text: kind === 'ask' ? `${instructions.ask}\n\n${question}` : instructions[kind]}],
+    },
+  ]);
   return {answer, aiLeft: left};
+}
+
+// OpenRouter's free models (the owner's choice). The first model reads images and text; if it is busy or down,
+// OpenRouter moves on to the next one in the list within the same request. PDFs are read by OpenRouter's free text
+// parser, so a scanned PDF without text may get a weak answer; a photo of the page works better.
+type OpenRouterPart =
+  | {type: 'text'; text: string}
+  | {type: 'image_url'; image_url: {url: string}}
+  | {type: 'file'; file: {filename: string; file_data: string}};
+type OpenRouterMessage = {role: 'system' | 'user'; content: string | OpenRouterPart[]};
+const system =
+  'أنت مساعد تعليمي لمدرّسي المدارس العراقية داخل منصة «مسار». أجب دائمًا بالعربية، بتنسيق بسيط (عناوين قصيرة وقوائم)، ودون مقدمات طويلة. لا تستخدم جداول Markdown ولا رموز LaTeX؛ اكتب المعادلات بشكل نصي بسيط.';
+const freeModels = ['google/gemma-4-31b-it:free', 'thinkingmachines/inkling:free', 'openrouter/free'];
+export class AiUnavailable extends Error {}
+async function openRouter(messages: OpenRouterMessage[]) {
+  const configured = process.env.OPENROUTER_MODEL?.trim();
+  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+      'Content-Type': 'application/json',
+      'HTTP-Referer': process.env.APP_URL ?? 'https://masar-wine.vercel.app',
+      'X-Title': 'Masar',
+    },
+    body: JSON.stringify({
+      models: configured ? [configured, ...freeModels.filter(m => m !== configured)] : freeModels,
+      messages,
+      max_tokens: 4000,
+      plugins: [{id: 'file-parser', pdf: {engine: 'pdf-text'}}],
+    }),
+    signal: AbortSignal.timeout(55_000),
+  }).catch(() => {
+    throw new AiUnavailable('AI_UNAVAILABLE');
+  });
+  if (response.status === 429) throw new AiUnavailable('AI_BUSY');
+  if (!response.ok) throw new AiUnavailable('AI_UNAVAILABLE');
+  const body = (await response.json()) as {choices?: {message?: {content?: string | null}}[]};
+  const answer = body.choices?.[0]?.message?.content?.trim();
+  if (!answer) throw new AcademicError('AI_REFUSED');
+  return answer;
 }

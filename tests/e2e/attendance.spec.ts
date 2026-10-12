@@ -7,8 +7,9 @@ test('a weekly sheet from Sunday to Thursday: one tap cycles ✓, ✗, م and em
   await expect(page.getByRole('heading', {name: 'الحضور والغياب', level: 1})).toBeVisible();
   const table = page.getByRole('table', {name: 'الحضور والغياب'});
   const heads = table.locator('thead th');
-  // Student column, at most five school days, and the month's absences.
-  expect(await heads.count()).toBeLessThanOrEqual(7);
+  // The student column and the five school days, nothing else; the whole table fits the screen.
+  await expect(heads).toHaveCount(6);
+  expect(await table.evaluate(t => t.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
   await expect(heads.first()).toHaveText('الطالب');
   for (const day of ['الجمعة', 'السبت']) await expect(table.locator('thead')).not.toContainText(day);
   const cell = table.locator('tbody tr').first().locator('td button').first();
@@ -16,7 +17,6 @@ test('a weekly sheet from Sunday to Thursday: one tap cycles ✓, ✗, م and em
   await expect(cell).toHaveText('✓');
   await cell.click();
   await expect(cell).toHaveText('✗');
-  await expect(table.locator('tbody tr').first().locator('td').last()).toHaveText('1');
   await cell.click();
   await expect(cell).toHaveText('م');
   await cell.click();
@@ -54,4 +54,10 @@ test('actual attendance routes fail closed when services are unconfigured', asyn
     expect(r.status()).toBe(503);
     expect((await r.json()).error.code).toBe('SERVICE_NOT_CONFIGURED');
   }
+});
+test('typing in a field never zooms on phones (16px text)', async ({page}) => {
+  for (const field of await page.locator('select, input').all())
+    expect(await field.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(
+      test.info().project.name === 'mobile' ? 16 : 12
+    );
 });

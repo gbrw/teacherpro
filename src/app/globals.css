@@ -406,3 +406,13 @@ dialog:modal {
   --sidebar: #18181b;
   --sidebar-active: #52525b;
 }
+/* Phones zoom into any field whose text is smaller than 16px; touch screens get 16px fields so typing never zooms. */
+@media (pointer: coarse), (max-width: 767px) {
+  input,
+  select,
+  textarea,
+  [contenteditable='plaintext-only'],
+  .control {
+    font-size: 16px !important;
+  }
+}

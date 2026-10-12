@@ -21,6 +21,7 @@ const tone: Record<AttendanceStatus, string> = {
   excused: 'text-amber-600 dark:text-amber-400',
   late: 'text-sky-600 dark:text-sky-400',
 };
+const shortDays = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس'];
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const day = (s: string) => new Date(`${s}T00:00:00Z`);
 // The school days (Sunday to Thursday) of a month, grouped into its weeks.
@@ -183,19 +184,10 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
       }
     });
   }
-  const monthAbsences = (enrollmentId: string) =>
-    s.sessions
-      .filter(
-        x =>
-          x.yearId === yearId &&
-          x.classId === classId &&
-          x.sectionId === sectionId &&
-          x.date.startsWith(month) &&
-          !x.archived
-      )
-      .filter(x =>
-        s.records.some(r => r.sessionId === x.id && r.enrollmentId === enrollmentId && r.status === 'absent')
-      ).length;
+  // The five school days of the chosen week (Sunday to Thursday); days outside the month or the year are greyed out.
+  const sunday = days[0] ? iso(new Date(day(days[0]).getTime() - day(days[0]).getUTCDay() * 86400000)) : '';
+  const fullWeek = sunday ? [0, 1, 2, 3, 4].map(i => iso(new Date(day(sunday).getTime() + i * 86400000))) : [];
+  const usable = (d: string) => days.includes(d);
   const label = (d: string) => new Intl.DateTimeFormat('ar-IQ', {weekday: 'long', timeZone: 'UTC'}).format(day(d));
   const monthName = (m: string) =>
     new Intl.DateTimeFormat('ar-IQ', {month: 'long', year: 'numeric', timeZone: 'UTC'}).format(day(`${m}-01`));
@@ -320,43 +312,54 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
       {!students.length ? (
         <p className="panel p-6 text-sm">{t.empty}</p>
       ) : (
-        <div className="panel max-w-full overflow-x-auto">
-          <table className="w-full border-collapse text-center text-sm" aria-label={t.title}>
+        // The whole week is always visible: a fixed layout shares the width between the name and the five days.
+        <div className="panel overflow-hidden">
+          <table className="w-full table-fixed border-collapse text-center text-sm" aria-label={t.title}>
+            <colgroup>
+              <col className="w-[34%] sm:w-[28%]" />
+              {fullWeek.map(d => (
+                <col key={d} />
+              ))}
+            </colgroup>
             <thead>
               <tr className="bg-muted">
-                <th
-                  scope="col"
-                  className="sticky right-0 z-10 min-w-40 border border-border bg-muted px-3 py-2 text-right"
-                >
+                <th scope="col" className="border border-border px-2 py-2 text-right sm:px-3">
                   {t.student}
                 </th>
-                {days.map(d => (
-                  <th key={d} scope="col" className="min-w-16 border border-border px-2 py-2">
-                    <span className="block font-bold">{label(d)}</span>
-                    <span className="block text-xs font-normal text-muted-foreground">{Number(d.slice(8))}</span>
-                    {!readOnly && (
-                      <button
-                        className="mt-1 inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-xs text-primary hover:bg-primary/10"
-                        aria-label={t.allPresentOn(label(d))}
-                        onClick={() =>
-                          save(
-                            d,
-                            students
-                              .filter(x => statusOf(d, x.e.id) === null)
-                              .map(x => ({enrollmentId: x.e.id, status: 'present' as const})),
-                            true
-                          )
-                        }
-                      >
-                        <CheckCheck className="size-3.5" />
-                        {t.allPresent}
-                      </button>
-                    )}
-                  </th>
-                ))}
-                <th scope="col" className="min-w-16 border border-border px-2 py-2">
-                  {t.monthAbsences}
-                </th>
+                {fullWeek.map(d => {
+                  const open = usable(d);
+                  return (
+                    <th
+                      key={d}
+                      scope="col"
+                      className={`border border-border px-0.5 py-1.5 sm:px-2 ${open ? '' : 'text-muted-foreground/60'}`}
+                    >
+                      <span className="block truncate text-xs font-bold sm:text-sm">
+                        <span className="sm:hidden">{shortDays[day(d).getUTCDay()]}</span>
+                        <span className="hidden sm:inline">{label(d)}</span>
+                      </span>
+                      <span className="block text-[11px] font-normal text-muted-foreground">{Number(d.slice(8))}</span>
+                      {open && !readOnly && (
+                        <button
+                          className="mx-auto mt-0.5 grid size-7 place-items-center rounded-lg text-primary hover:bg-primary/10"
+                          aria-label={t.allPresentOn(label(d))}
+                          title={t.allPresent}
+                          onClick={() =>
+                            save(
+                              d,
+                              students
+                                .filter(x => statusOf(d, x.e.id) === null)
+                                .map(x => ({enrollmentId: x.e.id, status: 'present' as const})),
+                              true
+                            )
+                          }
+                        >
+                          <CheckCheck className="size-4" />
+                        </button>
+                      )}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
@@ -364,18 +367,20 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
                 <tr key={e.id}>
                   <th
                     scope="row"
-                    className="sticky right-0 z-10 border border-border bg-card px-3 py-2 text-right font-semibold"
+                    className="truncate border border-border bg-card px-2 py-2 text-right text-xs font-semibold sm:px-3 sm:text-sm"
+                    title={name}
                   >
                     {name}
                   </th>
-                  {days.map(d => {
-                    const st = statusOf(d, e.id);
+                  {fullWeek.map(d => {
+                    const open = usable(d);
+                    const st = open ? statusOf(d, e.id) : null;
                     const saving = `${d}:${e.id}` in pending;
                     return (
-                      <td key={d} className="border border-border p-0">
+                      <td key={d} className={`border border-border p-0 ${open ? '' : 'bg-muted/50'}`}>
                         <button
                           className={`h-11 w-full text-lg font-bold transition hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent ${st ? tone[st] : ''} ${saving ? 'opacity-60' : ''}`}
-                          disabled={readOnly}
+                          disabled={readOnly || !open}
                           aria-label={`${name} · ${label(d)}: ${st ? t.names[st] : t.unmarked}`}
                           onClick={() =>
                             save(d, [
@@ -391,9 +396,6 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
                       </td>
                     );
                   })}
-                  <td className="border border-border px-2 font-bold text-red-600 dark:text-red-400">
-                    {monthAbsences(e.id) || ''}
-                  </td>
                 </tr>
               ))}
             </tbody>

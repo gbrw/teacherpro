@@ -678,6 +678,7 @@ export const ar = {
   digitsLatn: 'عربي/إنكليزي 123',
   exams: 'الامتحانات',
   myFiles: 'ملفاتي',
+  defaultSection: 'أ',
   passwordDialog: {
     title: 'تغيير كلمة المرور',
     current: 'كلمة المرور الحالية',

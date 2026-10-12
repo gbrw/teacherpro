@@ -13,6 +13,7 @@ import {attendanceStats, type AttendanceSnapshot} from './attendance';
 import {ar} from '@/i18n/ar';
 import {formatNumber, type Digits} from '@/lib/digits';
 import {applyReportLayout, reportLayoutSchema, type ReportSection} from './report-layout';
+import {usesSections} from './academic';
 
 export const reportKinds = [
   'student',
@@ -499,6 +500,17 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     );
   }
   if (tables.reduce((n, t) => n + t.rows.length, 0) > 10000) throw new AcademicError('REPORT_LIMIT');
+  // A class with a single section (or none) has no "section" for the teacher: the column and the heading word go.
+  if (!usesSections(a, year.id, cls?.id)) {
+    for (const t of tables) {
+      const i = t.columns.indexOf('الشعبة');
+      if (i < 0) continue;
+      t.columns.splice(i, 1);
+      for (const row of t.rows) row.splice(i, 1);
+    }
+    const m = metadata.findIndex(([label]) => label === 'الشعبة');
+    if (m >= 0) metadata.splice(m, 1);
+  }
   const doc: ReportDocument = {
     title: reportNames[o.kind],
     passingScore: book?.policy.passingScore ?? 50,

@@ -72,7 +72,6 @@ test('CSV import previews duplicates and errors and safely exports', async ({pag
   await expect(dialog.getByText('رمز موجود', {exact: true})).toBeVisible();
   await dialog.getByLabel('سياسة التكرار').selectOption('skip');
   await dialog.getByLabel('الصفوف', {exact: true}).selectOption({label: 'الثاني'});
-  await dialog.getByLabel('الشعب', {exact: true}).selectOption({label: 'أ'});
   await dialog.getByRole('button', {name: 'تأكيد الاستيراد'}).click();
   await expect(page.getByRole('heading', {name: 'طالب مستورد', exact: true})).toBeVisible();
   await page.getByLabel('البحث بالاسم أو الرمز').fill('NEW-99');
@@ -157,4 +156,19 @@ test('a student can be deleted permanently after typing the name', async ({page}
   await confirm.getByRole('textbox').fill('علي حسن');
   await remove.click();
   await expect(page.getByRole('heading', {name: 'علي حسن', exact: true})).toHaveCount(0);
+});
+test('a class with one section or none shows no section field, and the student is still added', async ({page}) => {
+  await page.getByRole('button', {name: 'إضافة طالب', exact: true}).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('اسم الطالب', {exact: true}).fill('طالب صف بلا شعب');
+  await dialog.getByLabel('الصفوف', {exact: true}).selectOption({label: 'الثاني'});
+  await expect(dialog.getByLabel('الشعب', {exact: true})).toHaveCount(0);
+  await dialog.getByRole('button', {name: 'حفظ', exact: true}).click();
+  await expect(page.getByRole('heading', {name: 'طالب صف بلا شعب', exact: true})).toBeVisible();
+});
+test('a class with several sections still asks which one', async ({page}) => {
+  await page.getByRole('button', {name: 'إضافة طالب', exact: true}).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('الصفوف', {exact: true}).selectOption({label: 'الأول'});
+  await expect(dialog.getByLabel('الشعب', {exact: true})).toHaveValue('');
 });

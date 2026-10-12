@@ -13,6 +13,7 @@ import {
   type ReportOptions,
   type ReportSnapshot,
 } from '@/domain/reports';
+import {classSections} from '@/domain/academic';
 import {
   addLayoutColumns,
   applyCellEdits,
@@ -490,7 +491,12 @@ function ReportsWorkspace({
         .map(st => {
           const e = state.grades.roster.enrollments.find(x => x.studentId === st.id && x.yearId === options.yearId);
           const place = e
-            ? [a.classes.find(c => c.id === e.classId)?.name, a.sections.find(x => x.id === e.sectionId)?.name]
+            ? [
+                a.classes.find(c => c.id === e.classId)?.name,
+                classSections(a, e.yearId, e.classId).length > 1
+                  ? a.sections.find(x => x.id === e.sectionId)?.name
+                  : '',
+              ]
                 .filter(Boolean)
                 .join(' · ')
             : '';
@@ -819,21 +825,23 @@ function ReportsWorkspace({
                 <ClassOptions classes={classes} label={c => `${c.name}${c.archived ? ' (مؤرشف)' : ''}`} />
               </select>
             </label>
-            <label className="field">
-              <span>{ar.sourceSection}</span>
-              <select
-                className={field}
-                value={options.sectionId ?? ''}
-                onChange={e => update({sectionId: e.target.value || null, studentId: null})}
-              >
-                <option value="">{ar.reportAllSections}</option>
-                {sections.map(s => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {sections.length > 1 && (
+              <label className="field">
+                <span>{ar.sourceSection}</span>
+                <select
+                  className={field}
+                  value={options.sectionId ?? ''}
+                  onChange={e => update({sectionId: e.target.value || null, studentId: null})}
+                >
+                  <option value="">{ar.reportAllSections}</option>
+                  {sections.map(s => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {['grades', 'official', 'passFail'].includes(options.kind) && (
               <label className="field">
                 <span>{ar.reportBook}</span>

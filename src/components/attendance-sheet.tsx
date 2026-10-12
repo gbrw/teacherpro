@@ -245,16 +245,18 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
             ))}
           </select>
         </label>
-        <label className="field">
-          <span>{t.section}</span>
-          <select className="control" value={sectionId} onChange={e => setSectionId(e.target.value)}>
-            {sections.map(x => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {sections.length > 1 && (
+          <label className="field">
+            <span>{t.section}</span>
+            <select className="control" value={sectionId} onChange={e => setSectionId(e.target.value)}>
+              {sections.map(x => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="field">
           <span>{t.month}</span>
           <select

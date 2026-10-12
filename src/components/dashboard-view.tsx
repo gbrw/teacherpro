@@ -92,7 +92,6 @@ export async function DashboardView({
   const stats = [
     [ar.students, data.studentCount],
     [ar.classes, data.classCount],
-    [ar.sections, data.sectionCount],
     [ar.subjects, data.subjectCount],
   ] as const;
   return (
@@ -181,7 +180,7 @@ export async function DashboardView({
           ))}
         </div>
       </section>
-      <dl className="panel grid grid-cols-4 py-4 text-center">
+      <dl className="panel grid grid-cols-3 py-4 text-center">
         {stats.map(([label, value]) => (
           <div key={label} className="border-s border-border px-2 first:border-s-0">
             <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -209,7 +208,8 @@ export async function DashboardView({
                     <div className="min-w-0">
                       <p className="font-semibold">{c.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {ar.studentsShort(c.students)} · {ar.sections}: {c.sections.join('، ') || '—'}
+                        {ar.studentsShort(c.students)}
+                        {c.sections.length > 1 && ` · ${ar.sections}: ${c.sections.join('، ')}`}
                       </p>
                     </div>
                     <div className="flex gap-2">

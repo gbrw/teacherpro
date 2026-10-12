@@ -25,6 +25,28 @@ function setup() {
   return {s, o};
 }
 describe('reports from saved scoped data', () => {
+  it('shows the section only when the class has more than one', () => {
+    const {s, o} = setup();
+    const a = s.grades.roster.academic;
+    const several = a.sections.filter(r => r.classId === o.classId && !r.archived).length > 1;
+    expect(buildReport(s, o, stamp).tables[0].columns.includes('الشعبة')).toBe(several);
+    // Archive every section but one: the column and the heading word disappear.
+    const keep = a.sections.find(r => r.classId === o.classId)!;
+    const single = {
+      ...s,
+      grades: {
+        ...s.grades,
+        roster: {
+          ...s.grades.roster,
+          academic: {...a, sections: a.sections.map(r => (r.classId === o.classId && r.id !== keep.id ? {...r, archived: true} : r))},
+        },
+      },
+    };
+    const d = buildReport(single, o, stamp);
+    expect(d.tables[0].columns).not.toContain('الشعبة');
+    expect(d.tables[0].rows[0]).toHaveLength(d.tables[0].columns.length);
+    expect(d.metadata.map(([label]) => label)).not.toContain('الشعبة');
+  });
   it('separates incomplete results and uses only completed results in pass rates', () => {
     const {s, o} = setup();
     const d = buildReport(s, o, stamp);

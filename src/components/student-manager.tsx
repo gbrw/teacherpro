@@ -11,7 +11,7 @@ import {
   type Student,
   type StudentFields,
 } from '@/domain/students';
-import {AcademicError} from '@/domain/academic';
+import {AcademicError, classSections, type AcademicSnapshot} from '@/domain/academic';
 import {ar} from '@/i18n/ar';
 import {DeleteDialog} from './delete-dialog';
 import {
@@ -138,11 +138,11 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
       setBusy(false);
     }
   }
-  async function commit(extra: Record<string, unknown>) {
+  async function commit(extra: Record<string, unknown>, base: StudentSnapshot = s) {
     const parsed = studentCommandSchema.safeParse({
       operationId: crypto.randomUUID(),
-      workspaceId: s.academic.workspace.id,
-      workspaceVersion: s.academic.workspace.version,
+      workspaceId: base.academic.workspace.id,
+      workspaceVersion: base.academic.workspace.version,
       ...extra,
     });
     if (!parsed.success) {
@@ -157,7 +157,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
     try {
       if (demo) {
         const {applyDemoStudents} = await import('@/demo/student-reducer');
-        setS(applyDemoStudents(s, JSON.parse(body)));
+        setS(applyDemoStudents(base, JSON.parse(body)));
         if (parsed.data.action === 'students.import') {
           const skipped = parsed.data.rows.filter(r =>
             s.students.some(st => st.code.toLowerCase() === r.code.toLowerCase())
@@ -196,27 +196,92 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
       setBusy(false);
     }
   }
-  function submit() {
+  // A class without sections gets section «أ» first, so a student can always be added.
+  const destinationSections = s.academic.sections.filter(
+    r => r.classId === destinationClass && r.yearId === yearId && !r.archived
+  );
+  // Where a student sits, without the section when the class has only one.
+  const place = (e: {yearId: string; classId: string; sectionId: string}) =>
+    [
+      s.academic.classes.find(c => c.id === e.classId)?.name,
+      classSections(s.academic, e.yearId, e.classId).length > 1
+        ? s.academic.sections.find(r => r.id === e.sectionId)?.name
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  async function withSection(): Promise<{base: StudentSnapshot; sectionId: string} | null> {
+    if (destinationSections.length === 1) return {base: s, sectionId: destinationSections[0].id};
+    if (
+      !destinationClass ||
+      destinationSections.length ||
+      !['create', 'enroll', 'placement', 'import'].includes(mode ?? '')
+    )
+      return {base: s, sectionId: destinationSection};
+    const command = {
+      action: 'section.create' as const,
+      operationId: crypto.randomUUID(),
+      workspaceId: s.academic.workspace.id,
+      workspaceVersion: s.academic.workspace.version,
+      classId: destinationClass,
+      name: ar.defaultSection,
+    };
+    setBusy(true);
+    try {
+      let academic: AcademicSnapshot;
+      if (demo) {
+        const {applyDemoAcademic} = await import('@/demo/academic-reducer');
+        academic = applyDemoAcademic(s.academic, command);
+      } else {
+        const r = await fetch('/api/academic', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(command),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new AcademicError(data.error?.code ?? 'SERVICE_UNAVAILABLE');
+        academic = data.state;
+      }
+      const section = academic.sections.find(r => r.classId === destinationClass && r.yearId === yearId && !r.archived);
+      if (!section) throw new AcademicError('SERVICE_UNAVAILABLE');
+      const base = {...s, academic};
+      setS(base);
+      setDestinationSection(section.id);
+      return {base, sectionId: section.id};
+    } catch (e) {
+      setError(errors[e instanceof AcademicError ? e.code : ''] ?? ar.servicesUnavailable);
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function submit() {
+    const placed = await withSection();
+    if (!placed) return;
+    const {base} = placed;
     // An empty code on a new student is filled in automatically.
     const code = form.code.trim() || (mode === 'create' ? nextStudentCode(s.students.map(x => x.code)) : form.code);
     const fields = {code, name: form.name, phone: form.phone, notes: form.notes};
     const target = {targetId: selected?.id, baseVersion: selected?.version};
-    const place = {yearId, classId: destinationClass, sectionId: destinationSection};
-    if (mode === 'create') commit({action: 'student.create', ...fields, ...place});
+    const place = {yearId, classId: destinationClass, sectionId: placed.sectionId};
+    if (mode === 'create') commit({action: 'student.create', ...fields, ...place}, base);
     if (mode === 'update') commit({action: 'student.update', ...target, ...fields});
     if (mode === 'archive') commit({action: 'student.archive', ...target, reason: form.reason});
     if (mode === 'restore') commit({action: 'student.restore', ...target});
-    if (mode === 'enroll') commit({action: 'enrollment.create', studentId: selected?.id, ...place});
+    if (mode === 'enroll') commit({action: 'enrollment.create', studentId: selected?.id, ...place}, base);
     if (mode === 'placement')
-      commit({
-        action: 'enrollment.update',
-        targetId: enrollment?.id,
-        baseVersion: enrollment?.version,
-        classId: destinationClass,
-        sectionId: destinationSection,
-        status: form.status,
-        reason: form.reason,
-      });
+      commit(
+        {
+          action: 'enrollment.update',
+          targetId: enrollment?.id,
+          baseVersion: enrollment?.version,
+          classId: destinationClass,
+          sectionId: placed.sectionId,
+          status: form.status,
+          reason: form.reason,
+        },
+        base
+      );
     if (mode === 'import') {
       const fresh = preview.map(p => ({
         ...p,
@@ -230,7 +295,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
         setError(ar.importErrors);
         return;
       }
-      commit({action: 'students.import', ...place, policy, rows: fresh.map(p => p.row)});
+      commit({action: 'students.import', ...place, policy, rows: fresh.map(p => p.row)}, base);
     }
   }
   async function fileChanged(file?: File) {
@@ -349,7 +414,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
             />
           </select>
         </label>
-        <label className="space-y-2 text-sm">
+        <label className={`space-y-2 text-sm ${sections.length > 1 ? '' : 'hidden'}`}>
           {ar.sections}
           <select
             aria-label={ar.sections}
@@ -452,7 +517,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
                     {st.archived
                       ? ar.archived
                       : e
-                        ? `${s.academic.classes.find(c => c.id === e.classId)?.name} · ${s.academic.sections.find(r => r.id === e.sectionId)?.name} · ${e.status === 'active' ? ar.enrolled : ar.withdrawn}`
+                        ? `${place(e)} · ${e.status === 'active' ? ar.enrolled : ar.withdrawn}`
                         : ar.unassigned}
                   </p>
                 </div>
@@ -515,7 +580,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
             className="space-y-5"
             onSubmit={e => {
               e.preventDefault();
-              submit();
+              void submit();
             }}
           >
             <h2 id="student-dialog-title" className="text-lg font-bold">
@@ -538,9 +603,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
                     .filter(e => e.studentId === selected.id)
                     .map(e => (
                       <div className="rounded-xl bg-muted p-4 text-sm leading-7" key={e.id}>
-                        <span dir="ltr">{s.academic.years.find(y => y.id === e.yearId)?.name}</span> ·{' '}
-                        {s.academic.classes.find(c => c.id === e.classId)?.name} ·{' '}
-                        {s.academic.sections.find(r => r.id === e.sectionId)?.name} ·{' '}
+                        <span dir="ltr">{s.academic.years.find(y => y.id === e.yearId)?.name}</span> · {place(e)} ·{' '}
                         {e.status === 'active' ? ar.enrolled : ar.withdrawn}
                       </div>
                     ))}
@@ -709,34 +772,37 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
                     className={input}
                     value={destinationClass}
                     onChange={e => {
+                      const only = s.academic.sections.filter(
+                        r => r.classId === e.target.value && r.yearId === yearId && !r.archived
+                      );
                       setDestinationClass(e.target.value);
-                      setDestinationSection('');
+                      setDestinationSection(only.length === 1 ? only[0].id : '');
                     }}
                   >
                     <option value="">{ar.classes}</option>
                     <ClassOptions classes={classes} />
                   </select>
                 </label>
-                <label className="block space-y-2 text-sm">
-                  {ar.sections}
-                  <select
-                    aria-label={ar.sections}
-                    required
-                    disabled={busy}
-                    className={input}
-                    value={destinationSection}
-                    onChange={e => setDestinationSection(e.target.value)}
-                  >
-                    <option value="">{ar.sections}</option>
-                    {s.academic.sections
-                      .filter(r => r.classId === destinationClass && r.yearId === yearId && !r.archived)
-                      .map(r => (
+                {destinationSections.length > 1 && (
+                  <label className="block space-y-2 text-sm">
+                    {ar.sections}
+                    <select
+                      aria-label={ar.sections}
+                      required
+                      disabled={busy}
+                      className={input}
+                      value={destinationSection}
+                      onChange={e => setDestinationSection(e.target.value)}
+                    >
+                      <option value="">{ar.sections}</option>
+                      {destinationSections.map(r => (
                         <option value={r.id} key={r.id}>
                           {r.name}
                         </option>
                       ))}
-                  </select>
-                </label>
+                    </select>
+                  </label>
+                )}
               </>
             )}
             {mode === 'placement' && (

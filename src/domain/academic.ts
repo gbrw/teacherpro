@@ -200,3 +200,12 @@ export function requireAcademicAction(state: AcademicSnapshot, command: Academic
       fail('DUPLICATE_NAME');
   }
 }
+
+// Sections matter to the teacher only when a class has more than one; with one (or none) the word is never shown.
+export function classSections(a: Pick<AcademicSnapshot, 'sections'>, yearId: string, classId: string) {
+  return a.sections.filter(r => r.yearId === yearId && r.classId === classId && !r.archived);
+}
+export function usesSections(a: Pick<AcademicSnapshot, 'sections' | 'classes'>, yearId: string, classId?: string | null) {
+  const classes = classId ? [classId] : a.classes.filter(c => c.yearId === yearId && !c.archived).map(c => c.id);
+  return classes.some(id => classSections(a, yearId, id).length > 1);
+}

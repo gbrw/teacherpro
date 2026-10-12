@@ -162,6 +162,8 @@ export function officialLayoutFor(kind: ReportOptions['kind']): ReportLayout {
 // Words a teacher can write inside header and footer zones; they are replaced with the report's own values.
 export const placeholders = ['المدرسة', 'السنة', 'الصف', 'الشعبة', 'المادة', 'المعلم', 'الموقّع', 'التاريخ'] as const;
 export function fillPlaceholders(text: string, doc: ReportDocument) {
+  // Without sections the official line reads «الصف: …» instead of «الصف والشعبة: …».
+  if (!doc.metadata.some(([label]) => label === 'الشعبة')) text = text.replaceAll('الصف والشعبة:', 'الصف:');
   const meta = Object.fromEntries(doc.metadata);
   const values: Record<(typeof placeholders)[number], string> = {
     المدرسة: meta['المدرسة'] ?? '',

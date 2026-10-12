@@ -26,6 +26,7 @@ const demoPreferences = z
     name: z.string().trim().min(2).max(100),
     schoolName: z.string().trim().min(2).max(100),
     principalName: z.string().trim().max(100).optional(),
+    exemptionEnabled: z.boolean().optional(),
     passingScore: z.number().min(0).max(100),
     secondRoundMaxSubjects: z.int().min(0).max(20).optional(),
   })
@@ -60,6 +61,7 @@ export function SettingsManager(props: {initial: SettingsSnapshot; email?: strin
             name: p.name,
             schoolName: p.schoolName,
             principalName: p.principalName ?? initial.workspace.principalName,
+            exemptionEnabled: p.exemptionEnabled ?? initial.workspace.exemptionEnabled,
             passingScore: p.passingScore,
             secondRoundMaxSubjects: p.secondRoundMaxSubjects ?? initial.workspace.secondRoundMaxSubjects,
           },
@@ -76,6 +78,7 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
     [fullName, setFullName] = useState(initial.profile.fullName),
     [school, setSchool] = useState(initial.workspace.schoolName),
     [principal, setPrincipal] = useState(initial.workspace.principalName ?? ''),
+    [exemption, setExemption] = useState(initial.workspace.exemptionEnabled ?? false),
     [score, setScore] = useState(String(initial.workspace.passingScore)),
     [emailOpen, setEmailOpen] = useState(false),
     [newEmail, setNewEmail] = useState(''),
@@ -88,6 +91,7 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
     setFullName(s.profile.fullName);
     setSchool(s.workspace.schoolName);
     setPrincipal(s.workspace.principalName ?? '');
+    setExemption(s.workspace.exemptionEnabled ?? false);
     setScore(String(s.workspace.passingScore));
   }
   async function save(action: 'profile.update' | 'workspace.update') {
@@ -111,6 +115,7 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
             secondRoundMaxSubjects: 0,
             // Older servers do not know this field yet (it appears in the snapshot once they do).
             ...(state.workspace.principalName !== undefined ? {principalName: principal.trim()} : {}),
+            ...(state.workspace.exemptionEnabled !== undefined ? {exemptionEnabled: exemption} : {}),
           };
     if (
       pending.current &&
@@ -131,6 +136,7 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
               name: next.workspace.name,
               schoolName: next.workspace.schoolName,
               principalName: next.workspace.principalName,
+              exemptionEnabled: next.workspace.exemptionEnabled,
               passingScore: next.workspace.passingScore,
               secondRoundMaxSubjects: next.workspace.secondRoundMaxSubjects,
             })
@@ -369,6 +375,23 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
                   onChange={e => setPrincipal(e.target.value)}
                 />
                 <small className="text-xs text-muted-foreground">{ar.settingsPage.principalHint}</small>
+              </label>
+            )}
+            {state.workspace.exemptionEnabled !== undefined && (
+              <label className="flex items-start gap-3 rounded-xl border border-border p-4">
+                <input
+                  type="checkbox"
+                  className="mt-1 size-5"
+                  checked={exemption}
+                  disabled={busy || !state.workspace.editable}
+                  onChange={e => setExemption(e.target.checked)}
+                />
+                <span>
+                  <b className="block text-sm">{ar.settingsPage.exemption}</b>
+                  <span className="mt-1 block text-xs leading-6 text-muted-foreground">
+                    {ar.settingsPage.exemptionHint}
+                  </span>
+                </span>
               </label>
             )}
             {!state.workspace.editable && (

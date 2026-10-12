@@ -17,6 +17,7 @@ export default async function DemoSettingsPage() {
           passingScore: 50,
           secondRoundMaxSubjects: 0,
           principalName: '',
+          exemptionEnabled: false,
           timezone: 'Asia/Baghdad',
           version: 1,
           role: 'owner',

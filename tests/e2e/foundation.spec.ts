@@ -59,3 +59,12 @@ test('auth APIs reject unconfigured requests with a uniform error', async ({requ
   expect(body.error.code).toBe('SERVICE_NOT_CONFIGURED');
   expect(body.requestId).toBeTruthy();
 });
+test('on phones the landing page has section chips for quick jumps', async ({page}, info) => {
+  test.skip(info.project.name !== 'mobile', 'Phones only.');
+  await page.goto('/');
+  const sections = page.getByRole('navigation', {name: 'أقسام الصفحة'});
+  await expect(sections).toBeVisible();
+  await sections.getByRole('link', {name: 'الباقات'}).click();
+  await expect(page).toHaveURL(/#pricing$/);
+  await expect(page.getByRole('heading', {name: 'الباقات والأسعار'})).toBeInViewport();
+});

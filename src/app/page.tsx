@@ -166,6 +166,21 @@ export default async function Home() {
             </Button>
           </nav>
         </div>
+        {/* Phones and tablets: the page sections as a row of chips right under the header. */}
+        <nav aria-label="أقسام الصفحة" className="border-t border-border lg:hidden">
+          <ul className="flex gap-2 overflow-x-auto px-5 py-2.5 [scrollbar-width:none] sm:px-10">
+            {[...links, ['#register', 'ابدأ مجانًا'] as const].map(([href, label]) => (
+              <li key={href} className="shrink-0">
+                <a
+                  href={href === '#register' ? '/register' : href}
+                  className={`inline-flex min-h-9 items-center rounded-full border px-4 text-sm font-semibold ${href === '#register' ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground'}`}
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </header>
       <main className="mx-auto max-w-7xl px-5 sm:px-10">
         <section className="grid items-center gap-12 py-12 lg:grid-cols-[1fr_1.15fr] lg:py-20">

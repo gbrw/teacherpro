@@ -76,6 +76,7 @@ export type AcademicSnapshot = {
     subscriptionStatus: string;
     subscriptionEndsAt: string;
     secondRoundMaxSubjects: number;
+    exemptionEnabled?: boolean;
     limits: {maxClasses: number | null; maxYears: number | null};
   };
   years: AcademicYear[];

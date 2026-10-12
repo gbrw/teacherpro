@@ -111,6 +111,32 @@ export async function settingsSuite(db) {
     await mutate({...cmd, operationId: randomUUID(), workspaceVersion: changed.workspace.version});
     changed = await snap(wa);
     assert.equal(changed.workspace.principalName, 'أ. علي حسين');
+    // Exemption is off by default, switched on in settings and visible to the grade calculations.
+    assert.equal(changed.workspace.exemptionEnabled, false);
+    await mutate({
+      ...cmd,
+      operationId: randomUUID(),
+      workspaceVersion: changed.workspace.version,
+      exemptionEnabled: true,
+    });
+    changed = await snap(wa);
+    assert.equal(changed.workspace.exemptionEnabled, true);
+    assert.equal(
+      (await db.query('SELECT private.academic_snapshot($1) s', [wa])).rows[0].s.workspace.exemptionEnabled,
+      true
+    );
+    await reject(
+      'SELECT private.settings_mutate($1::jsonb)',
+      [
+        JSON.stringify({
+          ...cmd,
+          operationId: randomUUID(),
+          workspaceVersion: changed.workspace.version,
+          exemptionEnabled: 'yes',
+        }),
+      ],
+      /INVALID_INPUT/
+    );
     await reject(
       'SELECT private.settings_mutate($1::jsonb)',
       [
@@ -124,8 +150,8 @@ export async function settingsSuite(db) {
       /INVALID_INPUT/
     );
     assert.equal(changed.workspace.name, cmd.name);
-    // The first save and the two principal-name saves each advance the version once.
-    assert.equal(changed.workspace.version, s.workspace.version + 3);
+    // The first save, two principal-name saves and the exemption save each advance the version once.
+    assert.equal(changed.workspace.version, s.workspace.version + 4);
     assert.deepEqual((await db.query('SELECT policy FROM grade_books WHERE workspace_id=$1', [wa])).rows, policies);
     pass('workspace defaults change without altering existing grade policies');
     await mutate(cmd);

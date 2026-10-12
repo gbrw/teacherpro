@@ -4,7 +4,7 @@ import {requireActor} from '@/server/auth';
 import {listWorkspaces} from '@/server/workspaces';
 import {getGrades} from '@/server/grades';
 import {WorkspaceShell} from '@/components/workspace-shell';
-import {GradeManager} from '@/components/grade-manager';
+import {GradeSheet} from '@/components/grade-sheet';
 export const dynamic = 'force-dynamic';
 export default async function GradesPage({searchParams}: {searchParams: Promise<{workspace?: string}>}) {
   if (!readiness()) redirect('/setup');
@@ -17,7 +17,7 @@ export default async function GradesPage({searchParams}: {searchParams: Promise<
   const s = await getGrades(u.id, ws.id);
   return (
     <WorkspaceShell workspaceId={ws.id} name={ws.name} school={ws.school_name}>
-      <GradeManager key={ws.id} initial={s} />
+      <GradeSheet key={ws.id} initial={s} />
     </WorkspaceShell>
   );
 }

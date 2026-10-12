@@ -17,6 +17,7 @@ export const settingsCommandSchema = z.discriminatedUnion('action', [
       secondRoundMaxSubjects: z.int().min(0).max(20),
       // Signs every report (the official footer).
       principalName: z.string().trim().max(100).optional(),
+      exemptionEnabled: z.boolean().optional(),
     })
     .strict(),
 ]);
@@ -29,6 +30,7 @@ export type SettingsSnapshot = {
     passingScore: number;
     secondRoundMaxSubjects: number;
     principalName?: string;
+    exemptionEnabled?: boolean;
     timezone: string;
     version: number;
     role: 'owner' | 'admin' | 'teacher';
@@ -60,6 +62,7 @@ export function applyDemoSettings(state: SettingsSnapshot, input: SettingsComman
             passingScore: cmd.passingScore,
             secondRoundMaxSubjects: cmd.secondRoundMaxSubjects,
             principalName: cmd.principalName ?? state.workspace.principalName ?? '',
+            exemptionEnabled: cmd.exemptionEnabled ?? state.workspace.exemptionEnabled ?? false,
           }
         : {}),
       version: state.workspace.version + 1,

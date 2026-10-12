@@ -1,109 +1,78 @@
-import {test, expect, type Locator} from '@playwright/test';
+import {test, expect} from '@playwright/test';
 test.beforeEach(async ({page}) => {
   test.skip(process.env.ENABLE_LOCAL_DEMO === 'false', 'Local demo is opt-in.');
   await page.goto('/demo/grades');
 });
-const paste = async (input: Locator, text: string) =>
-  input.evaluate((el, value) => {
-    const data = new DataTransfer();
-    data.setData('text/plain', value);
-    el.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true}));
-  }, text);
-test('autosave, zero, empty, invalid score recovery and keyboard navigation', async ({page}) => {
+const tab = (page: import('@playwright/test').Page, name: string) =>
+  page.getByRole('tablist', {name: 'أقسام سجل الدرجات'}).getByRole('tab', {name}).click();
+test('the term sheet works like Excel: typing saves, results follow, Enter and arrows move', async ({page}) => {
   const requests: string[] = [];
   page.on('request', r => {
     if (r.url().includes('/api/grades')) requests.push(r.url());
   });
-  const first = page.getByLabel('الفصل الأول علي حسن', {exact: true});
+  await tab(page, 'الفصلي والنتيجة');
+  const first = page.getByLabel('علي حسن · الفصل الأول', {exact: true});
   await expect(page.getByTestId('final-ST-001')).toHaveText('82.5');
-  await first.fill('0');
-  await expect(page.getByRole('status')).toHaveText('الدرجات محفوظة');
-  await expect(first).toHaveValue('0');
-  await first.fill('');
-  await expect(page.getByRole('status')).toHaveText('الدرجات محفوظة');
-  await expect(page.getByTestId('final-ST-001')).toHaveText('—');
-  await first.fill('101');
-  await expect(first).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.locator('main').getByRole('alert')).toContainText('أدخل درجة');
   await first.fill('85');
-  await expect(page.getByRole('status')).toHaveText('الدرجات محفوظة');
+  await expect(page.getByText('سيُحفظ تلقائيًا…')).toHaveCount(0, {timeout: 5000});
   await expect(page.getByTestId('final-ST-001')).toHaveText('83.33');
-  await first.focus();
+  await first.fill('');
+  await expect(page.getByTestId('final-ST-001')).toHaveText('—');
+  await first.fill('85');
   await first.press('Enter');
-  await expect(page.getByLabel('الفصل الأول محمد كريم', {exact: true})).toBeFocused();
-  await first.focus();
-  await first.press('Tab');
-  await expect(page.getByLabel('نصف السنة علي حسن', {exact: true})).toBeFocused();
+  await expect(page.getByLabel('محمد كريم · الفصل الأول', {exact: true})).toBeFocused();
+  await page.getByLabel('محمد كريم · الفصل الأول', {exact: true}).press('ArrowLeft');
+  await expect(page.getByLabel('محمد كريم · نصف السنة', {exact: true})).toBeFocused();
+  // Annual work, final grade and result are shown next to the term grades.
+  const head = page.getByRole('table').locator('thead');
+  for (const h of ['السعي السنوي', 'الدرجة النهائية', 'النتيجة']) await expect(head).toContainText(h);
   expect(requests).toEqual([]);
-  await expect(page.locator('body')).toHaveJSProperty(
-    'scrollWidth',
-    await page.locator('body').evaluate(el => el.clientWidth)
-  );
+  const table = page.getByRole('table');
+  expect(await table.evaluate(t => t.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
 });
-test('Excel range paste validates all cells before autosave', async ({page}) => {
-  const first = page.getByLabel('الفصل الأول علي حسن', {exact: true}),
-    mid = page.getByLabel('نصف السنة علي حسن', {exact: true});
-  await paste(first, '90\t80\n50\t0');
-  await expect(first).toHaveValue('90');
-  await expect(mid).toHaveValue('80');
-  await expect(page.getByLabel('نصف السنة محمد كريم', {exact: true})).toHaveValue('0');
-  await expect(page.getByRole('status')).toHaveText('الدرجات محفوظة');
-  await paste(first, '99\t101');
-  await expect(page.locator('main').getByRole('alert')).toContainText('لم تُطبّق أي خلية');
-  await expect(first).toHaveValue('90');
-  await expect(mid).toHaveValue('80');
+test('daily and monthly sheets: the teacher adds and removes columns and months', async ({page}) => {
+  await tab(page, 'يومي');
+  page.once('dialog', d => d.accept('واجب يومي'));
+  await page.getByRole('button', {name: 'إضافة عمود'}).click();
+  const cell = page.getByLabel('علي حسن · واجب يومي', {exact: true});
+  await expect(cell).toBeVisible();
+  await cell.fill('9');
+  await expect(cell).toHaveValue('9');
+  page.once('dialog', d => d.accept());
+  await page.getByRole('button', {name: 'حذف عمود واجب يومي'}).click();
+  await expect(page.getByLabel('علي حسن · واجب يومي', {exact: true})).toHaveCount(0);
+  await tab(page, 'شهري');
+  await page.getByRole('button', {name: 'إضافة شهر'}).click();
+  await page.getByRole('button', {name: 'إضافة شهر'}).click();
+  await expect(page.getByRole('table').locator('thead')).toContainText('الشهر الأول');
+  await expect(page.getByRole('table').locator('thead')).toContainText('الشهر الثاني');
+  page.once('dialog', d => d.accept());
+  await page.getByRole('button', {name: 'حذف عمود الشهر الثاني'}).click();
+  await expect(page.getByRole('table').locator('thead')).not.toContainText('الشهر الثاني');
 });
-test('custom column protects scores, can disable, archive and restore', async ({page}) => {
-  await page.getByRole('button', {name: 'إضافة عمود', exact: true}).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('اسم العمود', {exact: true}).fill('واجب تجريبي');
-  await dialog.getByLabel('نوع العمود', {exact: true}).selectOption('homework');
-  await dialog.getByLabel('الحد الأعلى', {exact: true}).fill('20');
-  await dialog.getByRole('button', {name: 'حفظ', exact: true}).click();
-  const cell = page.getByLabel('واجب تجريبي علي حسن', {exact: true});
-  await cell.fill('15');
-  await expect(page.getByRole('status')).toHaveText('الدرجات محفوظة');
-  await page.getByRole('button', {name: 'تعديل عمود واجب تجريبي', exact: true}).click();
-  await dialog.getByLabel('الحد الأعلى', {exact: true}).fill('10');
-  await dialog.getByRole('button', {name: 'حفظ', exact: true}).click();
-  await expect(dialog.getByRole('alert')).toContainText('أقل من درجات محفوظة');
-  await dialog.getByLabel('الحد الأعلى', {exact: true}).fill('20');
-  await dialog.getByLabel('العمود مفعّل').uncheck();
-  await dialog.getByRole('button', {name: 'حفظ', exact: true}).click();
-  await expect(cell).toBeDisabled();
-  await expect(cell).toHaveValue('15');
-  await page.getByRole('button', {name: 'أرشفة واجب تجريبي', exact: true}).click();
-  await dialog.getByLabel('سبب العملية').fill('حفظ سجل الواجب السابق');
-  await dialog.getByRole('button', {name: 'حفظ', exact: true}).click();
-  await expect(cell).toHaveCount(0);
-  await page.getByLabel('إظهار المؤرشف').check();
-  await expect(cell).toHaveValue('15');
-  await page.getByRole('button', {name: 'استعادة واجب تجريبي', exact: true}).click();
-  await expect(cell).toBeDisabled();
-  await expect(cell).toHaveValue('15');
+test('with exemption switched on in settings, annual work of 90 or more is exempt', async ({page}) => {
+  await page.goto('/demo/settings');
+  await page.getByLabel(/تفعيل نظام الإعفاء/).check();
+  await page.getByRole('button', {name: 'حفظ بيانات المدرسة'}).click();
+  await expect(page.getByRole('status')).toContainText('تم حفظ');
+  await page.goto('/demo/grades');
+  await tab(page, 'الفصلي والنتيجة');
+  for (const name of ['الفصل الأول', 'نصف السنة', 'الفصل الثاني'])
+    await page.getByLabel(`علي حسن · ${name}`, {exact: true}).fill('95');
+  await expect(page.getByTestId('annual-ST-001')).toHaveText('95');
+  await expect(page.getByTestId('final-ST-001')).toHaveText('95');
+  await expect(page.getByRole('row').filter({hasText: 'علي حسن'})).toContainText('معفي');
 });
-test('policy references are protected and missing policy changes results', async ({page}) => {
-  await expect(page.getByTestId('final-ST-004')).toHaveText('—');
-  await page.getByRole('button', {name: 'أرشفة الفصل الأول', exact: true}).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('سبب العملية').fill('اختبار حماية السياسة');
-  await dialog.getByRole('button', {name: 'حفظ', exact: true}).click();
-  await expect(dialog.getByRole('alert')).toContainText('العمود مستخدم');
-  await dialog.getByRole('button', {name: 'إلغاء', exact: true}).click();
-  await page.getByRole('button', {name: 'تعديل السياسة', exact: true}).click();
-  await dialog.getByLabel('التعامل مع القيم الناقصة', {exact: true}).selectOption('zero');
-  await dialog.getByRole('button', {name: 'حفظ', exact: true}).click();
-  await expect(page.getByTestId('final-ST-004')).toHaveText('22');
-});
-test('new gradebook and closed historical year', async ({page}) => {
-  await page.getByLabel('الصفوف', {exact: true}).selectOption({label: 'الثاني'});
-  await page.getByRole('button', {name: 'إنشاء سجل درجات', exact: true}).click();
+test('a new grade book starts with daily and monthly columns; an archived year is read-only', async ({page}) => {
+  await page.getByRole('combobox', {name: 'الصف', exact: true}).selectOption({label: 'الثاني'});
+  await page.getByRole('button', {name: 'إنشاء سجل الدرجات'}).click();
   await expect(page.getByRole('table')).toBeVisible();
-  await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(4);
-  await page.getByLabel('السنة الدراسية', {exact: true}).selectOption({label: '2025–2026 · مغلقة'});
-  await expect(page.getByLabel('الفصل الأول علي حسن', {exact: true})).toHaveValue('75');
-  await expect(page.getByLabel('الفصل الأول علي حسن', {exact: true})).toBeDisabled();
-  await expect(page.getByTestId('final-ST-001')).toHaveText('79');
-  await expect(page.getByRole('button', {name: 'إضافة عمود', exact: true})).toBeDisabled();
-  await expect(page.getByRole('button', {name: 'تعديل السياسة', exact: true})).toBeDisabled();
+  await tab(page, 'يومي');
+  for (const h of ['واجب يومي', 'نشاط', 'شفهي'])
+    await expect(page.getByRole('table').locator('thead')).toContainText(h);
+  await tab(page, 'شهري');
+  await expect(page.getByRole('table').locator('thead th')).toHaveCount(4);
+  await page.getByRole('combobox', {name: 'السنة الدراسية', exact: true}).selectOption({index: 1});
+  await tab(page, 'الفصلي والنتيجة');
+  await expect(page.getByLabel('علي حسن · الفصل الأول', {exact: true})).toBeDisabled();
 });

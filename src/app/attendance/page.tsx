@@ -4,7 +4,7 @@ import {requireActor} from '@/server/auth';
 import {listWorkspaces} from '@/server/workspaces';
 import {getAttendance} from '@/server/attendance';
 import {WorkspaceShell} from '@/components/workspace-shell';
-import {AttendanceManager} from '@/components/attendance-manager';
+import {AttendanceSheet} from '@/components/attendance-sheet';
 export const dynamic = 'force-dynamic';
 export default async function AttendancePage({searchParams}: {searchParams: Promise<{workspace?: string}>}) {
   if (!readiness()) redirect('/setup');
@@ -17,7 +17,7 @@ export default async function AttendancePage({searchParams}: {searchParams: Prom
   const s = await getAttendance(u.id, ws.id);
   return (
     <WorkspaceShell workspaceId={ws.id} name={ws.name} school={ws.school_name}>
-      <AttendanceManager key={ws.id} initial={s} />
+      <AttendanceSheet key={ws.id} initial={s} />
     </WorkspaceShell>
   );
 }

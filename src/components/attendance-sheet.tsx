@@ -1,0 +1,378 @@
+'use client';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {CalendarCheck, CheckCheck} from 'lucide-react';
+import {ar} from '@/i18n/ar';
+import {AcademicError} from '@/domain/academic';
+import {
+  attendanceCommandSchema,
+  eligibleAttendance,
+  type AttendanceCommand,
+  type AttendanceSnapshot,
+  type AttendanceStatus,
+} from '@/domain/attendance';
+
+const t = ar.attendanceSheet;
+// One tap moves a cell to the next mark: ✓ present → ✗ absent → م excused → empty.
+const cycle: (AttendanceStatus | null)[] = ['present', 'absent', 'excused', null];
+const mark: Record<AttendanceStatus, string> = {present: '✓', absent: '✗', excused: 'م', late: 'ت'};
+const tone: Record<AttendanceStatus, string> = {
+  present: 'text-emerald-600 dark:text-emerald-400',
+  absent: 'text-red-600 dark:text-red-400',
+  excused: 'text-amber-600 dark:text-amber-400',
+  late: 'text-sky-600 dark:text-sky-400',
+};
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const day = (s: string) => new Date(`${s}T00:00:00Z`);
+// The school days (Sunday to Thursday) of a month, grouped into its weeks.
+export function monthWeeks(month: string) {
+  const [y, m] = month.split('-').map(Number);
+  const weeks: string[][] = [];
+  for (let d = new Date(Date.UTC(y, m - 1, 1)); d.getUTCMonth() === m - 1; d.setUTCDate(d.getUTCDate() + 1)) {
+    const dow = d.getUTCDay();
+    if (dow > 4) continue;
+    if (!weeks.length || dow === 0 || day(weeks.at(-1)!.at(-1)!).getUTCDay() >= dow) weeks.push([]);
+    weeks.at(-1)!.push(iso(d));
+  }
+  return weeks;
+}
+function monthsBetween(start: string, end: string) {
+  const out: string[] = [];
+  for (let d = day(`${start.slice(0, 7)}-01`); iso(d) <= end; d.setUTCMonth(d.getUTCMonth() + 1))
+    out.push(iso(d).slice(0, 7));
+  return out;
+}
+export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSnapshot; demo?: boolean}) {
+  const [s, setS] = useState(initial);
+  const ac = s.roster.academic;
+  const current = ac.years.find(y => y.isCurrent) ?? ac.years[0];
+  const [yearId, setYearId] = useState(current?.id ?? '');
+  const year = ac.years.find(y => y.id === yearId);
+  const classes = ac.classes.filter(c => c.yearId === yearId && !c.archived).sort((a, b) => a.sortOrder - b.sortOrder);
+  const [classId, setClassId] = useState(classes[0]?.id ?? '');
+  const sections = ac.sections
+    .filter(x => x.classId === classId && !x.archived)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  const [sectionId, setSectionId] = useState(sections[0]?.id ?? '');
+  const months = year ? monthsBetween(year.startsOn, year.endsOn) : [];
+  const today = new Date().toISOString().slice(0, 10);
+  const [month, setMonth] = useState(months.includes(today.slice(0, 7)) ? today.slice(0, 7) : (months[0] ?? ''));
+  const weeks = useMemo(() => (month ? monthWeeks(month) : []), [month]);
+  const [week, setWeek] = useState(() =>
+    Math.max(
+      0,
+      weeks.findIndex(w => w.includes(today))
+    )
+  );
+  const days = (weeks[Math.min(week, weeks.length - 1)] ?? []).filter(
+    d => !year || (d >= year.startsOn && d <= year.endsOn)
+  );
+  const [pending, setPending] = useState<Record<string, AttendanceStatus | null>>({});
+  const [error, setError] = useState('');
+  const queue = useRef(Promise.resolve());
+  const latest = useRef(s);
+  useEffect(() => {
+    latest.current = s;
+  }, [s]);
+  const readOnly = year?.status !== 'open';
+  const place = {yearId, classId, sectionId};
+  const students = sectionId
+    ? eligibleAttendance(s, place)
+        .map(e => ({e, name: s.roster.students.find(st => st.id === e.studentId)!.name}))
+        .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+    : [];
+  const sessionOn = (snap: AttendanceSnapshot, date: string) =>
+    snap.sessions.find(
+      x =>
+        x.yearId === yearId &&
+        x.classId === classId &&
+        x.sectionId === sectionId &&
+        x.subjectId === null &&
+        x.date === date &&
+        !x.archived
+    );
+  const statusOf = (date: string, enrollmentId: string) => {
+    const key = `${date}:${enrollmentId}`;
+    if (key in pending) return pending[key];
+    const session = sessionOn(s, date);
+    return session
+      ? (s.records.find(r => r.sessionId === session.id && r.enrollmentId === enrollmentId)?.status ?? null)
+      : null;
+  };
+  async function send(snap: AttendanceSnapshot, raw: Record<string, unknown>) {
+    const ws = snap.roster.academic.workspace;
+    const cmd = attendanceCommandSchema.parse({
+      ...raw,
+      operationId: crypto.randomUUID(),
+      workspaceId: ws.id,
+      workspaceVersion: ws.version,
+    }) as AttendanceCommand;
+    if (demo) {
+      const {applyDemoAttendance} = await import('@/demo/attendance-reducer');
+      return applyDemoAttendance(snap, cmd);
+    }
+    const r = await fetch('/api/attendance', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(cmd),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new AcademicError(data.error?.code ?? 'SERVICE_UNAVAILABLE');
+    return data.state as AttendanceSnapshot;
+  }
+  // Saves are queued so quick taps reach the server in order; each uses the newest versions.
+  function save(date: string, changes: {enrollmentId: string; status: AttendanceStatus | null}[], allPresent = false) {
+    setError('');
+    setPending(p => ({...p, ...Object.fromEntries(changes.map(c => [`${date}:${c.enrollmentId}`, c.status]))}));
+    queue.current = queue.current.then(async () => {
+      try {
+        let snap = latest.current;
+        let session = sessionOn(snap, date);
+        if (!session) {
+          snap = await send(snap, {
+            action: 'session.create',
+            ...place,
+            subjectId: null,
+            date,
+            defaultPresent: allPresent,
+          });
+          session = sessionOn(snap, date)!;
+        }
+        const records = changes
+          .map(c => ({c, r: snap.records.find(r => r.sessionId === session!.id && r.enrollmentId === c.enrollmentId)}))
+          .filter(x => x.r && x.r.status !== x.c.status)
+          .map(x => ({
+            enrollmentId: x.c.enrollmentId,
+            baseVersion: x.r!.version,
+            status: x.c.status,
+            notes: x.r!.notes,
+          }));
+        if (records.length) snap = await send(snap, {action: 'attendance.save', sessionId: session.id, records});
+        latest.current = snap;
+        setS(snap);
+      } catch (e) {
+        const code = e instanceof AcademicError ? e.code : '';
+        setError((t.errors as Record<string, string>)[code] ?? t.errors.default);
+      } finally {
+        setPending(p => {
+          const next = {...p};
+          for (const c of changes) delete next[`${date}:${c.enrollmentId}`];
+          return next;
+        });
+      }
+    });
+  }
+  const monthAbsences = (enrollmentId: string) =>
+    s.sessions
+      .filter(
+        x =>
+          x.yearId === yearId &&
+          x.classId === classId &&
+          x.sectionId === sectionId &&
+          x.date.startsWith(month) &&
+          !x.archived
+      )
+      .filter(x =>
+        s.records.some(r => r.sessionId === x.id && r.enrollmentId === enrollmentId && r.status === 'absent')
+      ).length;
+  const label = (d: string) => new Intl.DateTimeFormat('ar-IQ', {weekday: 'long', timeZone: 'UTC'}).format(day(d));
+  const monthName = (m: string) =>
+    new Intl.DateTimeFormat('ar-IQ', {month: 'long', year: 'numeric', timeZone: 'UTC'}).format(day(`${m}-01`));
+  return (
+    <div className="space-y-5">
+      {demo && <p className="demo-banner">{ar.demoNotice}</p>}
+      <div>
+        <h1 className="flex items-center gap-2 text-2xl font-bold">
+          <CalendarCheck className="size-7 text-primary" />
+          {t.title}
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t.hint}</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <label className="field">
+          <span>{t.year}</span>
+          <select
+            className="control"
+            value={yearId}
+            onChange={e => {
+              const y = ac.years.find(x => x.id === e.target.value)!;
+              const first = ac.classes
+                .filter(c => c.yearId === y.id && !c.archived)
+                .sort((a, b) => a.sortOrder - b.sortOrder)[0];
+              setYearId(y.id);
+              setClassId(first?.id ?? '');
+              setSectionId(ac.sections.find(x => x.classId === first?.id && !x.archived)?.id ?? '');
+              setMonth(monthsBetween(y.startsOn, y.endsOn)[0] ?? '');
+              setWeek(0);
+            }}
+          >
+            {ac.years.map(y => (
+              <option key={y.id} value={y.id}>
+                {y.name}
+                {y.status !== 'open' ? ` · ${t.archived}` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t.cls}</span>
+          <select
+            className="control"
+            value={classId}
+            onChange={e => {
+              setClassId(e.target.value);
+              setSectionId(ac.sections.find(x => x.classId === e.target.value && !x.archived)?.id ?? '');
+            }}
+          >
+            {classes.map(c => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t.section}</span>
+          <select className="control" value={sectionId} onChange={e => setSectionId(e.target.value)}>
+            {sections.map(x => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t.month}</span>
+          <select
+            className="control"
+            value={month}
+            onChange={e => {
+              setMonth(e.target.value);
+              setWeek(0);
+            }}
+          >
+            {months.map(m => (
+              <option key={m} value={m}>
+                {monthName(m)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label={t.weeks}>
+        {weeks.map((w, i) => (
+          <button
+            key={w[0]}
+            role="tab"
+            aria-selected={i === week}
+            onClick={() => setWeek(i)}
+            className={`min-h-10 rounded-full border px-4 text-sm font-bold ${i === week ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted'}`}
+          >
+            {t.week(i + 1)}
+          </button>
+        ))}
+      </div>
+      <p className="flex flex-wrap gap-4 text-sm">
+        <span>
+          <b className={tone.present}>✓</b> {t.present}
+        </span>
+        <span>
+          <b className={tone.absent}>✗</b> {t.absent}
+        </span>
+        <span>
+          <b className={tone.excused}>م</b> {t.excused}
+        </span>
+        {readOnly && (
+          <span className="rounded-full bg-amber-500/15 px-3 text-amber-800 dark:text-amber-300">{t.readOnly}</span>
+        )}
+      </p>
+      {error && (
+        <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
+          {error}
+        </p>
+      )}
+      {!students.length ? (
+        <p className="panel p-6 text-sm">{t.empty}</p>
+      ) : (
+        <div className="panel max-w-full overflow-x-auto">
+          <table className="w-full border-collapse text-center text-sm" aria-label={t.title}>
+            <thead>
+              <tr className="bg-muted">
+                <th
+                  scope="col"
+                  className="sticky right-0 z-10 min-w-40 border border-border bg-muted px-3 py-2 text-right"
+                >
+                  {t.student}
+                </th>
+                {days.map(d => (
+                  <th key={d} scope="col" className="min-w-16 border border-border px-2 py-2">
+                    <span className="block font-bold">{label(d)}</span>
+                    <span className="block text-xs font-normal text-muted-foreground">{Number(d.slice(8))}</span>
+                    {!readOnly && (
+                      <button
+                        className="mt-1 inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-xs text-primary hover:bg-primary/10"
+                        aria-label={t.allPresentOn(label(d))}
+                        onClick={() =>
+                          save(
+                            d,
+                            students
+                              .filter(x => statusOf(d, x.e.id) === null)
+                              .map(x => ({enrollmentId: x.e.id, status: 'present' as const})),
+                            true
+                          )
+                        }
+                      >
+                        <CheckCheck className="size-3.5" />
+                        {t.allPresent}
+                      </button>
+                    )}
+                  </th>
+                ))}
+                <th scope="col" className="min-w-16 border border-border px-2 py-2">
+                  {t.monthAbsences}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {students.map(({e, name}) => (
+                <tr key={e.id}>
+                  <th
+                    scope="row"
+                    className="sticky right-0 z-10 border border-border bg-card px-3 py-2 text-right font-semibold"
+                  >
+                    {name}
+                  </th>
+                  {days.map(d => {
+                    const st = statusOf(d, e.id);
+                    const saving = `${d}:${e.id}` in pending;
+                    return (
+                      <td key={d} className="border border-border p-0">
+                        <button
+                          className={`h-11 w-full text-lg font-bold transition hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent ${st ? tone[st] : ''} ${saving ? 'opacity-60' : ''}`}
+                          disabled={readOnly}
+                          aria-label={`${name} · ${label(d)}: ${st ? t.names[st] : t.unmarked}`}
+                          onClick={() =>
+                            save(d, [
+                              {
+                                enrollmentId: e.id,
+                                status: cycle[(cycle.indexOf(st === 'late' ? 'present' : st) + 1) % cycle.length],
+                              },
+                            ])
+                          }
+                        >
+                          {st ? mark[st] : ''}
+                        </button>
+                      </td>
+                    );
+                  })}
+                  <td className="border border-border px-2 font-bold text-red-600 dark:text-red-400">
+                    {monthAbsences(e.id) || ''}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

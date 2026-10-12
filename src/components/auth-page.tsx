@@ -7,6 +7,7 @@ import Link from 'next/link';
 import {Button} from './ui/button';
 import {localDemoEnabled} from '@/server/demo';
 import {readiness} from '@/server/config';
+import {oauthProviders} from '@/server/oauth';
 export async function AuthPage({
   mode,
   authError = false,
@@ -15,6 +16,7 @@ export async function AuthPage({
   authError?: boolean;
 }) {
   const demo = await localDemoEnabled();
+  const providers = readiness() ? await oauthProviders() : {google: false, apple: false};
   const title =
     mode === 'login'
       ? ar.welcome
@@ -73,8 +75,8 @@ export async function AuthPage({
             mode={mode}
             authError={authError}
             enabled={readiness()}
-            google={process.env.AUTH_GOOGLE_ENABLED === 'true'}
-            apple={process.env.AUTH_APPLE_ENABLED === 'true'}
+            google={providers.google}
+            apple={providers.apple}
           />
           {demo && (mode === 'login' || mode === 'register') && (
             <Button asChild variant="outline" className="mt-5 w-full">

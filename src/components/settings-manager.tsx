@@ -32,7 +32,7 @@ const demoPreferences = z
   })
   .strict();
 const subscribe = () => () => {};
-export function SettingsManager(props: {initial: SettingsSnapshot; email?: string; pendingEmail?: string; demo?: boolean}) {
+export function SettingsManager(props: {initial: SettingsSnapshot; email?: string; demo?: boolean}) {
   const hydrated = useSyncExternalStore(
     subscribe,
     () => true,
@@ -76,12 +76,10 @@ export function SettingsManager(props: {initial: SettingsSnapshot; email?: strin
 function SettingsContent({
   initial,
   email,
-  pendingEmail = '',
   demo = false,
 }: {
   initial: SettingsSnapshot;
   email?: string;
-  pendingEmail?: string;
   demo?: boolean;
 }) {
   const [state, setState] = useState(initial),
@@ -92,7 +90,6 @@ function SettingsContent({
     [score, setScore] = useState(String(initial.workspace.passingScore)),
     [emailOpen, setEmailOpen] = useState(false),
     [newEmail, setNewEmail] = useState(''),
-    [waitingEmail, setWaitingEmail] = useState(pendingEmail),
     [passwordOpen, setPasswordOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -205,7 +202,6 @@ function SettingsContent({
         });
         if (!response.ok) throw new Error((await response.json()).error?.code);
         setNotice(ar.settingsPage.emailSent(newEmail.trim(), currentEmail));
-        setWaitingEmail(newEmail.trim());
       }
       setNewEmail('');
       setEmailOpen(false);
@@ -289,11 +285,6 @@ function SettingsContent({
                 </button>
               )}
             </div>
-            {waitingEmail && !emailOpen && (
-              <p className="mt-3 rounded-xl bg-amber-500/10 p-3 text-sm leading-7 text-amber-800 dark:text-amber-200">
-                {ar.settingsPage.emailWaiting(waitingEmail, currentEmail)}
-              </p>
-            )}
             {emailOpen && (
               <form className="mt-4 space-y-3 rounded-xl bg-muted p-4" onSubmit={changeEmail}>
                 <label className="field">
@@ -310,7 +301,6 @@ function SettingsContent({
                     onChange={e => setNewEmail(e.target.value)}
                   />
                 </label>
-                <p className="text-xs leading-6 text-muted-foreground">{ar.settingsPage.emailHint}</p>
                 <div className="flex flex-wrap gap-2">
                   <button className="btn-primary" disabled={busy}>
                     {ar.settingsPage.sendConfirmation}

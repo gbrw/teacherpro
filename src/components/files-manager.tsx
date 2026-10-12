@@ -3,7 +3,7 @@ import {useMemo, useRef, useState} from 'react';
 import {createBrowserClient} from '@supabase/ssr';
 import {
   Copy,
-  ExternalLink,
+  Eye,
   FileImage,
   FileText,
   FolderOpen,
@@ -16,6 +16,7 @@ import {
   Upload,
 } from 'lucide-react';
 import {ar} from '@/i18n/ar';
+import {FilePreview} from './file-preview';
 import {fileBucket, fileTypes, maxFileSize, type AiKind, type FileMime, type TeacherFile} from '@/domain/files';
 
 const t = ar.filesPage;
@@ -44,6 +45,9 @@ export function FilesManager({
   const [asking, setAsking] = useState<string | null>(null);
   const [question, setQuestion] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const [viewing, setViewing] = useState<TeacherFile | null>(null);
+  // The demo keeps uploaded files in the page so they can still be previewed.
+  const demoFiles = useRef(new Map<string, Blob>());
   const storage = useMemo(
     () => (demo || !supabaseUrl ? null : createBrowserClient(supabaseUrl, supabaseKey).storage.from(fileBucket)),
     [demo, supabaseUrl, supabaseKey]
@@ -69,12 +73,11 @@ export function FilesManager({
       setBusy(t.uploading(file.name));
       try {
         if (demo) {
+          const id = crypto.randomUUID();
+          demoFiles.current.set(id, file);
           setState(s => ({
             ...s,
-            files: [
-              {id: crypto.randomUUID(), name: file.name, mime: file.type as FileMime, size: file.size, createdAt: new Date().toISOString()},
-              ...s.files,
-            ],
+            files: [{id, name: file.name, mime: file.type as FileMime, size: file.size, createdAt: new Date().toISOString()}, ...s.files],
           }));
           continue;
         }
@@ -98,20 +101,18 @@ export function FilesManager({
     if (input.current) input.current.value = '';
     if (!demo) await reload();
   }
-  async function open(file: TeacherFile) {
+  // The file's bytes for the in-app preview: from the page in the demo, otherwise through a short-lived private link.
+  async function load(file: TeacherFile) {
     if (demo) {
-      setError(t.demoOpen);
-      return;
+      const blob = demoFiles.current.get(file.id);
+      if (!blob) throw new Error('DEMO');
+      return blob;
     }
-    // A short-lived private link, opened in a tab that is created first so pop-up blockers allow it.
-    const tab = window.open('', '_blank');
     const r = await fetch(`/api/files?workspace=${workspaceId}&open=${file.id}`, {cache: 'no-store'});
-    const url = r.ok ? ((await r.json()).url as string) : '';
-    if (url && tab) tab.location.href = url;
-    else {
-      tab?.close();
-      setError(t.errors.default);
-    }
+    if (!r.ok) throw new Error('OPEN');
+    const bytes = await fetch((await r.json()).url as string);
+    if (!bytes.ok) throw new Error('OPEN');
+    return bytes.blob();
   }
   async function remove(file: TeacherFile) {
     if (!window.confirm(t.removeConfirm(file.name))) return;
@@ -160,6 +161,7 @@ export function FilesManager({
   return (
     <div className="space-y-5">
       {demo && <p className="demo-banner">{ar.demoNotice}</p>}
+      {viewing && <FilePreview key={viewing.id} file={viewing} load={() => load(viewing)} onClose={() => setViewing(null)} />}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
@@ -254,8 +256,8 @@ export function FilesManager({
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button className="btn-secondary gap-1" onClick={() => void open(f)} disabled={!!busy}>
-                    <ExternalLink className="size-4" />
+                  <button className="btn-secondary gap-1" onClick={() => setViewing(f)} disabled={!!busy}>
+                    <Eye className="size-4" />
                     {t.open}
                   </button>
                   <button className="btn-secondary gap-1" disabled={!!busy || !aiReady} onClick={() => void ask(f, 'summary')}>

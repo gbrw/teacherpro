@@ -393,8 +393,8 @@ function ReportsWorkspace({
   initialEntitlements?: Entitlements;
   initialTemplates?: ReportTemplates;
 }) {
-  const [entitlements, setEntitlements] = useState(initialEntitlements);
-  const [state, setState] = useState(initial);
+  const [entitlements] = useState(initialEntitlements);
+  const [state] = useState(initial);
   const a = state.grades.roster.academic,
     ws = a.workspace;
   const start = a.years.find(y => y.isCurrent) ?? a.years[0],
@@ -435,7 +435,7 @@ function ReportsWorkspace({
     from: start.startsOn,
     to: start.endsOn,
   });
-  const [stamp, setStamp] = useState(generatedAt),
+  const [stamp] = useState(generatedAt),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [printDoc, setPrintDoc] = useState<ReportDocument | null>(null),
@@ -551,27 +551,6 @@ function ReportsWorkspace({
       setSaveState('idle');
     } catch {
       setSaveState('error');
-    }
-  }
-  async function refresh() {
-    if (demo) {
-      setStamp(new Date().toISOString());
-      return;
-    }
-    setBusy(true);
-    setError('');
-    try {
-      const r = await fetch(`/api/reports?workspace=${ws.id}`, {cache: 'no-store'});
-      if (!r.ok) throw new Error();
-      const body = await r.json();
-      setState(body.state);
-      setEntitlements(body.entitlements);
-      setPrintDoc(null);
-      setStamp(new Date().toISOString());
-    } catch {
-      setError(ar.servicesUnavailable);
-    } finally {
-      setBusy(false);
     }
   }
   async function exportReport(format: 'csv' | 'xlsx' | 'print' | 'pdf') {

@@ -182,8 +182,7 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     metrics: ReportDocument['metrics'] = [];
   const metadata: [string, string][] = [
     ['المدرسة', a.workspace.schoolName],
-    ['المساحة', a.workspace.name],
-    ['السنة الدراسية', year.name],
+        ['السنة الدراسية', year.name],
     ['الصف', cls?.name ?? 'جميع الصفوف'],
     ['الشعبة', sec?.name ?? 'جميع الشعب'],
     ['المادة', book ? subject(book) : 'جميع المواد والحضور العام'],
@@ -191,7 +190,7 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
   ];
   if (student && o.kind === 'student') metadata.push(['الطالب', student.name], ['رمز الطالب', student.code]);
   const notes = [
-    'الشرطة تعني أن القيمة غير متوفرة، والصفر درجة مسجلة. النتائج تتبع سياسة كل سجل درجات؛ غير المكتمل لا يُحسب راسبًا. درجة الدور الثاني تُجمع مع السعي السنوي بأوزان الامتحان النهائي، وتُحتسب فقط لمادة رسب فيها الطالب في الدور الأول.',
+    'الشرطة تعني أن القيمة غير متوفرة، والصفر درجة مسجلة. النتائج تتبع سياسة كل سجل درجات؛ غير المكتمل لا يُحسب راسبًا.',
   ];
   const gradeSummary = (b: GradeBook) => {
     const rows = roster.filter(e => e.classId === b.classId).map(e => ({e, ...result(b, e.id)}));
@@ -270,7 +269,7 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
       }),
     });
     notes.push(
-      'نسب النجاح والرسوب من النتائج المكتملة في المادة المختارة فقط، وبعد الدور الثاني إن وُجد، والمتوسطات تستبعد القيم المفقودة. الفترة الزمنية تخص الحضور؛ الدرجات لقطة السنة المحفوظة وليست درجات شهرية.'
+      'نسب النجاح والرسوب من النتائج المكتملة في المادة المختارة فقط، والمتوسطات تستبعد القيم المفقودة. الفترة الزمنية تخص الحضور؛ الدرجات لقطة السنة المحفوظة وليست درجات شهرية.'
     );
   }
   if (o.kind === 'results' && cls) {
@@ -310,7 +309,9 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
       suffix: '%',
     });
     notes.push(
-      `النتيجة العامة تشمل جميع مواد الصف: الناجح في كل المواد ناجح، والراسب في ${a.workspace.secondRoundMaxSubjects} مواد أو أقل مكمل يؤدي الدور الثاني، ومن تجاوز ذلك أو رسب في الدور الثاني راسب. المادة دون سجل درجات تجعل النتيجة غير مكتملة. نسبة النجاح من النتائج المحسومة فقط.`
+      a.workspace.secondRoundMaxSubjects > 0
+        ? `النتيجة العامة تشمل جميع مواد الصف: الناجح في كل المواد ناجح، والراسب في ${a.workspace.secondRoundMaxSubjects} مواد أو أقل مكمل يؤدي الدور الثاني، ومن تجاوز ذلك أو رسب في الدور الثاني راسب. المادة دون سجل درجات تجعل النتيجة غير مكتملة. نسبة النجاح من النتائج المحسومة فقط.`
+        : 'النتيجة العامة تشمل جميع مواد الصف: الناجح في كل المواد ناجح، والراسب في أي مادة راسب. المادة دون سجل درجات تجعل النتيجة غير مكتملة. نسبة النجاح من النتائج المحسومة فقط.'
     );
   }
   if (o.kind === 'student' || o.kind === 'year') {

@@ -16,8 +16,8 @@ const kindNames: Record<DeleteKind, string> = {
 const errors: Record<string, string> = {
   CONFIRM_NAME: 'الاسم المكتوب لا يطابق.',
   DELETE_CURRENT_YEAR: 'لا يمكن حذف السنة الحالية. اجعل سنة أخرى حالية أولًا.',
-  DELETE_ONLY_YEAR: 'لا يمكن حذف السنة الوحيدة في المساحة.',
-  FORBIDDEN: 'الحذف النهائي متاح لمالك المساحة ومديرها فقط.',
+  DELETE_ONLY_YEAR: 'لا يمكن حذف السنة الدراسية الوحيدة.',
+  FORBIDDEN: 'الحذف النهائي يحتاج اشتراكًا ساريًا.',
   SUBSCRIPTION_READ_ONLY: ar.readOnly,
   NOT_FOUND: 'العنصر غير موجود؛ ربما حُذف من جهاز آخر.',
 };

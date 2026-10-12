@@ -765,11 +765,13 @@ export function GradeManager({initial, demo = false}: {initial: GradeSnapshot; d
                     value={form.kind}
                     onChange={e => setForm({...form, kind: e.target.value as GradeColumn['kind']})}
                   >
-                    {gradeKinds.map(k => (
-                      <option value={k} key={k}>
-                        {ar.gradeKinds[k]}
-                      </option>
-                    ))}
+                    {gradeKinds
+                      .filter(k => k !== 'second_round')
+                      .map(k => (
+                        <option value={k} key={k}>
+                          {ar.gradeKinds[k]}
+                        </option>
+                      ))}
                   </select>
                 </label>
                 <label className="block space-y-2 text-sm">
@@ -957,20 +959,6 @@ export function GradeManager({initial, demo = false}: {initial: GradeSnapshot; d
                   >
                     <option value="raw">{ar.rawResult}</option>
                     <option value="rounded">{ar.roundedResult}</option>
-                  </select>
-                </label>
-                <label className="block space-y-2 text-sm">
-                  {ar.secondRoundMode}
-                  <select
-                    aria-label={ar.secondRoundMode}
-                    className={field}
-                    value={policy.secondRound ?? 'with_annual'}
-                    onChange={e =>
-                      setPolicy({...policy, secondRound: e.target.value as NonNullable<GradingPolicy['secondRound']>})
-                    }
-                  >
-                    <option value="with_annual">{ar.secondRoundWithAnnual}</option>
-                    <option value="exam_only">{ar.secondRoundExamOnly}</option>
                   </select>
                 </label>
               </fieldset>

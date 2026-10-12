@@ -3,7 +3,7 @@ test.beforeEach(async ({page}) => {
   test.skip(process.env.ENABLE_LOCAL_DEMO === 'false', 'Local demo is opt-in.');
   await page.goto('/offline-shell.html');
   await page.getByRole('button', {name: 'تجربة وهمية محلية', exact: true}).click();
-  await expect(page.getByLabel('المساحة المحفوظة')).not.toHaveValue('');
+  await expect(page.getByLabel('المدرسة المحفوظة')).not.toHaveValue('');
   await page.getByLabel('سجل درجات محفوظ').selectOption({index: 1});
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -101,8 +101,8 @@ test('explicit local cleanup removes stored students and pending edits', async (
   await page.getByRole('button', {name: 'حفظ التعديلات'}).click();
   page.once('dialog', d => d.accept());
   await page.getByRole('button', {name: 'مسح بيانات هذا الجهاز'}).click();
-  await expect(page.getByLabel('المساحة المحفوظة')).toHaveValue('');
+  await expect(page.getByLabel('المدرسة المحفوظة')).toHaveValue('');
   await page.reload();
-  await expect(page.getByLabel('المساحة المحفوظة')).toHaveValue('');
+  await expect(page.getByLabel('المدرسة المحفوظة')).toHaveValue('');
   await expect(page.getByRole('heading', {name: 'مسار · العمل دون إنترنت'})).toBeVisible();
 });

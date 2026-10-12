@@ -687,6 +687,7 @@ function NodeCard({
   const name = `${label} ${node.text.slice(0, 30)}`.trim();
   return (
     <article
+      data-digits="keep"
       className={`rounded-2xl border border-border bg-card p-3 sm:p-4 ${level === 1 ? 'shadow-sm' : 'bg-muted/40'}`}
       aria-label={label}
     >

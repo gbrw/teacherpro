@@ -1,4 +1,22 @@
 import {test, expect} from '@playwright/test';
+// These pages are checked with Hindi digits, the product default.
+test.use({
+  storageState: {
+    cookies: [
+      {
+        name: 'masar-digits',
+        value: 'arab',
+        domain: 'localhost',
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: false,
+        sameSite: 'Lax',
+      },
+    ],
+    origins: [],
+  },
+});
 test('Arabic landing page is RTL and fits viewport', async ({page}) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -16,7 +34,7 @@ test('Arabic landing page is RTL and fits viewport', async ({page}) => {
   await expect(plans.nth(2).getByLabel('متاح')).toHaveCount(8);
   await expect(plans.first().getByLabel('غير متاح')).toHaveCount(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('link', {name: /ابدأ تجربتك المجانية · 3 أشهر/}).click();
+  await page.getByRole('link', {name: /ابدأ تجربتك المجانية · ٣ أشهر/}).click();
   await expect(page).toHaveURL(/register/);
 });
 test('missing services fail closed and do not show a fabricated workspace', async ({page}) => {

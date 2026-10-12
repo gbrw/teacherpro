@@ -41,7 +41,7 @@ import {
 } from '@/domain/school-stages';
 import {ar} from '@/i18n/ar';
 
-type Fields = {fullName: string; schoolName: string; workspaceName: string};
+type Fields = {fullName: string; schoolName: string};
 
 // Text box + "إضافة" button; Enter also adds. Shows a specific message instead of rejecting the whole form later.
 function AddInput({
@@ -142,7 +142,7 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
     getValues,
     trigger,
     formState: {errors},
-  } = useForm<Fields>({defaultValues: {fullName: '', schoolName: '', workspaceName: ''}});
+  } = useForm<Fields>({defaultValues: {fullName: '', schoolName: ''}});
   const labels = [ar.stepIdentity, ar.stepAcademic, ar.stepReview];
   const icons = [School, CalendarDays, ClipboardCheck];
   const draft = {...year, subjects, classes};
@@ -261,7 +261,7 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
   }
   async function next() {
     if (step === 0) {
-      if (await trigger(['fullName', 'schoolName', 'workspaceName'])) {
+      if (await trigger(['fullName', 'schoolName'])) {
         setError('');
         setStep(1);
       }
@@ -285,7 +285,8 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
       operationId,
       fullName: normalizeName(values.fullName),
       schoolName: normalizeName(values.schoolName),
-      workspaceName: normalizeName(values.workspaceName),
+      // One school per teacher: the internal workspace name is the school name.
+      workspaceName: normalizeName(values.schoolName),
       yearName: normalizeName(year.yearName),
       startsOn: year.startsOn,
       endsOn: year.endsOn,
@@ -403,7 +404,6 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
           <div className="grid gap-6 sm:grid-cols-2">
             {field('fullName', ar.fullName)}
             {field('schoolName', ar.schoolName)}
-            <div className="sm:col-span-2">{field('workspaceName', ar.workspaceName)}</div>
           </div>
         )}
         {step === 1 && (
@@ -614,7 +614,6 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
               {[
                 [ar.fullName, values.fullName],
                 [ar.school, values.schoolName],
-                [ar.workspace, values.workspaceName],
                 // Left-to-right isolates keep "2026–2027" and the dates from being reordered in right-to-left text.
                 [ar.year, `⁦${year.yearName}⁩ (⁦${year.startsOn} — ${year.endsOn}⁩)`],
                 [ar.passingScore, year.passingScore],

@@ -1,5 +1,6 @@
 'use client';
-import {useSyncExternalStore, useRef, useState} from 'react';
+import {useSyncExternalStore, useRef, useState, type FormEvent} from 'react';
+import {Palette, School, UserRound} from 'lucide-react';
 import Link from 'next/link';
 import {ar} from '@/i18n/ar';
 import {useRouter} from 'next/navigation';
@@ -9,8 +10,6 @@ import {z} from 'zod';
 import {applyDemoSettings, type SettingsCommand, type SettingsSnapshot} from '@/domain/settings';
 import {WorkspaceShell} from './workspace-shell';
 import {ThemeToggle} from './theme-toggle';
-import {MembersPanel} from './members-panel';
-import type {MembersSnapshot} from '@/domain/members';
 import {deletionRequestMessage, whatsappLink} from '@/domain/subscription-request';
 const inputClass = 'control';
 const demoPreferences = z
@@ -23,12 +22,7 @@ const demoPreferences = z
   })
   .strict();
 const subscribe = () => () => {};
-export function SettingsManager(props: {
-  initial: SettingsSnapshot;
-  members?: MembersSnapshot;
-  email?: string;
-  demo?: boolean;
-}) {
+export function SettingsManager(props: {initial: SettingsSnapshot; email?: string; demo?: boolean}) {
   const hydrated = useSyncExternalStore(
     subscribe,
     () => true,
@@ -67,23 +61,13 @@ export function SettingsManager(props: {
   }
   return <SettingsContent {...props} initial={initial} />;
 }
-function SettingsContent({
-  initial,
-  members,
-  email,
-  demo = false,
-}: {
-  initial: SettingsSnapshot;
-  members?: MembersSnapshot;
-  email?: string;
-  demo?: boolean;
-}) {
+function SettingsContent({initial, email, demo = false}: {initial: SettingsSnapshot; email?: string; demo?: boolean}) {
   const [state, setState] = useState(initial),
     [fullName, setFullName] = useState(initial.profile.fullName),
-    [name, setName] = useState(initial.workspace.name),
     [school, setSchool] = useState(initial.workspace.schoolName),
     [score, setScore] = useState(String(initial.workspace.passingScore)),
-    [rounds, setRounds] = useState(String(initial.workspace.secondRoundMaxSubjects)),
+    [emailOpen, setEmailOpen] = useState(false),
+    [newEmail, setNewEmail] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState('');
@@ -91,26 +75,8 @@ function SettingsContent({
   function replace(s: SettingsSnapshot) {
     setState(s);
     setFullName(s.profile.fullName);
-    setName(s.workspace.name);
     setSchool(s.workspace.schoolName);
     setScore(String(s.workspace.passingScore));
-    setRounds(String(s.workspace.secondRoundMaxSubjects));
-  }
-  async function refresh() {
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      const response = await fetch('/api/settings?workspace=' + state.workspace.id, {cache: 'no-store'});
-      if (!response.ok) throw new Error();
-      replace((await response.json()).state);
-      pending.current = null;
-      setNotice('تم تحديث الإعدادات من الخادم.');
-    } catch {
-      setError('تعذر تحديث الإعدادات. تحقق من الاتصال.');
-    } finally {
-      setBusy(false);
-    }
   }
   async function save(action: 'profile.update' | 'workspace.update') {
     setBusy(true);
@@ -127,10 +93,10 @@ function SettingsContent({
         : {
             ...base,
             action,
-            name: name.trim(),
+            name: school.trim(),
             schoolName: school.trim(),
             passingScore: Number(score),
-            secondRoundMaxSubjects: Number(rounds),
+            secondRoundMaxSubjects: 0,
           };
     if (
       pending.current &&
@@ -181,61 +147,87 @@ function SettingsContent({
         ['VERSION_CONFLICT', 'OPERATION_CONFLICT'].includes(code)
           ? 'تغيّرت الإعدادات. حدّث الصفحة من الخادم وراجع القيم قبل الحفظ.'
           : code === 'SUBSCRIPTION_READ_ONLY'
-            ? 'تعديل إعدادات المساحة يتطلب اشتراكًا ساريًا.'
+            ? ar.settingsPage.readOnly
             : code === 'FORBIDDEN'
-              ? 'تعديل إعدادات المساحة متاح للمالك والمدير.'
+              ? ar.settingsPage.readOnly
               : 'تعذر الحفظ. تحقق من القيم والاتصال ثم أعد المحاولة.'
       );
     } finally {
       setBusy(false);
     }
   }
-  const href = (path: string) => `${demo ? '/demo' : ''}/${path}?workspace=${state.workspace.id}`;
+  async function changeEmail(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      if (demo) {
+        setNotice(ar.settingsPage.emailSentDemo);
+      } else {
+        const response = await fetch('/api/auth', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({action: 'change-email', email: newEmail.trim()}),
+        });
+        if (!response.ok) throw new Error((await response.json()).error?.code);
+        setNotice(ar.settingsPage.emailSent(newEmail.trim()));
+      }
+      setNewEmail('');
+      setEmailOpen(false);
+    } catch (err) {
+      const code = err instanceof Error ? err.message : '';
+      setError(
+        code === 'NO_CHANGE'
+          ? ar.settingsPage.emailSame
+          : code === 'RATE_LIMITED'
+            ? ar.settingsPage.emailRateLimited
+            : ar.settingsPage.emailFailed
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  const currentEmail = demo ? 'teacher@example.com' : (email ?? '');
   return (
     <WorkspaceShell
-      name={state.workspace.name}
+      name={state.workspace.schoolName}
       school={state.workspace.schoolName}
       workspaceId={state.workspace.id}
       demo={demo}
     >
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold">الإعدادات</h1>
-            <p className="mt-2 text-sm text-muted-foreground">إدارة بياناتك وإعدادات المدرسة وتفضيلات العرض.</p>
-          </div>
-          {!demo && (
-            <button className="btn-secondary" disabled={busy} onClick={refresh}>
-              تحديث الإعدادات
-            </button>
-          )}
+      <div className="mx-auto max-w-3xl space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold">{ar.settingsPage.title}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{ar.settingsPage.description}</p>
         </div>
         {demo && (
-          <p className="rounded-2xl border border-border bg-card p-4 text-sm leading-7">
-            إعدادات تجريبية محفوظة في هذا المتصفح. صفحات الدراسة الأخرى تستخدم بياناتها الوهمية المستقلة.
-          </p>
+          <p className="rounded-2xl border border-border bg-card p-4 text-sm leading-7">{ar.settingsPage.demo}</p>
         )}
         {error && (
-          <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+          <p role="alert" className="rounded-xl bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">
             {error}
           </p>
         )}
         {notice && (
-          <p role="status" className="rounded-xl bg-primary/8 p-4 text-sm">
+          <p role="status" className="rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-800 dark:text-emerald-200">
             {notice}
           </p>
         )}
-        <section className="rounded-2xl border border-border bg-card p-6">
-          <h2 className="text-lg font-bold">الحساب الشخصي</h2>
+        <section className="rounded-2xl border border-border bg-card p-6" aria-labelledby="settings-account">
+          <h2 id="settings-account" className="flex items-center gap-2 text-lg font-bold">
+            <UserRound className="size-5 text-primary" />
+            {ar.settingsPage.account}
+          </h2>
           <form
-            className="mt-5 space-y-4"
+            className="mt-5 flex flex-wrap items-end gap-3"
             onSubmit={e => {
               e.preventDefault();
               void save('profile.update');
             }}
           >
-            <label className="field">
-              <span>اسم المدرّس</span>
+            <label className="field min-w-0 flex-1">
+              <span>{ar.settingsPage.teacherName}</span>
               <input
                 className={inputClass}
                 autoComplete="name"
@@ -247,24 +239,72 @@ function SettingsContent({
                 onChange={e => setFullName(e.target.value)}
               />
             </label>
-            <p className="text-sm text-muted-foreground">
-              البريد الإلكتروني: {demo ? 'teacher@example.com' : (email ?? 'غير متاح')}
-            </p>
-            <button className="btn-primary" disabled={busy}>
-              حفظ الاسم
+            <button className="btn-primary" disabled={busy || fullName.trim() === state.profile.fullName}>
+              {ar.settingsPage.saveName}
             </button>
-            {!demo && (
-              <Link className="btn-secondary ms-3" href="/forgot-password">
-                تغيير كلمة المرور
-              </Link>
-            )}
           </form>
+          <div className="mt-5 border-t border-border pt-5">
+            <p className="text-sm text-muted-foreground">{ar.settingsPage.email}</p>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+              <bdi dir="ltr" className="font-bold break-all">
+                {currentEmail || '—'}
+              </bdi>
+              {!emailOpen && (
+                <button type="button" className="btn-secondary" disabled={busy} onClick={() => setEmailOpen(true)}>
+                  {ar.settingsPage.changeEmail}
+                </button>
+              )}
+            </div>
+            {emailOpen && (
+              <form className="mt-4 space-y-3 rounded-xl bg-muted p-4" onSubmit={changeEmail}>
+                <label className="field">
+                  <span>{ar.settingsPage.newEmail}</span>
+                  <input
+                    className={inputClass}
+                    type="email"
+                    dir="ltr"
+                    autoComplete="email"
+                    required
+                    maxLength={254}
+                    value={newEmail}
+                    disabled={busy}
+                    onChange={e => setNewEmail(e.target.value)}
+                  />
+                </label>
+                <p className="text-xs leading-6 text-muted-foreground">{ar.settingsPage.emailHint}</p>
+                <div className="flex flex-wrap gap-2">
+                  <button className="btn-primary" disabled={busy}>
+                    {ar.settingsPage.sendConfirmation}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={busy}
+                    onClick={() => {
+                      setEmailOpen(false);
+                      setNewEmail('');
+                    }}
+                  >
+                    {ar.cancel}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+          {!demo && (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+              <p className="text-sm text-muted-foreground">{ar.settingsPage.password}</p>
+              <Link className="btn-secondary" href="/forgot-password">
+                {ar.settingsPage.changePassword}
+              </Link>
+            </div>
+          )}
         </section>
-        <section className="rounded-2xl border border-border bg-card p-6">
-          <h2 className="text-lg font-bold">المدرسة والمساحة</h2>
-          <p className="mt-2 text-sm leading-7 text-muted-foreground">
-            المالك والمدير يمكنهما تعديل هذه البيانات عند سريان الاشتراك.
-          </p>
+        <section className="rounded-2xl border border-border bg-card p-6" aria-labelledby="settings-school">
+          <h2 id="settings-school" className="flex items-center gap-2 text-lg font-bold">
+            <School className="size-5 text-primary" />
+            {ar.settingsPage.school}
+          </h2>
           <form
             className="mt-5 space-y-4"
             onSubmit={e => {
@@ -272,21 +312,9 @@ function SettingsContent({
               void save('workspace.update');
             }}
           >
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
               <label className="field">
-                <span>اسم المساحة</span>
-                <input
-                  className={inputClass}
-                  required
-                  minLength={2}
-                  maxLength={100}
-                  value={name}
-                  disabled={busy || !state.workspace.editable}
-                  onChange={e => setName(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                <span>اسم المدرسة</span>
+                <span>{ar.settingsPage.schoolName}</span>
                 <input
                   className={inputClass}
                   required
@@ -298,10 +326,11 @@ function SettingsContent({
                 />
               </label>
               <label className="field">
-                <span>درجة النجاح الافتراضية</span>
+                <span>{ar.settingsPage.passingScore}</span>
                 <input
                   className={inputClass}
                   type="number"
+                  inputMode="decimal"
                   required
                   min={0}
                   max={100}
@@ -311,57 +340,39 @@ function SettingsContent({
                   onChange={e => setScore(e.target.value)}
                 />
               </label>
-              <label className="field">
-                <span>أقصى عدد مواد للدور الثاني</span>
-                <input
-                  className={inputClass}
-                  type="number"
-                  required
-                  min={0}
-                  max={20}
-                  step="1"
-                  value={rounds}
-                  disabled={busy || !state.workspace.editable}
-                  onChange={e => setRounds(e.target.value)}
-                />
-              </label>
-              <div className="text-sm leading-7">
-                <p>المنطقة الزمنية: بغداد</p>
-                <p>اللغة: العربية</p>
-              </div>
             </div>
-            <p className="text-sm leading-7 text-muted-foreground">
-              درجة النجاح الافتراضية تُستخدم عند إنشاء دفتر درجات جديد؛ سياسات الدفاتر السابقة ونتائجها محفوظة. الطالب
-              الراسب في عدد مواد لا يتجاوز حد الدور الثاني يكون مكملًا، ومن يتجاوزه أو يرسب في الدور الثاني يكون راسبًا؛
-              صفر يعني عدم وجود دور ثانٍ. هذا الحد يغيّر النتيجة العامة فورًا.
-            </p>
+            <p className="text-xs leading-6 text-muted-foreground">{ar.settingsPage.passingHint}</p>
+            {!state.workspace.editable && (
+              <p className="rounded-xl bg-amber-500/10 p-3 text-sm">{ar.settingsPage.readOnly}</p>
+            )}
             <button className="btn-primary" disabled={busy || !state.workspace.editable}>
-              حفظ إعدادات المساحة
+              {ar.settingsPage.saveSchool}
             </button>
           </form>
         </section>
-        {members && <MembersPanel initial={members} demo={demo} />}
-        <section className="rounded-2xl border border-border bg-card p-6">
-          <h2 className="text-lg font-bold">المظهر</h2>
-          <div className="mt-4 flex items-center gap-4">
-            <span className="text-sm">التبديل بين الوضع الفاتح والداكن</span>
+        <section className="rounded-2xl border border-border bg-card p-6" aria-labelledby="settings-display">
+          <h2 id="settings-display" className="flex items-center gap-2 text-lg font-bold">
+            <Palette className="size-5 text-primary" />
+            {ar.settingsPage.display}
+          </h2>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm">{ar.settingsPage.theme}</span>
             <ThemeToggle />
           </div>
           <DigitsSetting />
         </section>
         {state.workspace.role === 'owner' && (
-          <section className="rounded-2xl border border-red-500/30 bg-card p-6">
-            <h2 className="text-lg font-bold">حذف المساحة وبياناتها</h2>
-            <p className="mt-2 text-sm leading-7 text-muted-foreground">
-              الحذف نهائي: تُمحى أسماء الطلاب وبياناتهم الشخصية وملاحظاتهم، وتُغلق المساحة لكل الأعضاء. صدّر نسخة من
-              بياناتك من صفحة الاشتراك قبل الطلب. يصل الطلب عبر واتساب، ويُنفَّذ بعد التحقق من هويتك.
-            </p>
+          <details className="rounded-2xl border border-red-500/30 bg-card p-6">
+            <summary className="cursor-pointer text-sm font-bold text-red-700 dark:text-red-300">
+              {ar.settingsPage.deleteTitle}
+            </summary>
+            <p className="mt-3 text-sm leading-7 text-muted-foreground">{ar.settingsPage.deleteHint}</p>
             <a
               className="btn-secondary mt-4 inline-flex"
               href={whatsappLink(
                 deletionRequestMessage({
                   teacherName: state.profile.fullName,
-                  email: demo ? 'teacher@example.com' : (email ?? ''),
+                  email: currentEmail,
                   schoolName: state.workspace.schoolName,
                   workspaceName: state.workspace.name,
                   workspaceId: state.workspace.id,
@@ -370,34 +381,10 @@ function SettingsContent({
               target="_blank"
               rel="noopener noreferrer"
             >
-              طلب حذف المساحة عبر واتساب
+              {ar.settingsPage.deleteRequest}
             </a>
-          </section>
+          </details>
         )}
-        <section className="rounded-2xl border border-border bg-card p-6">
-          <h2 className="text-lg font-bold">إدارة الدراسة والخدمات</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {[
-              ['academic?tab=years', 'السنوات الدراسية'],
-              ['academic?tab=subjects', 'المواد الدراسية'],
-              ['academic?tab=classes', 'الصفوف والشعب'],
-              ['subscription', 'الاشتراك والباقات'],
-            ].map(([path, label]) => (
-              <Link
-                key={path}
-                className="btn-secondary"
-                href={
-                  path.includes('?') ? `${demo ? '/demo' : ''}/${path}&workspace=${state.workspace.id}` : href(path)
-                }
-              >
-                {label}
-              </Link>
-            ))}
-            <Link className="btn-secondary" href="/offline-shell.html">
-              إدارة العمل دون إنترنت
-            </Link>
-          </div>
-        </section>
       </div>
     </WorkspaceShell>
   );
@@ -425,6 +412,7 @@ function DigitsSetting() {
             key={value}
             type="button"
             role="radio"
+            data-digits="keep"
             aria-checked={current === value}
             onClick={() => choose(value)}
             className={`min-h-11 rounded-xl border px-4 text-sm font-semibold ${current === value ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-card hover:bg-muted'}`}

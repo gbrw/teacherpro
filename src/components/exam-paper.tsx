@@ -131,6 +131,7 @@ export function ExamPaper({doc, id, digits = 'arab'}: {doc: ExamDocument; id?: s
   const sides = ['right', 'center', 'left'] as const;
   return (
     <article
+      data-digits="keep"
       id={id}
       className="exam-paper"
       dir={s.language === 'en' ? 'ltr' : 'rtl'}

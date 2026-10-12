@@ -6,7 +6,7 @@ export function createDemoBilling(now = new Date()): BillingSnapshot {
   return {
     workspace: {
       id: '10000000-0000-4000-8000-000000000001',
-      name: 'مساحة تجريبية',
+      name: 'مدرسة النور',
       schoolName: 'مدرسة المستقبل',
       version: 1,
       role: 'owner',

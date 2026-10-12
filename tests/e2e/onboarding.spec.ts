@@ -7,7 +7,6 @@ async function identity(page: Page) {
   await page.getByLabel('الاسم الكامل', {exact: false}).first().fill('أحمد علي');
   const inputs = page.locator('form input');
   await inputs.nth(1).fill('ثانوية النور');
-  await inputs.nth(2).fill('صفوفي');
   await page.getByRole('button', {name: 'التالي'}).click();
   await expect(page.getByLabel('بداية السنة')).toHaveValue(/^\d{4}-09-01$/);
 }
@@ -49,7 +48,7 @@ test('academic: school type, branches and classes; the teacher ticks only the su
   await page.getByRole('button', {name: 'التالي'}).click();
   await expect(page.getByText('الثالث المتوسط: أ، ب')).toBeVisible();
   await expect(page.getByText('الرياضيات، الفيزياء، اللغة الكردية، اللغة العربية')).toBeVisible();
-  await page.getByRole('button', {name: 'إنشاء مساحة العمل'}).click();
+  await page.getByRole('button', {name: 'ابدأ', exact: true}).click();
   await expect(page.getByRole('status')).toContainText('تمت المراجعة');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(
     true

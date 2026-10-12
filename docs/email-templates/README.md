@@ -1,6 +1,6 @@
-# رسائل البريد (تأكيد الحساب وإعادة تعيين كلمة المرور)
+# رسائل البريد (تأكيد الحساب، إعادة تعيين كلمة المرور، تغيير البريد)
 
-قالبان عربيان بهوية مسار: الشعار، وزر واضح، وجدول بالتفاصيل، ورابط احتياطي، وتنبيه أمان. يُولّدان بالأمر:
+قوالب عربية بهوية مسار: الشعار، وزر واضح، وجدول بالتفاصيل، ورابط احتياطي، وتنبيه أمان. يُولّدان بالأمر:
 
 ```powershell
 node scripts/build-email-templates.mjs
@@ -10,13 +10,14 @@ node scripts/build-email-templates.mjs
 
 1. **Authentication ← URL Configuration:**
    - Site URL: `https://masar-wine.vercel.app`
-   - Redirect URLs: `https://masar-wine.vercel.app/auth/callback` و`https://masar-wine.vercel.app/auth/callback?next=/reset-password`
+   - Redirect URLs: `https://masar-wine.vercel.app/auth/callback` و`https://masar-wine.vercel.app/auth/callback?next=/reset-password` و`https://masar-wine.vercel.app/auth/callback?next=/settings`
 2. **Authentication ← Email Templates:**
 
 | القالب في Supabase | العنوان (Subject) | الملف |
 |---|---|---|
 | Confirm signup | `مسار · تأكيد بريدك الإلكتروني` | [confirm-signup.html](confirm-signup.html) |
 | Reset Password | `مسار · إعادة تعيين كلمة المرور` | [reset-password.html](reset-password.html) |
+| Change Email Address | `مسار · تأكيد تغيير البريد الإلكتروني` | [change-email.html](change-email.html) |
 
 انسخ محتوى الملف كاملًا إلى خانة Message body، ثم Save.
 

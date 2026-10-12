@@ -4,7 +4,7 @@ test('local guest can try fictional students without authenticating', async ({pa
   await page.goto('/login');
   await page.getByRole('link', {name: 'الدخول للتجربة ببيانات وهمية'}).click();
   await expect(page).toHaveURL(/\/demo$/);
-  await expect(page.getByRole('heading', {name: 'مساحة التجربة المحلية'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'التجربة المحلية'})).toBeVisible();
   await page.getByLabel('اسم الطالب التجريبي').fill('طالب اختبار وهمي');
   await page.getByRole('button', {name: 'إضافة طالب', exact: true}).click();
   await expect(page.getByRole('cell', {name: 'طالب اختبار وهمي', exact: true})).toBeVisible();

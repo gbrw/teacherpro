@@ -1,4 +1,22 @@
 import {test, expect} from '@playwright/test';
+// These pages are checked with Hindi digits, the product default.
+test.use({
+  storageState: {
+    cookies: [
+      {
+        name: 'masar-digits',
+        value: 'arab',
+        domain: 'localhost',
+        path: '/',
+        expires: -1,
+        httpOnly: false,
+        secure: false,
+        sameSite: 'Lax',
+      },
+    ],
+    origins: [],
+  },
+});
 import {readFile} from 'node:fs/promises';
 // On phones the paper preview sits behind a tab next to the editor.
 async function showPreview(page: import('@playwright/test').Page) {

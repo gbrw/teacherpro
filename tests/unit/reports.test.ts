@@ -152,7 +152,7 @@ describe('reports from saved scoped data', () => {
     expect(wb.worksheets[0].getCell('A2').value).toBe('\'=HYPERLINK("evil")');
     expect(wb.worksheets[0].views[0].rightToLeft).toBe(true);
     expect(wb.worksheets[0].pageSetup.orientation).toBe('landscape');
-    expect(wb.worksheets[0].getCell('E14').value).toBe(80);
+    expect(wb.worksheets[0].getCell('E13').value).toBe(80);
   });
   it('results report shows the overall year result across all class subjects with second round', () => {
     const {s, o} = setup();

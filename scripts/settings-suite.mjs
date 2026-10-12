@@ -46,6 +46,8 @@ export async function settingsSuite(db) {
     assert.equal(await snap(wa), null);
     await app(a);
     const before = await snap(wa);
+    // New schools have no second round.
+    assert.equal(before.workspace.secondRoundMaxSubjects, 0);
     const cmd = {
       action: 'workspace.update',
       workspaceId: wa,

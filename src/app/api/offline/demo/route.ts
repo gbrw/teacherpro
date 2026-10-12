@@ -26,7 +26,7 @@ export async function GET() {
     const {id, session} = await context(true);
     const state = session.state;
     return NextResponse.json(
-      {actor: id, spaces: [{id: state.grades.roster.academic.workspace.id, name: 'مساحة تجريبية محلية'}], state},
+      {actor: id, spaces: [{id: state.grades.roster.academic.workspace.id, name: 'مدرسة تجريبية محلية'}], state},
       {headers: {'Cache-Control': 'no-store'}}
     );
   } catch {

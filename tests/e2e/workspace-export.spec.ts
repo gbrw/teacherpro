@@ -4,7 +4,7 @@ test('owner downloads an explicit fictional academic export with historical reco
   test.skip(process.env.ENABLE_LOCAL_DEMO === 'false', 'Local demo is opt-in.');
   await page.goto('/demo/subscription');
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', {name: 'تنزيل بيانات المساحة JSON', exact: true}).click();
+  await page.getByRole('button', {name: 'تنزيل النسخة الاحتياطية', exact: true}).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('masar-demo-academic-export.json');
   const path = await download.path();
@@ -17,7 +17,7 @@ test('owner downloads an explicit fictional academic export with historical reco
   await expect(page.getByRole('status')).toContainText('بيانات وهمية');
   page.on('dialog', d => d.accept(d.type() === 'prompt' ? 'اختبار إلغاء الاشتراك' : undefined));
   await page.getByRole('button', {name: 'إلغاء الاشتراك', exact: true}).click();
-  await expect(page.getByRole('button', {name: 'تنزيل بيانات المساحة JSON', exact: true})).toBeEnabled();
+  await expect(page.getByRole('button', {name: 'تنزيل النسخة الاحتياطية', exact: true})).toBeEnabled();
 });
 test('unconfigured actual export fails closed', async ({request}) => {
   const response = await request.post('/api/workspace-export', {

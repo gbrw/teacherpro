@@ -4,7 +4,26 @@ process.env.PLAYWRIGHT_BROWSERS_PATH ??= resolve('.cache/playwright');
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
-  use: {baseURL: 'http://localhost:3100', trace: 'retain-on-failure'},
+  use: {
+    baseURL: 'http://localhost:3100',
+    trace: 'retain-on-failure',
+    // Tests read Latin digits; the digits tests switch to Hindi digits (the product default) themselves.
+    storageState: {
+      cookies: [
+        {
+          name: 'masar-digits',
+          value: 'latn',
+          domain: 'localhost',
+          path: '/',
+          expires: -1,
+          httpOnly: false,
+          secure: false,
+          sameSite: 'Lax',
+        },
+      ],
+      origins: [],
+    },
+  },
   projects: [
     {name: 'desktop', use: {...devices['Desktop Chrome']}},
     {name: 'mobile', use: {...devices['iPhone 13'], defaultBrowserType: 'chromium'}},

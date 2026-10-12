@@ -2,7 +2,6 @@ import {redirect} from 'next/navigation';
 import {Brand} from '@/components/brand';
 import {ThemeToggle} from '@/components/theme-toggle';
 import {OnboardingForm} from '@/components/onboarding-form';
-import {PendingInviteBanner} from '@/components/pending-invite-banner';
 import {ar} from '@/i18n/ar';
 import {requireActor} from '@/server/auth';
 import {readiness} from '@/server/config';
@@ -24,7 +23,6 @@ export default async function Onboarding() {
         <h1 className="text-3xl font-bold">{ar.onboarding}</h1>
         <p className="mt-3 text-sm leading-7 text-muted-foreground">{ar.onboardingDescription}</p>
       </div>
-      <PendingInviteBanner />
       <OnboardingForm />
       <footer className="py-8 text-center text-xs text-muted-foreground">{ar.privacy}</footer>
     </main>

@@ -30,8 +30,7 @@ export function subscriptionRequestMessage(r: SubscriptionRequest) {
     `الاسم: ${r.teacherName || '—'}`,
     `البريد الإلكتروني: ${r.email || '—'}`,
     `المدرسة: ${r.schoolName}`,
-    `المساحة: ${r.workspaceName}`,
-    `رقم المساحة: ${r.workspaceId}`,
+    `رقم الحساب: ${r.workspaceId}`,
     `الاشتراك الحالي: ${r.currentPlan} · ${statusNames[r.status]} · ينتهي ${day(r.endsAt)}`,
   ].join('\n');
 }
@@ -47,13 +46,12 @@ export function deletionRequestMessage(r: {
   workspaceId: string;
 }) {
   return [
-    'السلام عليكم، أطلب حذف مساحتي في منصة مسار ومحو بياناتها الشخصية نهائيًا.',
+    'السلام عليكم، أطلب حذف مدرستي في منصة مسار ومحو بياناتها نهائيًا.',
     '',
     `الاسم: ${r.teacherName || '—'}`,
     `البريد الإلكتروني: ${r.email || '—'}`,
     `المدرسة: ${r.schoolName}`,
-    `المساحة: ${r.workspaceName}`,
-    `رقم المساحة: ${r.workspaceId}`,
+    `رقم الحساب: ${r.workspaceId}`,
     '',
     'أؤكد أنني صدّرت ما أحتاجه من بيانات قبل الحذف.',
   ].join('\n');

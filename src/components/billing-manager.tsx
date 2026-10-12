@@ -201,7 +201,7 @@ export function BillingManager({
             إلغاء الاشتراك
           </button>
         )}
-        {!allowed && <p className="mt-5 text-sm">إدارة الاشتراك متاحة لمالك المساحة ومديرها.</p>}
+        {!allowed && <p className="mt-5 text-sm">إدارة الاشتراك متاحة لصاحب الحساب.</p>}
       </section>
       <WorkspaceExportPanel
         workspaceId={state.workspace.id}
@@ -231,7 +231,7 @@ export function BillingManager({
                 طلب الاشتراك عبر واتساب
               </a>
             ) : (
-              <p className="text-center text-xs text-muted-foreground">طلب الاشتراك متاح لمالك المساحة ومديرها.</p>
+              <p className="text-center text-xs text-muted-foreground">طلب الاشتراك متاح لصاحب الحساب.</p>
             );
           }}
         />

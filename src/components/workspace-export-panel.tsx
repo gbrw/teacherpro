@@ -50,7 +50,7 @@ export function WorkspaceExportPanel({
         code === 'EXPORT_LIMIT'
           ? 'تجاوزت البيانات حد التصدير: 100 ألف سجل أو 25 ميغابايت. لم يُنزّل ملف ناقص.'
           : code === 'VERSION_CONFLICT'
-            ? 'تغيّرت المساحة. حدّث الاشتراك ثم أعد التصدير.'
+            ? 'تغيّرت البيانات. حدّث الصفحة ثم أعد التنزيل.'
             : 'تعذر التصدير. تحقق من الاتصال والصلاحية وإعدادات الباقة.'
       );
     } finally {
@@ -59,7 +59,7 @@ export function WorkspaceExportPanel({
   }
   return (
     <section className="rounded-2xl border border-border bg-card p-6">
-      <h2 className="text-lg font-bold">تصدير بيانات المساحة</h2>
+      <h2 className="text-lg font-bold">نسخة احتياطية من بياناتك</h2>
       <p className="mt-2 text-sm leading-7 text-muted-foreground">
         ملف JSON يشمل السنوات والمواد والصفوف والطلاب والدرجات والحضور والترحيل، بما فيها السجلات المؤرشفة. لا يشمل
         الحسابات والمدفوعات وسجلات النظام، ولا يوفّر استعادة تلقائية.
@@ -70,7 +70,7 @@ export function WorkspaceExportPanel({
         </p>
       )}
       <button className="btn-primary mt-4" disabled={!enabled || busy} onClick={download}>
-        {busy ? 'جارٍ تجهيز الملف…' : 'تنزيل بيانات المساحة JSON'}
+        {busy ? 'جارٍ تجهيز الملف…' : 'تنزيل النسخة الاحتياطية'}
       </button>
       {!enabled && <p className="mt-3 text-sm">متاح للمالك عند تفعيل ميزة التصدير في باقة سارية.</p>}
       {error && (

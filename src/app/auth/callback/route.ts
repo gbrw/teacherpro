@@ -13,10 +13,15 @@ export async function GET(request: Request) {
     if (code) {
       const {error} = await client.auth.exchangeCodeForSession(code);
       if (!error) return NextResponse.redirect(new URL(safeNext(params.get('next')), config().APP_URL));
-    } else if (hash && (type === 'signup' || type === 'recovery' || type === 'email')) {
+    } else if (hash && (type === 'signup' || type === 'recovery' || type === 'email' || type === 'email_change')) {
       const {error} = await client.auth.verifyOtp({token_hash: hash, type});
       if (!error)
-        return NextResponse.redirect(new URL(type === 'recovery' ? '/reset-password' : '/dashboard', config().APP_URL));
+        return NextResponse.redirect(
+          new URL(
+            type === 'recovery' ? '/reset-password' : type === 'email_change' ? '/settings?email=changed' : '/dashboard',
+            config().APP_URL
+          )
+        );
     }
   } catch {
     /* Provider details are intentionally not returned. */

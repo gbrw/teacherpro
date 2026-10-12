@@ -1,6 +1,6 @@
 'use client';
 import {ClassOptions} from './class-options';
-import {useDigits} from './digits-provider';
+import {convertDigits, useDigits} from './digits-provider';
 import {requireReportFeatures, type Entitlements} from '@/domain/billing';
 import {useState, useSyncExternalStore, type ComponentProps, type CSSProperties} from 'react';
 import {Download, FileDown, Printer, RefreshCw, BarChart3} from 'lucide-react';
@@ -241,7 +241,7 @@ function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing
                           editing
                             ? e => {
                                 const text = (e.currentTarget.textContent ?? '').trim();
-                                if (text !== c) editing.onHeader(t.sources?.[j] ?? c, text);
+                                if (text !== convertDigits(c, digits)) editing.onHeader(t.sources?.[j] ?? c, text);
                               }
                             : undefined
                         }
@@ -249,7 +249,7 @@ function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing
                           editing ? e => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur()) : undefined
                         }
                       >
-                        {c}
+                        {convertDigits(c, digits)}
                       </th>
                     ))}
                   </tr>

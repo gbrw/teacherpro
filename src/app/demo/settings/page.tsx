@@ -16,6 +16,7 @@ export default async function DemoSettingsPage() {
           schoolName: a.workspace.schoolName,
           passingScore: 50,
           secondRoundMaxSubjects: 0,
+          principalName: '',
           timezone: 'Asia/Baghdad',
           version: 1,
           role: 'owner',

@@ -109,7 +109,8 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
             schoolName: school.trim(),
             passingScore: Number(score),
             secondRoundMaxSubjects: 0,
-            principalName: principal.trim(),
+            // Older servers do not know this field yet (it appears in the snapshot once they do).
+            ...(state.workspace.principalName !== undefined ? {principalName: principal.trim()} : {}),
           };
     if (
       pending.current &&
@@ -356,18 +357,20 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
               </label>
             </div>
             <p className="text-xs leading-6 text-muted-foreground">{ar.settingsPage.passingHint}</p>
-            <label className="field">
-              <span>{ar.settingsPage.principalName}</span>
-              <input
-                className={inputClass}
-                maxLength={100}
-                autoComplete="off"
-                value={principal}
-                disabled={busy || !state.workspace.editable}
-                onChange={e => setPrincipal(e.target.value)}
-              />
-              <small className="text-xs text-muted-foreground">{ar.settingsPage.principalHint}</small>
-            </label>
+            {state.workspace.principalName !== undefined && (
+              <label className="field">
+                <span>{ar.settingsPage.principalName}</span>
+                <input
+                  className={inputClass}
+                  maxLength={100}
+                  autoComplete="off"
+                  value={principal}
+                  disabled={busy || !state.workspace.editable}
+                  onChange={e => setPrincipal(e.target.value)}
+                />
+                <small className="text-xs text-muted-foreground">{ar.settingsPage.principalHint}</small>
+              </label>
+            )}
             {!state.workspace.editable && (
               <p className="rounded-xl bg-amber-500/10 p-3 text-sm">{ar.settingsPage.readOnly}</p>
             )}

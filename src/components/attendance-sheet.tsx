@@ -67,7 +67,8 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
     d => !year || (d >= year.startsOn && d <= year.endsOn)
   );
   const [pending, setPending] = useState<Record<string, AttendanceStatus | null>>({});
-  const [error, setError] = useState('');
+  const [error, setError] = useState(''),
+    [notice, setNotice] = useState('');
   const queue = useRef(Promise.resolve());
   const latest = useRef(s);
   useEffect(() => {
@@ -106,17 +107,35 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
       workspaceId: ws.id,
       workspaceVersion: ws.version,
     }) as AttendanceCommand;
-    if (demo) {
-      const {applyDemoAttendance} = await import('@/demo/attendance-reducer');
-      return applyDemoAttendance(snap, cmd);
+    const {applyDemoAttendance} = await import('@/demo/attendance-reducer');
+    if (demo) return applyDemoAttendance(snap, cmd);
+    const live = await import('@/offline/live-sync');
+    // Once something waits on this device, later marks queue behind it so they reach the server in order.
+    const offline = async () => {
+      const next = applyDemoAttendance(snap, cmd);
+      await live.queueOffline(ws.id, cmd, copy => ({
+        ...copy,
+        attendance: snap,
+        grades: {...copy.grades, roster: snap.roster},
+      }));
+      setNotice(t.savedOnDevice);
+      return next;
+    };
+    if (!navigator.onLine || (await live.pendingFor(ws.id).catch(() => 0))) return offline();
+    let r: Response;
+    try {
+      r = await fetch('/api/attendance', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(cmd),
+      });
+    } catch (e) {
+      if (live.isNetworkFailure(e)) return offline();
+      throw e;
     }
-    const r = await fetch('/api/attendance', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(cmd),
-    });
     const data = await r.json();
     if (!r.ok) throw new AcademicError(data.error?.code ?? 'SERVICE_UNAVAILABLE');
+    setNotice('');
     return data.state as AttendanceSnapshot;
   }
   // Saves are queued so quick taps reach the server in order; each uses the newest versions.
@@ -134,6 +153,8 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
             subjectId: null,
             date,
             defaultPresent: allPresent,
+            // The day id is chosen here so it is the same whether it is saved now or later from this device.
+            sessionId: crypto.randomUUID(),
           });
           session = sessionOn(snap, date)!;
         }
@@ -150,7 +171,8 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
         latest.current = snap;
         setS(snap);
       } catch (e) {
-        const code = e instanceof AcademicError ? e.code : '';
+        const code =
+          e instanceof AcademicError ? e.code : e instanceof Error ? (e.name !== 'Error' ? e.name : e.message) : '';
         setError((t.errors as Record<string, string>)[code] ?? t.errors.default);
       } finally {
         setPending(p => {
@@ -285,6 +307,11 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
           <span className="rounded-full bg-amber-500/15 px-3 text-amber-800 dark:text-amber-300">{t.readOnly}</span>
         )}
       </p>
+      {notice && !error && (
+        <p role="status" className="rounded-xl bg-sky-500/10 p-3 text-sm text-sky-800 dark:text-sky-200">
+          {notice}
+        </p>
+      )}
       {error && (
         <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
           {error}

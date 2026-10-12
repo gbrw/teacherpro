@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import {useEffect, useRef, useState} from 'react';
-import {usePathname} from 'next/navigation';
+import {usePathname, useRouter} from 'next/navigation';
 import {
   LayoutDashboard,
   Users,
@@ -112,6 +112,40 @@ export function WorkspaceShell({
   useEffect(() => {
     void import('@/offline/auto-save').then(m => m.backgroundOfflineSave(demo ? 'demo' : 'live'));
   }, [demo]);
+  // Without internet the screens keep working; waiting changes are sent automatically when the connection returns.
+  const router = useRouter();
+  const [online, setOnline] = useState(true),
+    [waiting, setWaiting] = useState(0),
+    [sentNotice, setSentNotice] = useState(false);
+  useEffect(() => {
+    if (demo) return;
+    let alive = true;
+    const check = async () => {
+      const live = await import('@/offline/live-sync');
+      if (navigator.onLine) {
+        const sent = await live.flushPending().catch(() => 0);
+        if (sent && alive) {
+          setSentNotice(true);
+          router.refresh();
+        }
+      }
+      if (alive) {
+        setOnline(navigator.onLine);
+        setWaiting(workspaceId ? await live.pendingFor(workspaceId).catch(() => 0) : 0);
+      }
+    };
+    const update = () => void check();
+    update();
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    const timer = setInterval(update, 15000);
+    return () => {
+      alive = false;
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+      clearInterval(timer);
+    };
+  }, [demo, workspaceId, router]);
   const drawer = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -303,6 +337,14 @@ export function WorkspaceShell({
         <ThemeToggle />
       </header>
       <main id="main-content" tabIndex={-1} inert={open} className="mx-auto max-w-6xl px-4 py-5 sm:px-8 sm:py-8">
+        {(!online || waiting > 0 || sentNotice) && (
+          <p
+            role="status"
+            className={`mb-5 rounded-xl p-3 text-sm ${!online ? 'bg-amber-500/15 text-amber-900 dark:text-amber-200' : waiting ? 'bg-sky-500/10 text-sky-900 dark:text-sky-200' : 'bg-emerald-500/10 text-emerald-900 dark:text-emerald-200'}`}
+          >
+            {!online ? ar.offlineBanner : waiting ? ar.offlineWaiting(waiting) : ar.offlineSent}
+          </p>
+        )}
         {children}
       </main>
       <nav

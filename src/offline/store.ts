@@ -7,7 +7,8 @@ import {applyDemoAttendance} from '@/demo/attendance-reducer';
 import {ar} from '@/i18n/ar';
 export type SaveCommand =
   | Extract<GradeCommand, {action: 'grades.save'}>
-  | Extract<AttendanceCommand, {action: 'attendance.save'}>;
+  | Extract<AttendanceCommand, {action: 'attendance.save'}>
+  | (Extract<AttendanceCommand, {action: 'session.create'}> & {sessionId: string});
 export type Cached = {
   id: string;
   actor: string;
@@ -51,6 +52,9 @@ export function parseOfflineCommand(value: unknown): SaveCommand {
   if (g.success && g.data.action === 'grades.save') return g.data;
   const a = attendanceCommandSchema.safeParse(value);
   if (a.success && a.data.action === 'attendance.save') return a.data;
+  // A new attendance day may be queued only with its own id (see migration 0032).
+  if (a.success && a.data.action === 'session.create' && a.data.sessionId)
+    return a.data as Extract<AttendanceCommand, {action: 'session.create'}> & {sessionId: string};
   throw new Error('OFFLINE_ACTION_DENIED');
 }
 export function project(state: ReportSnapshot, value: unknown): ReportSnapshot {
@@ -237,6 +241,8 @@ export function conflicts(pending: Pending[], remote: ReportSnapshot) {
             null,
         };
       });
+    if (cmd.action === 'session.create')
+      return [{operationId: q.operationId, label: `${scope || cmd.date} · ${ar.attendanceSheet.newDay}`, mine: cmd.date, server: null}];
     return cmd.records.map(r => {
       const row = remote.attendance.records.find(
         c => c.sessionId === cmd.sessionId && c.enrollmentId === r.enrollmentId

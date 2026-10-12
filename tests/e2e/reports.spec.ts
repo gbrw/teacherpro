@@ -14,7 +14,7 @@ async function excelText(page: Page) {
   const wait = page.waitForEvent('download');
   await page.getByRole('button', {name: 'تصدير Excel'}).click();
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(await readFile((await (await wait).path())!));
+  await wb.xlsx.load((await readFile((await (await wait).path())!)).buffer as ArrayBuffer);
   const out: string[] = [];
   wb.eachSheet(sheet => sheet.eachRow(row => row.eachCell(cell => out.push(String(cell.text ?? '')))));
   return out.join('\n');

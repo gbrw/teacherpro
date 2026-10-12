@@ -108,6 +108,14 @@ export async function attendanceSuite(db) {
     await bad({...operation, operationId: randomUUID()}, /VERSION_CONFLICT/);
     await bad(await create('2026-10-09'), /DUPLICATE_SESSION/);
     await bad({...(await create('2026-10-10')), workspaceId: foreign}, /FORBIDDEN/);
+    // A day created offline carries its own id and an old workspace version; it keeps that id on the server.
+    const own = randomUUID();
+    const offlineDay = {...(await create('2027-01-17', {sessionId: own})), workspaceVersion: 1};
+    assert.equal((await write(offlineDay)).sessionId, own);
+    assert.ok((await snapshot()).sessions.some(x => x.id === own && x.date === '2027-01-17'));
+    await bad({...(await create('2027-01-17', {sessionId: randomUUID()})), workspaceVersion: 1}, /DUPLICATE_SESSION/);
+    await bad(await create('2027-01-18', {sessionId: 'not-a-uuid'}), /INVALID_INPUT|invalid input syntax/);
+    pass('a day created with its own id (offline) keeps that id and is still unique per date');
     await bad(
       await create('2026-10-10', {sectionId: foreignState.roster.academic.sections[0].id}),
       /INVALID_PLACEMENT/

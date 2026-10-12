@@ -9,7 +9,7 @@ export function applyDemoAttendance(initial: AttendanceSnapshot, c: AttendanceCo
   const s = structuredClone(initial);
   if (c.action === 'session.create') {
     const session = {
-      id: crypto.randomUUID(),
+      id: c.sessionId ?? crypto.randomUUID(),
       yearId: c.yearId,
       classId: c.classId,
       sectionId: c.sectionId,

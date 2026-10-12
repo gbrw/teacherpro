@@ -17,6 +17,8 @@ export const attendanceCommandSchema = z
         subjectId: z.uuid().nullable(),
         date: attendanceDate,
         defaultPresent: z.boolean(),
+        // Chosen on the device so a day created offline keeps the same id on the server.
+        sessionId: z.uuid().optional(),
       })
       .strict(),
     z
@@ -91,7 +93,8 @@ export function requireAttendanceAction(s: AttendanceSnapshot, c: AttendanceComm
   if (!['active', 'trialing'].includes(ws.subscriptionStatus) || Date.parse(ws.subscriptionEndsAt) <= now)
     fail('SUBSCRIPTION_READ_ONLY');
   // Record saves are protected by per-record versions; only session changes require the current workspace version.
-  if (c.action !== 'attendance.save' && ws.version !== c.workspaceVersion) fail('VERSION_CONFLICT');
+  if (c.action !== 'attendance.save' && !(c.action === 'session.create' && c.sessionId) && ws.version !== c.workspaceVersion)
+    fail('VERSION_CONFLICT');
   const session =
     c.action === 'session.create' ? c : s.sessions.find(r => r.id === ('targetId' in c ? c.targetId : c.sessionId));
   if (!session) fail('NOT_FOUND');

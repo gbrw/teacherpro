@@ -136,21 +136,50 @@ export function GradeManager({initial, demo = false}: {initial: GradeSnapshot; d
       setMessage('');
       try {
         let next: GradeSnapshot;
+        let onDevice = false;
+        const {applyDemoGrades} = await import('@/demo/grade-reducer');
         if (demo) {
-          const {applyDemoGrades} = await import('@/demo/grade-reducer');
           next = applyDemoGrades(s, JSON.parse(body));
         } else {
-          const r = await fetch('/api/grades', {method: 'POST', headers: {'Content-Type': 'application/json'}, body});
-          const data = await r.json();
-          if (!r.ok) throw new AcademicError(data.error?.code ?? 'SERVICE_UNAVAILABLE');
-          next = data.state;
+          const live = await import('@/offline/live-sync');
+          // Grade saves without internet are kept on this device and sent later, in order.
+          const offline = async () => {
+            const local = applyDemoGrades(s, JSON.parse(body));
+            await live.queueOffline(s.roster.academic.workspace.id, JSON.parse(body), copy => ({
+              ...copy,
+              grades: s,
+              attendance: {...copy.attendance, roster: s.roster},
+            }));
+            onDevice = true;
+            return local;
+          };
+          const queueable = parsed.data.action === 'grades.save';
+          if (
+            queueable &&
+            (!navigator.onLine || (await live.pendingFor(s.roster.academic.workspace.id).catch(() => 0)))
+          )
+            next = await offline();
+          else {
+            let r: Response | null = null;
+            try {
+              r = await fetch('/api/grades', {method: 'POST', headers: {'Content-Type': 'application/json'}, body});
+            } catch (e) {
+              if (!queueable || !live.isNetworkFailure(e)) throw e;
+            }
+            if (!r) next = await offline();
+            else {
+              const data = await r.json();
+              if (!r.ok) throw new AcademicError(data.error?.code ?? 'SERVICE_UNAVAILABLE');
+              next = data.state;
+            }
+          }
         }
         setS(next);
         if (captured)
           setDrafts(current =>
             Object.fromEntries(Object.entries(current).filter(([key, value]) => captured[key] !== value))
           );
-        setMessage(ar.gradesSaved);
+        setMessage(onDevice ? ar.gradesSavedOnDevice : ar.gradesSaved);
         setPaused(false);
         setMode(null);
         retry.current = null;

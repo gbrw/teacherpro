@@ -95,6 +95,11 @@ export async function filesSuite(db) {
     assert.equal((await db.query('SELECT private.file_member($1) m', [wid])).rows[0].m, true);
     await db.query("SELECT set_config('request.jwt.claims',$1,true)", [JSON.stringify({sub: b})]);
     assert.equal((await db.query('SELECT private.file_member($1) m', [wid])).rows[0].m, false);
+    // The storage helper is checked from outside the app role, as Supabase Storage does.
+    await db.exec(`SET LOCAL SESSION AUTHORIZATION "${original.replaceAll('"', '""')}"`);
+    await db.query("SELECT set_config('request.jwt.claims',$1,true)", [JSON.stringify({sub: a})]);
+    assert.equal((await db.query('SELECT storage_rules.teacher_file($1) m', [wid])).rows[0].m, true);
+    assert.equal((await db.query('SELECT storage_rules.teacher_file($1) m', [foreign])).rows[0].m, false);
     await db.query("SELECT set_config('request.jwt.claims','',true)");
     await as(a);
     pass('the storage helper allows only members of the folder school, also from storage JWT claims');

@@ -99,4 +99,20 @@ END LOOP;END $$;
 GRANT EXECUTE ON FUNCTION private.files_actor() TO teacherpro_files;
 GRANT EXECUTE ON FUNCTION private.file_register(jsonb),private.file_delete(uuid,uuid),private.ai_take(uuid,text,uuid),private.ai_left(uuid),private.file_member(text) TO teacherpro_app;
 REVOKE CREATE ON SCHEMA private FROM teacherpro_files;
+-- Supabase Storage checks its policies as the signed-in user (role authenticated). That role gets this one question
+-- in its own schema, never the private schema itself.
+CREATE SCHEMA storage_rules;
+GRANT USAGE,CREATE ON SCHEMA storage_rules TO teacherpro_files;
+CREATE FUNCTION storage_rules.teacher_file(folder text) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT private.file_member(folder)
+$$;
+ALTER FUNCTION storage_rules.teacher_file(text) OWNER TO teacherpro_files;
+REVOKE ALL ON FUNCTION storage_rules.teacher_file(text) FROM PUBLIC;
+REVOKE CREATE ON SCHEMA storage_rules FROM teacherpro_files;
+DO $$BEGIN
+ IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='authenticated') THEN
+  GRANT USAGE ON SCHEMA storage_rules TO authenticated;
+  GRANT EXECUTE ON FUNCTION storage_rules.teacher_file(text) TO authenticated;
+ END IF;
+END $$;
 REVOKE teacherpro_files, teacherpro_guard FROM CURRENT_USER;

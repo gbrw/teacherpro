@@ -281,3 +281,26 @@ test('report sheet works like Excel: letters and row numbers on screen, editable
   await page.emulateMedia({media: 'print'});
   await expect(page.locator('.excel-letter').first()).toBeHidden();
 });
+test('the principal named in settings signs the reports, and the footer sits at the bottom of the page', async ({
+  page,
+}) => {
+  await page.goto('/demo/settings');
+  await page.getByLabel('اسم مدير المدرسة').fill('أ. علي حسين');
+  await page.getByRole('button', {name: 'حفظ بيانات المدرسة'}).click();
+  await expect(page.getByRole('status')).toContainText('تم حفظ');
+  await page.goto('/demo/reports');
+  const foot = page.locator('#report-print').getByLabel('تذييل التقرير');
+  await expect(foot).toContainText('أ. علي حسين');
+  await expect(foot).toContainText('مدير المدرسة');
+  // Printing a short report pushes the footer down to the bottom of the page.
+  await page.evaluate(() => {
+    window.print = () => {
+      document.body.dataset.printed = 'true';
+    };
+  });
+  await page.getByRole('button', {name: 'طباعة', exact: true}).click();
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'true');
+  const spacer = page.locator('#report-print .footer-spacer');
+  await expect(spacer).toHaveCount(1);
+  expect(parseFloat((await spacer.getAttribute('style'))!.replace(/[^0-9.]/g, ''))).toBeGreaterThan(50);
+});

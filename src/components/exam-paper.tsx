@@ -154,6 +154,9 @@ export function ExamPaper({doc, id, digits = 'arab'}: {doc: ExamDocument; id?: s
           padding: s.frame === 'none' ? 0 : 18,
           minHeight: 1123 - pagePadding[s.margins] * 2,
           boxSizing: 'border-box',
+          // The closing line sits at the bottom of the page even when the questions are short.
+          display: 'flex',
+          flexDirection: 'column',
         }}
       >
         {/* Zones keep their physical place (right, center, left) on Arabic and English papers alike. */}
@@ -257,7 +260,10 @@ export function ExamPaper({doc, id, digits = 'arab'}: {doc: ExamDocument; id?: s
           </section>
         ))}
         {h.closing && (
-          <p className="exam-cut" style={{textAlign: 'center', fontWeight: 700, marginTop: 24, whiteSpace: 'pre-line'}}>
+          <p
+            className="exam-cut exam-end"
+            style={{textAlign: 'center', fontWeight: 700, marginTop: 'auto', paddingTop: 24, whiteSpace: 'pre-line'}}
+          >
             {h.closing}
           </p>
         )}

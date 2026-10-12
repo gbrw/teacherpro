@@ -114,3 +114,8 @@ test('five colour themes per mode apply at once and survive a reload', async ({p
     .click();
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'emerald');
 });
+test('the menu has no separate offline page', async ({page}, info) => {
+  await page.goto('/demo');
+  if (info.project.name === 'mobile') await page.getByRole('button', {name: 'فتح القائمة', exact: true}).click();
+  await expect(page.getByRole('link', {name: 'العمل دون إنترنت'})).toHaveCount(0);
+});

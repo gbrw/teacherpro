@@ -419,7 +419,7 @@ function ExamEditor({
       let blob: Blob;
       if (kind === 'pdf') {
         const {reportToPdf} = await import('@/lib/report-pdf');
-        blob = await reportToPdf(el, 'portrait', {margin: 0, cuts: '.exam-cut'});
+        blob = await reportToPdf(el, 'portrait', {margin: 0, cuts: '.exam-cut', footer: '.exam-end'});
       } else {
         const {toBlob} = await import('html-to-image');
         blob = (await toBlob(el, {pixelRatio: 2, backgroundColor: '#ffffff'}))!;

@@ -148,3 +148,14 @@ test('question numbers with a chosen ending, digit system and an attached pictur
   await showPreview(page);
   await expect(paper).toContainText('السؤال الأول:-');
 });
+test('the closing line of the exam paper sits at the bottom of the page', async ({page}) => {
+  await page.getByRole('button', {name: 'امتحان جديد'}).click();
+  await showPreview(page);
+  const paper = page.getByRole('region', {name: 'معاينة الورقة'}).locator('.exam-paper');
+  const end = paper.locator('.exam-end');
+  await expect(end).toBeVisible();
+  const p = (await paper.boundingBox())!,
+    e = (await end.boundingBox())!;
+  // Within the bottom padding of the page (the paper may be scaled down on phones).
+  expect((p.y + p.height - (e.y + e.height)) / p.height).toBeLessThan(0.12);
+});

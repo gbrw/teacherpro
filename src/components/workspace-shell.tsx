@@ -13,7 +13,6 @@ import {
   CreditCard,
   Settings,
   ArrowUpFromLine,
-  WifiOff,
   ShieldCheck,
   MoreHorizontal,
   X,
@@ -291,14 +290,6 @@ export function WorkspaceShell({
             </div>
           ))}
           <div className="space-y-0.5 border-t border-white/10 pt-4">
-            <a
-              href="/offline-shell.html"
-              onClick={() => setOpen(false)}
-              className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm text-white/70 hover:bg-white/10 hover:text-white"
-            >
-              <WifiOff className="size-5" />
-              {ar.offlineTitle}
-            </a>
             {demo && (
               <Link
                 href="/demo/admin"

@@ -416,3 +416,17 @@ dialog:modal {
     font-size: 16px !important;
   }
 }
+/* Laying a report out at paper width for a moment (see footerForPrint): same box as the printed page. */
+.print-measure {
+  padding: 0 !important;
+  border: 0 !important;
+}
+/* Footer spacers only matter on paper. */
+@media screen {
+  #report-print .footer-spacer {
+    display: none;
+  }
+}
+.pdf-render #report-print .footer-spacer {
+  display: block;
+}

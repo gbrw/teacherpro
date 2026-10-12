@@ -25,6 +25,7 @@ const demoPreferences = z
     fullName: z.string().trim().min(2).max(100),
     name: z.string().trim().min(2).max(100),
     schoolName: z.string().trim().min(2).max(100),
+    principalName: z.string().trim().max(100).optional(),
     passingScore: z.number().min(0).max(100),
     secondRoundMaxSubjects: z.int().min(0).max(20).optional(),
   })
@@ -58,6 +59,7 @@ export function SettingsManager(props: {initial: SettingsSnapshot; email?: strin
             ...initial.workspace,
             name: p.name,
             schoolName: p.schoolName,
+            principalName: p.principalName ?? initial.workspace.principalName,
             passingScore: p.passingScore,
             secondRoundMaxSubjects: p.secondRoundMaxSubjects ?? initial.workspace.secondRoundMaxSubjects,
           },
@@ -73,6 +75,7 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
   const [state, setState] = useState(initial),
     [fullName, setFullName] = useState(initial.profile.fullName),
     [school, setSchool] = useState(initial.workspace.schoolName),
+    [principal, setPrincipal] = useState(initial.workspace.principalName ?? ''),
     [score, setScore] = useState(String(initial.workspace.passingScore)),
     [emailOpen, setEmailOpen] = useState(false),
     [newEmail, setNewEmail] = useState(''),
@@ -84,6 +87,7 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
     setState(s);
     setFullName(s.profile.fullName);
     setSchool(s.workspace.schoolName);
+    setPrincipal(s.workspace.principalName ?? '');
     setScore(String(s.workspace.passingScore));
   }
   async function save(action: 'profile.update' | 'workspace.update') {
@@ -105,6 +109,7 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
             schoolName: school.trim(),
             passingScore: Number(score),
             secondRoundMaxSubjects: 0,
+            principalName: principal.trim(),
           };
     if (
       pending.current &&
@@ -124,6 +129,7 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
               fullName: next.profile.fullName,
               name: next.workspace.name,
               schoolName: next.workspace.schoolName,
+              principalName: next.workspace.principalName,
               passingScore: next.workspace.passingScore,
               secondRoundMaxSubjects: next.workspace.secondRoundMaxSubjects,
             })
@@ -350,6 +356,18 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
               </label>
             </div>
             <p className="text-xs leading-6 text-muted-foreground">{ar.settingsPage.passingHint}</p>
+            <label className="field">
+              <span>{ar.settingsPage.principalName}</span>
+              <input
+                className={inputClass}
+                maxLength={100}
+                autoComplete="off"
+                value={principal}
+                disabled={busy || !state.workspace.editable}
+                onChange={e => setPrincipal(e.target.value)}
+              />
+              <small className="text-xs text-muted-foreground">{ar.settingsPage.principalHint}</small>
+            </label>
             {!state.workspace.editable && (
               <p className="rounded-xl bg-amber-500/10 p-3 text-sm">{ar.settingsPage.readOnly}</p>
             )}

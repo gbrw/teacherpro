@@ -327,24 +327,27 @@ function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing
           ))}
         </div>
       )}
-      {show('signatures') && (
-        <div className="report-signatures mt-8 grid grid-cols-2 gap-8 border-t border-border pt-5 text-sm">
-          <p>
-            {ar.reportTeacher}: {doc.teacher || '________________'}
-          </p>
-          <p>
-            {ar.reportSignature}: {doc.signature || '________________'}
-          </p>
-        </div>
-      )}
-      {show('footer') && doc.footer && <p className="mt-6 whitespace-pre-wrap text-center text-sm">{doc.footer}</p>}
-      {show('footer') && (
-        <Zones
-          zones={doc.style?.footerZones}
-          className="report-foot mt-8 break-inside-avoid"
-          label={ar.reportFooterZones}
-        />
-      )}
+      {/* Signatures and footer stay together at the bottom of the (last) page; see fitFooterToPage. */}
+      <div className="report-end">
+        {show('signatures') && (
+          <div className="report-signatures mt-8 grid grid-cols-2 gap-8 border-t border-border pt-5 text-sm">
+            <p>
+              {ar.reportTeacher}: {doc.teacher || '________________'}
+            </p>
+            <p>
+              {ar.reportSignature}: {doc.signature || '________________'}
+            </p>
+          </div>
+        )}
+        {show('footer') && doc.footer && <p className="mt-6 whitespace-pre-wrap text-center text-sm">{doc.footer}</p>}
+        {show('footer') && (
+          <Zones
+            zones={doc.style?.footerZones}
+            className="report-foot mt-8 break-inside-avoid"
+            label={ar.reportFooterZones}
+          />
+        )}
+      </div>
     </section>
   );
 }
@@ -376,12 +379,22 @@ export function ReportsManager(props: ComponentProps<typeof ReportsWorkspace>) {
         {ar.reportPreview}…
       </p>
     );
-  return <ReportsWorkspace {...props} initialTemplates={readDemoTemplates()} />;
+  return <ReportsWorkspace {...props} initialTemplates={readDemoTemplates()} principal={readDemoPrincipal()} />;
+}
+// The local demo keeps its settings (and the principal's name) in this browser.
+function readDemoPrincipal() {
+  try {
+    const v = JSON.parse(localStorage.getItem('teacherpro-demo-settings') ?? 'null')?.principalName;
+    return typeof v === 'string' ? v : '';
+  } catch {
+    return '';
+  }
 }
 function ReportsWorkspace({
   initial,
   demo = false,
   teacher = '',
+  principal = '',
   generatedAt,
   initialEntitlements,
   initialTemplates,
@@ -389,6 +402,8 @@ function ReportsWorkspace({
   initial: ReportSnapshot;
   demo?: boolean;
   teacher?: string;
+  // The principal named in settings signs every report unless a saved template says otherwise.
+  principal?: string;
   generatedAt: string;
   initialEntitlements?: Entitlements;
   initialTemplates?: ReportTemplates;
@@ -407,7 +422,7 @@ function ReportsWorkspace({
           header: t.header,
           footer: t.footer,
           teacher: t.teacher,
-          signature: t.signature,
+          signature: t.signature || principal,
           orientation: t.orientation,
           includeInactive: t.includeInactive,
           absenceLimit: t.absenceLimit,
@@ -416,7 +431,7 @@ function ReportsWorkspace({
           header: fallback?.header ?? '',
           footer: fallback?.footer ?? '',
           teacher: fallback?.teacher ?? defaultTeacher,
-          signature: fallback?.signature ?? '',
+          signature: fallback?.signature || principal,
           orientation: fallback?.orientation ?? ('landscape' as const),
           includeInactive: fallback?.includeInactive ?? false,
           absenceLimit: fallback?.absenceLimit ?? null,
@@ -631,6 +646,7 @@ function ReportsWorkspace({
         await documentFontsReady();
         await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
         // Phones only allow printing during the tap itself. If preparing took longer, ask for one more tap.
+        await footerForPrint(document.orientation);
         if (tapStillActive()) window.print();
         else setPrintReady(true);
       }
@@ -999,7 +1015,7 @@ function ReportsWorkspace({
             className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm text-white"
             onClick={() => {
               setPrintReady(false);
-              window.print();
+              void footerForPrint(doc?.orientation ?? 'landscape').then(() => window.print());
             }}
           >
             <Printer className="size-4" />
@@ -1072,6 +1088,25 @@ async function deliverPdf(file: File) {
   a.download = file.name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+// The printed page: the report is laid out at A4 width for a moment so the footer can be placed at the bottom of the
+// last page (spacers are removed after printing). A small reserve keeps a slightly taller print layout on one page.
+async function footerForPrint(orientation: 'portrait' | 'landscape') {
+  const el = window.document.getElementById('report-print');
+  if (!el) return;
+  const {fitFooterToPage} = await import('@/lib/report-pdf');
+  el.querySelectorAll('.footer-spacer').forEach(e => e.remove());
+  const mm = 96 / 25.4,
+    [width, height] = orientation === 'portrait' ? [186, 273] : [273, 186];
+  const previous = el.style.width;
+  el.classList.add('print-measure');
+  el.style.width = `${width}mm`;
+  fitFooterToPage(el, (height - 12) * mm, 'tr, h2, h3, p, dl, .report-metadata, .report-signatures', '.report-end');
+  el.style.width = previous;
+  el.classList.remove('print-measure');
+  window.addEventListener('afterprint', () => el.querySelectorAll('.footer-spacer').forEach(e => e.remove()), {
+    once: true,
+  });
 }
 // navigator.userActivation tells whether the original tap still allows window.print(); unknown means "ask again".
 function tapStillActive() {

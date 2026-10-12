@@ -5,12 +5,51 @@ const PAGE = {portrait: {w: 794, h: 1123}, landscape: {w: 1123, h: 794}}; // A4 
 const MARGIN = 40; // ≈ 10.5 mm
 const MAX_PIXELS = 14_000_000; // stay below the iOS canvas limit
 
+// Puts a footer (signatures, the exam's closing line) at the bottom of the last page, even when the page is mostly
+// empty: blank space is inserted before it. When the footer no longer fits on the last page, it moves to the bottom of
+// a new one. Returns the inserted spacers so a caller can remove them again.
+export function fitFooterToPage(root: HTMLElement, contentHeight: number, cuts: string, footer: string): HTMLElement[] {
+  const end = root.querySelector<HTMLElement>(footer);
+  if (!end?.parentElement) return [];
+  const top = root.getBoundingClientRect().top;
+  const total = root.scrollHeight;
+  const footStart = end.getBoundingClientRect().top - top;
+  const footHeight = total - footStart;
+  if (footHeight >= contentHeight) return [];
+  const breaks = [...root.querySelectorAll(cuts)]
+    .map(el => Math.ceil(el.getBoundingClientRect().bottom - top))
+    .filter(y => y > 0 && y <= footStart)
+    .sort((a, b) => a - b);
+  // Where the last page starts, using the same rule as the page slicing below.
+  let start = 0;
+  while (footStart - start > contentHeight) {
+    const limit = start + contentHeight;
+    start = breaks.filter(y => y > start + 40 && y <= limit).at(-1) ?? limit;
+  }
+  const room = contentHeight - (footStart - start);
+  const spacer = (height: number) => {
+    const el = document.createElement('div');
+    el.className = 'footer-spacer';
+    el.setAttribute('aria-hidden', 'true');
+    el.style.height = `${Math.max(0, Math.floor(height))}px`;
+    end.parentElement!.insertBefore(el, end);
+    return el;
+  };
+  // A few pixels of tolerance: a page that is already exactly full (an exam sheet) must not gain an empty page.
+  if (room + 3 >= footHeight) return [spacer(room - footHeight - 2)];
+  const fill = spacer(room);
+  const next = spacer(contentHeight - footHeight - 2);
+  next.style.breakBefore = 'page';
+  return [fill, next];
+}
+
+const CUTS = 'tr, h2, h3, p, dl, .report-metadata, .report-signatures';
 // Reports use the default margin and break below rows and blocks. A source that already draws its own page (an exam
 // paper) passes margin 0 and its own break points.
 export async function reportToPdf(
   source: HTMLElement,
   orientation: 'portrait' | 'landscape',
-  options: {margin?: number; cuts?: string} = {}
+  options: {margin?: number; cuts?: string; footer?: string} = {}
 ): Promise<Blob> {
   const {toCanvas} = await import('html-to-image');
   const page = PAGE[orientation];
@@ -26,10 +65,11 @@ export async function reportToPdf(
   document.body.appendChild(host);
   try {
     await document.fonts.ready;
+    fitFooterToPage(host, contentHeight, options.cuts ?? CUTS, options.footer ?? '.report-end');
     const top = host.getBoundingClientRect().top;
     const height = Math.ceil(host.scrollHeight);
     // Page breaks fall below whole rows and blocks, never through the middle of a line.
-    const cuts = [...host.querySelectorAll(options.cuts ?? 'tr, h2, h3, p, dl, .report-metadata, .report-signatures')]
+    const cuts = [...host.querySelectorAll(`${options.cuts ?? CUTS}, .footer-spacer`)]
       .map(el => Math.ceil(el.getBoundingClientRect().bottom - top))
       .filter(y => y > 0 && y <= height)
       .sort((a, b) => a - b);

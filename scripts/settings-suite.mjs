@@ -98,8 +98,34 @@ export async function settingsSuite(db) {
       (await db.query('SELECT private.academic_snapshot($1) s', [wa])).rows[0].s.workspace.secondRoundMaxSubjects,
       2
     );
+    // The principal's name is saved with the school (it signs the reports); omitting it keeps the saved one.
+    assert.equal(changed.workspace.principalName, '');
+    await mutate({
+      ...cmd,
+      operationId: randomUUID(),
+      workspaceVersion: changed.workspace.version,
+      principalName: ' أ. علي حسين ',
+    });
+    changed = await snap(wa);
+    assert.equal(changed.workspace.principalName, 'أ. علي حسين');
+    await mutate({...cmd, operationId: randomUUID(), workspaceVersion: changed.workspace.version});
+    changed = await snap(wa);
+    assert.equal(changed.workspace.principalName, 'أ. علي حسين');
+    await reject(
+      'SELECT private.settings_mutate($1::jsonb)',
+      [
+        JSON.stringify({
+          ...cmd,
+          operationId: randomUUID(),
+          workspaceVersion: changed.workspace.version,
+          principalName: 'x'.repeat(101),
+        }),
+      ],
+      /INVALID_INPUT/
+    );
     assert.equal(changed.workspace.name, cmd.name);
-    assert.equal(changed.workspace.version, s.workspace.version + 1);
+    // The first save and the two principal-name saves each advance the version once.
+    assert.equal(changed.workspace.version, s.workspace.version + 3);
     assert.deepEqual((await db.query('SELECT policy FROM grade_books WHERE workspace_id=$1', [wa])).rows, policies);
     pass('workspace defaults change without altering existing grade policies');
     await mutate(cmd);

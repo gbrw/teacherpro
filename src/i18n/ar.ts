@@ -824,6 +824,16 @@ export const ar = {
       'الحذف نهائي: تُمحى أسماء الطلاب ودرجاتهم وحضورهم. نزّل نسخة من بياناتك من صفحة الاشتراك قبل الطلب. يصل الطلب عبر واتساب ويُنفَّذ بعد التحقق من هويتك.',
     deleteRequest: 'طلب الحذف عبر واتساب',
   },
+  studentsShort: (n: number) => `${n} طالب`,
+  overviewTitle: 'إحصائيات عامة',
+  weekAttendanceRate: 'نسبة الحضور هذا الأسبوع',
+  weekAttendanceHint: (n: number) => `من ${n} تسجيل حضور`,
+  noAttendanceThisWeek: 'لم يُسجَّل حضور هذا الأسبوع بعد',
+  weekAbsences: 'الغيابات هذا الأسبوع',
+  thisWeek: 'من الأحد إلى اليوم',
+  gradesEntered: 'درجات مُدخلة',
+  savedExams: 'أوراق امتحانية محفوظة',
+  examsHint: 'من مصمّم الأسئلة',
   rollover: {
     title: 'بدء سنة دراسية جديدة',
     intro: (year: string) =>

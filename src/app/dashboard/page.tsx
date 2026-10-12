@@ -38,6 +38,9 @@ export default async function Dashboard({searchParams}: {searchParams: Promise<{
           sectionCount: ws.section_count,
           subjectCount: ws.subject_count,
           classes: ws.classes,
+          weekAttendance: ws.week_attendance,
+          gradesEntered: ws.grades_entered,
+          examCount: ws.exam_count,
         }}
       />
     </WorkspaceShell>

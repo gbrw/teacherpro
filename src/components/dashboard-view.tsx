@@ -1,5 +1,16 @@
 import Link from 'next/link';
-import {AlertTriangle, CalendarCheck, ClipboardList, FileText, ShieldCheck, UserPlus, Users} from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarCheck,
+  CalendarX,
+  ClipboardList,
+  FilePen,
+  FileText,
+  PenLine,
+  ShieldCheck,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import {ar} from '@/i18n/ar';
 import {numberLocale} from '@/lib/digits';
 import {getDigits} from '@/server/digits';
@@ -17,7 +28,10 @@ export type DashboardData = {
   classCount: number;
   sectionCount: number;
   subjectCount: number;
-  classes: {id: string; name: string; sections: string[]}[];
+  classes: {id: string; name: string; sections: string[]; students: number}[];
+  weekAttendance: {total: number; present: number; absent: number};
+  gradesEntered: number;
+  examCount: number;
 };
 
 // Home: the four daily tasks first, then a compact summary. Subscription only appears when it needs attention.
@@ -195,7 +209,7 @@ export async function DashboardView({
                     <div className="min-w-0">
                       <p className="font-semibold">{c.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {ar.sections}: {c.sections.join('، ') || '—'}
+                        {ar.studentsShort(c.students)} · {ar.sections}: {c.sections.join('، ') || '—'}
                       </p>
                     </div>
                     <div className="flex gap-2">
@@ -215,6 +229,40 @@ export async function DashboardView({
             )}
           </StageGroups>
         )}
+      </section>
+      <section aria-labelledby="overview-title" className="space-y-3">
+        <h2 id="overview-title" className="font-bold">
+          {ar.overviewTitle}
+        </h2>
+        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {(
+            [
+              [
+                ar.weekAttendanceRate,
+                data.weekAttendance.total
+                  ? `${Math.round((data.weekAttendance.present / data.weekAttendance.total) * 100)}%`
+                  : '—',
+                CalendarCheck,
+                'text-emerald-600 dark:text-emerald-400',
+                data.weekAttendance.total ? ar.weekAttendanceHint(data.weekAttendance.total) : ar.noAttendanceThisWeek,
+              ],
+              [ar.weekAbsences, data.weekAttendance.absent, CalendarX, 'text-red-600 dark:text-red-400', ar.thisWeek],
+              [ar.gradesEntered, data.gradesEntered, PenLine, 'text-primary', data.yearName ?? ''],
+              [ar.savedExams, data.examCount, FilePen, 'text-violet-600 dark:text-violet-400', ar.examsHint],
+            ] as const
+          ).map(([label, value, Icon, tone, hint]) => (
+            <div key={label} className="panel p-4">
+              <Icon className={`size-5 ${tone}`} />
+              <dd className="mt-2 text-2xl font-bold">{typeof value === 'number' ? num.format(value) : value}</dd>
+              <dt className="text-sm">{label}</dt>
+              {hint && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  <bdi>{hint}</bdi>
+                </p>
+              )}
+            </div>
+          ))}
+        </dl>
       </section>
       {!expired && !endingSoon && (
         <p className="text-center text-xs text-muted-foreground">

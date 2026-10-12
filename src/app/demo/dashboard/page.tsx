@@ -33,7 +33,11 @@ export default async function DemoDashboard() {
             id: c.id,
             name: c.name,
             sections: a.sections.filter(x => x.classId === c.id && !x.archived).map(x => x.name),
+            students: s.enrollments.filter(e => e.classId === c.id && e.status === 'active').length,
           })),
+          weekAttendance: {total: 40, present: 36, absent: 4},
+          gradesEntered: 64,
+          examCount: 2,
         }}
       />
     </WorkspaceShell>

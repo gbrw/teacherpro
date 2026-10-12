@@ -3,7 +3,7 @@ import {ClassOptions} from './class-options';
 import {convertDigits, useDigits} from './digits-provider';
 import {requireReportFeatures, type Entitlements} from '@/domain/billing';
 import {useState, useSyncExternalStore, type ComponentProps, type CSSProperties} from 'react';
-import {Download, FileDown, Printer, RefreshCw, BarChart3} from 'lucide-react';
+import {Download, FileDown, Printer, BarChart3} from 'lucide-react';
 import {
   buildReport,
   displayReportCell,
@@ -440,6 +440,7 @@ function ReportsWorkspace({
     [busy, setBusy] = useState(false),
     [printDoc, setPrintDoc] = useState<ReportDocument | null>(null),
     [printReady, setPrintReady] = useState(false),
+    [studentQuery, setStudentQuery] = useState(''),
     [pdfFile, setPdfFile] = useState<File | null>(null);
   // Cells typed over on the sheet; they apply to this printout or file only and reset when the report changes.
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -464,6 +465,22 @@ function ReportsWorkspace({
         (!options.sectionId || e.sectionId === options.sectionId)
     )
   );
+  const chosenStudent = state.grades.roster.students.find(st => st.id === options.studentId) ?? null;
+  const needle = studentQuery.trim().toLocaleLowerCase();
+  const matches = needle
+    ? students
+        .filter(st => st.name.toLocaleLowerCase().includes(needle) || st.code.toLocaleLowerCase().includes(needle))
+        .slice(0, 8)
+        .map(st => {
+          const e = state.grades.roster.enrollments.find(x => x.studentId === st.id && x.yearId === options.yearId);
+          const place = e
+            ? [a.classes.find(c => c.id === e.classId)?.name, a.sections.find(x => x.id === e.sectionId)?.name]
+                .filter(Boolean)
+                .join(' · ')
+            : '';
+          return {...st, place};
+        })
+    : [];
   let base: ReportDocument | null = null,
     doc: ReportDocument | null = null;
   try {
@@ -678,43 +695,51 @@ function ReportsWorkspace({
         <p className="mt-2 text-sm leading-7 text-muted-foreground">{ar.reportsDescription}</p>
         {demo && <p className="mt-2 text-xs text-muted-foreground">{ar.reportDemoHint}</p>}
       </div>
-      <div className="report-controls panel grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
-        <label className="field">
-          <span>{ar.reportType}</span>
-          <select
-            className={field}
-            value={options.kind}
-            onChange={e => {
-              const kind = e.target.value as ReportOptions['kind'];
-              // Each report kind opens with its own saved customization.
-              setLayout(templates[kind]?.layout ?? defaultReportLayout);
-              setSaveState('idle');
-              update({
-                ...templateOptions(templates[kind], options),
-                kind,
-                bookId: ['attendance', 'monthly', 'year', 'student', 'results'].includes(kind) ? null : options.bookId,
-                studentId: kind === 'student' ? (students[0]?.id ?? null) : options.studentId,
-              });
-            }}
-          >
-            {reportKinds.map(k => (
-              <option
+      <section className="report-controls space-y-3" aria-labelledby="report-kind-title">
+        <h2 id="report-kind-title" className="font-bold">
+          {ar.reportPick}
+        </h2>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="radiogroup" aria-label={ar.reportType}>
+          {reportKinds.map(k => {
+            const locked =
+              !demo &&
+              (['student', 'monthly', 'results', 'year', 'official'].includes(k)
+                ? !entitlements?.features.advanced_reports
+                : k === 'passFail'
+                  ? !entitlements?.features.advanced_analytics
+                  : false);
+            const selected = options.kind === k;
+            return (
+              <button
                 key={k}
-                value={k}
-                disabled={
-                  !demo &&
-                  (['student', 'monthly', 'results', 'year', 'official'].includes(k)
-                    ? !entitlements?.features.advanced_reports
-                    : k === 'passFail'
-                      ? !entitlements?.features.advanced_analytics
-                      : false)
-                }
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                disabled={locked}
+                onClick={() => {
+                  // Each report kind opens with its own saved customization.
+                  setLayout(templates[k]?.layout ?? defaultReportLayout);
+                  setSaveState('idle');
+                  update({
+                    ...templateOptions(templates[k], options),
+                    kind: k,
+                    bookId: ['attendance', 'monthly', 'year', 'student', 'results'].includes(k) ? null : options.bookId,
+                    studentId: k === 'student' ? null : options.studentId,
+                  });
+                  setStudentQuery('');
+                }}
+                className={`rounded-2xl border p-3 text-right transition disabled:opacity-50 ${selected ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-border bg-card hover:bg-muted'}`}
               >
-                {reportNames[k]}
-              </option>
-            ))}
-          </select>
-        </label>
+                <b className="block text-sm">{reportNames[k]}</b>
+                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                  {locked ? ar.reportLocked : ar.reportKindHints[k]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      <div className="report-controls panel grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
         <label className="field">
           <span>{ar.years}</span>
           <select className={field} value={options.yearId} onChange={e => setYear(e.target.value)}>
@@ -725,161 +750,223 @@ function ReportsWorkspace({
             ))}
           </select>
         </label>
-        <label className="field">
-          <span>{ar.sourceClass}</span>
-          <select className={field} value={options.classId ?? ''} onChange={e => setClass(e.target.value)}>
-            <option value="">{ar.reportAllClasses}</option>
-            <ClassOptions classes={classes} label={c => `${c.name}${c.archived ? ' (مؤرشف)' : ''}`} />
-          </select>
-        </label>
-        <label className="field">
-          <span>{ar.sourceSection}</span>
-          <select
-            className={field}
-            value={options.sectionId ?? ''}
-            onChange={e => update({sectionId: e.target.value || null, studentId: null})}
-          >
-            <option value="">{ar.reportAllSections}</option>
-            {sections.map(s => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>{ar.reportBook}</span>
-          <select
-            className={field}
-            value={options.bookId ?? ''}
-            onChange={e => update({bookId: e.target.value || null})}
-          >
-            <option value="">{ar.reportAllSubjects}</option>
-            {books.map(b => (
-              <option key={b.id} value={b.id}>
-                {a.subjects.find(s => s.id === b.subjectId)?.name} · {a.classes.find(c => c.id === b.classId)?.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {options.kind === 'student' && (
+        {options.kind === 'student' ? (
+          <div className="field sm:col-span-1 lg:col-span-3">
+            <label htmlFor="report-student-search">{ar.reportStudentSearch}</label>
+            <input
+              id="report-student-search"
+              className={field}
+              type="search"
+              autoComplete="off"
+              placeholder={ar.reportStudentSearchHint}
+              value={studentQuery}
+              onChange={e => {
+                setStudentQuery(e.target.value);
+                if (options.studentId) update({studentId: null});
+              }}
+            />
+            {chosenStudent ? (
+              <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                <span className="rounded-full bg-primary/10 px-3 py-1 font-bold text-primary">
+                  {chosenStudent.name} · <bdi>{chosenStudent.code}</bdi>
+                </span>
+                <button
+                  type="button"
+                  className="text-xs text-muted-foreground underline"
+                  onClick={() => {
+                    update({studentId: null});
+                    setStudentQuery('');
+                  }}
+                >
+                  {ar.reportStudentChange}
+                </button>
+              </p>
+            ) : (
+              studentQuery.trim() && (
+                <ul
+                  className="mt-2 max-h-64 overflow-y-auto rounded-xl border border-border"
+                  aria-label={ar.reportStudentResults}
+                >
+                  {matches.length ? (
+                    matches.map(st => (
+                      <li key={st.id}>
+                        <button
+                          type="button"
+                          className="flex w-full items-center justify-between gap-2 border-b border-border px-3 py-2 text-right text-sm last:border-0 hover:bg-muted"
+                          onClick={() => {
+                            update({studentId: st.id});
+                            setStudentQuery(st.name);
+                          }}
+                        >
+                          <b>{st.name}</b>
+                          <span className="text-xs text-muted-foreground">
+                            <bdi>{st.code}</bdi>
+                            {st.place ? ` · ${st.place}` : ''}
+                          </span>
+                        </button>
+                      </li>
+                    ))
+                  ) : (
+                    <li className="px-3 py-2 text-sm text-muted-foreground">{ar.reportStudentNone}</li>
+                  )}
+                </ul>
+              )
+            )}
+          </div>
+        ) : (
+          <>
+            <label className="field">
+              <span>{ar.sourceClass}</span>
+              <select className={field} value={options.classId ?? ''} onChange={e => setClass(e.target.value)}>
+                <option value="">{ar.reportAllClasses}</option>
+                <ClassOptions classes={classes} label={c => `${c.name}${c.archived ? ' (مؤرشف)' : ''}`} />
+              </select>
+            </label>
+            <label className="field">
+              <span>{ar.sourceSection}</span>
+              <select
+                className={field}
+                value={options.sectionId ?? ''}
+                onChange={e => update({sectionId: e.target.value || null, studentId: null})}
+              >
+                <option value="">{ar.reportAllSections}</option>
+                {sections.map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {['grades', 'official', 'passFail'].includes(options.kind) && (
+              <label className="field">
+                <span>{ar.reportBook}</span>
+                <select
+                  className={field}
+                  value={options.bookId ?? ''}
+                  onChange={e => update({bookId: e.target.value || null})}
+                >
+                  <option value="">{ar.reportAllSubjects}</option>
+                  {books.map(b => (
+                    <option key={b.id} value={b.id}>
+                      {a.subjects.find(s => s.id === b.subjectId)?.name} ·{' '}
+                      {a.classes.find(c => c.id === b.classId)?.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {['attendance', 'monthly'].includes(options.kind) && (
+              <>
+                <label className="field">
+                  <span>{ar.periodFrom}</span>
+                  <input
+                    type="date"
+                    className={field}
+                    min={year.startsOn}
+                    max={year.endsOn}
+                    value={options.from}
+                    onChange={e => update({from: e.target.value})}
+                  />
+                </label>
+                <label className="field">
+                  <span>{ar.periodTo}</span>
+                  <input
+                    type="date"
+                    className={field}
+                    min={year.startsOn}
+                    max={year.endsOn}
+                    value={options.to}
+                    onChange={e => update({to: e.target.value})}
+                  />
+                </label>
+              </>
+            )}
+          </>
+        )}
+      </div>
+      <details className="report-controls panel p-5">
+        <summary className="cursor-pointer text-sm font-bold">{ar.reportPrintOptions}</summary>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <label className="field">
-            <span>{ar.reportStudent}</span>
+            <span>{ar.reportOrientation}</span>
             <select
               className={field}
-              value={options.studentId ?? ''}
-              onChange={e => update({studentId: e.target.value || null})}
+              value={options.orientation}
+              onChange={e => update({orientation: e.target.value as ReportOptions['orientation']})}
             >
-              <option value="">{ar.reportChooseStudent}</option>
-              {students.map(s => (
-                <option key={s.id} value={s.id}>
-                  {s.name} · {s.code}
-                </option>
-              ))}
+              <option value="portrait">{ar.reportPortrait}</option>
+              <option value="landscape">{ar.reportLandscape}</option>
             </select>
           </label>
-        )}
-        <label className="field">
-          <span>{ar.periodFrom}</span>
-          <input
-            type="date"
-            className={field}
-            min={year.startsOn}
-            max={year.endsOn}
-            value={options.from}
-            onChange={e => update({from: e.target.value})}
-          />
-        </label>
-        <label className="field">
-          <span>{ar.periodTo}</span>
-          <input
-            type="date"
-            className={field}
-            min={year.startsOn}
-            max={year.endsOn}
-            value={options.to}
-            onChange={e => update({to: e.target.value})}
-          />
-        </label>
-        <label className="field">
-          <span>{ar.reportOrientation}</span>
-          <select
-            className={field}
-            value={options.orientation}
-            onChange={e => update({orientation: e.target.value as ReportOptions['orientation']})}
-          >
-            <option value="portrait">{ar.reportPortrait}</option>
-            <option value="landscape">{ar.reportLandscape}</option>
-          </select>
-        </label>
-        <label className="field">
-          <span>{ar.reportHeader}</span>
-          <textarea
-            className={field + ' py-2'}
-            maxLength={300}
-            value={options.header}
-            onChange={e => update({header: e.target.value})}
-          />
-        </label>
-        <label className="field">
-          <span>{ar.reportFooter}</span>
-          <textarea
-            className={field + ' py-2'}
-            maxLength={300}
-            value={options.footer}
-            onChange={e => update({footer: e.target.value})}
-          />
-        </label>
-        <label className="field">
-          <span>{ar.reportTeacher}</span>
-          <input
-            className={field}
-            maxLength={100}
-            value={options.teacher}
-            onChange={e => update({teacher: e.target.value})}
-          />
-        </label>
-        <label className="field">
-          <span>{ar.reportSignature}</span>
-          <input
-            className={field}
-            maxLength={100}
-            value={options.signature}
-            onChange={e => update({signature: e.target.value})}
-          />
-        </label>
-        {['attendance', 'monthly', 'student', 'year'].includes(options.kind) && (
           <label className="field">
-            <span>{ar.reportAbsenceLimit}</span>
+            <span>{ar.reportTeacher}</span>
             <input
               className={field}
-              type="number"
-              min={1}
-              max={100}
-              step={1}
-              placeholder={ar.reportAbsenceLimitOff}
-              value={options.absenceLimit ?? ''}
-              onChange={e =>
-                update({
-                  absenceLimit:
-                    e.target.value === '' ? null : Math.min(100, Math.max(1, Math.trunc(Number(e.target.value)))),
-                })
-              }
+              maxLength={100}
+              value={options.teacher}
+              onChange={e => update({teacher: e.target.value})}
             />
           </label>
-        )}
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={options.includeInactive}
-            onChange={e => update({includeInactive: e.target.checked})}
-          />
-          {ar.reportIncludeInactive}
-        </label>
-      </div>
+          <label className="field">
+            <span>{ar.reportSignature}</span>
+            <input
+              className={field}
+              maxLength={100}
+              value={options.signature}
+              onChange={e => update({signature: e.target.value})}
+            />
+          </label>
+          <label className="field">
+            <span>{ar.reportHeader}</span>
+            <textarea
+              className={field + ' py-2'}
+              maxLength={300}
+              value={options.header}
+              onChange={e => update({header: e.target.value})}
+            />
+          </label>
+          <label className="field">
+            <span>{ar.reportFooter}</span>
+            <textarea
+              className={field + ' py-2'}
+              maxLength={300}
+              value={options.footer}
+              onChange={e => update({footer: e.target.value})}
+            />
+          </label>
+          {['attendance', 'monthly', 'student', 'year'].includes(options.kind) && (
+            <label className="field">
+              <span>{ar.reportAbsenceLimit}</span>
+              <input
+                className={field}
+                type="number"
+                min={1}
+                max={100}
+                step={1}
+                placeholder={ar.reportAbsenceLimitOff}
+                value={options.absenceLimit ?? ''}
+                onChange={e =>
+                  update({
+                    absenceLimit:
+                      e.target.value === '' ? null : Math.min(100, Math.max(1, Math.trunc(Number(e.target.value)))),
+                  })
+                }
+              />
+            </label>
+          )}
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={options.includeInactive}
+              onChange={e => update({includeInactive: e.target.checked})}
+            />
+            {ar.reportIncludeInactive}
+          </label>
+        </div>
+      </details>
       <div className="report-controls flex flex-wrap gap-3">
         <button
-          className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm text-white disabled:opacity-50"
+          className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm text-primary-foreground disabled:opacity-50"
           disabled={busy || !doc || (!demo && !entitlements?.features.export_pdf)}
           onClick={() => exportReport('pdf')}
         >
@@ -894,24 +981,13 @@ function ReportsWorkspace({
           <Printer className="size-4" />
           {ar.reportPrint}
         </button>
-        {(['xlsx', 'csv'] as const).map(format => (
-          <button
-            key={format}
-            className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm disabled:opacity-50"
-            disabled={busy || !doc || (!demo && !entitlements?.features.export_excel)}
-            onClick={() => exportReport(format)}
-          >
-            <Download className="size-4" />
-            {format === 'xlsx' ? ar.reportExcel : ar.reportCsv}
-          </button>
-        ))}
         <button
-          className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm"
-          disabled={busy}
-          onClick={refresh}
+          className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm disabled:opacity-50"
+          disabled={busy || !doc || (!demo && !entitlements?.features.export_excel)}
+          onClick={() => exportReport('xlsx')}
         >
-          <RefreshCw className="size-4" />
-          {ar.reportRefresh}
+          <Download className="size-4" />
+          {ar.reportExcel}
         </button>
       </div>
       {pdfFile && (
@@ -958,15 +1034,20 @@ function ReportsWorkspace({
         </p>
       )}
       {base && (
-        <ReportCustomizer
-          base={base}
-          layout={layout}
-          onChange={changeLayout}
-          status={saveState === 'saving' ? 'saving' : saveState === 'error' ? 'error' : dirty ? 'unsaved' : 'saved'}
-          onSave={() => saveTemplate(false)}
-          onReset={() => saveTemplate(true)}
-          canReset={!!saved || JSON.stringify(layout) !== JSON.stringify(defaultReportLayout)}
-        />
+        <details className="report-controls">
+          <summary className="cursor-pointer text-sm font-bold text-primary">{ar.reportCustomizeToggle}</summary>
+          <div className="mt-3">
+            <ReportCustomizer
+              base={base}
+              layout={layout}
+              onChange={changeLayout}
+              status={saveState === 'saving' ? 'saving' : saveState === 'error' ? 'error' : dirty ? 'unsaved' : 'saved'}
+              onSave={() => saveTemplate(false)}
+              onReset={() => saveTemplate(true)}
+              canReset={!!saved || JSON.stringify(layout) !== JSON.stringify(defaultReportLayout)}
+            />
+          </div>
+        </details>
       )}
       <p className="report-controls text-xs leading-6 text-muted-foreground">{ar.reportPrintHint}</p>
       {!doc ? (

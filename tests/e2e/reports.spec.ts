@@ -1,5 +1,24 @@
 import {test, expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
+import ExcelJS from 'exceljs';
+type Page = import('@playwright/test').Page;
+// Report kinds are cards; print options and the column customizer are folded away until opened.
+const kind = (page: Page, name: string) => page.getByRole('radio', {name: new RegExp(`^${name}`)}).click();
+const printOptions = (page: Page) => page.getByText('خيارات الطباعة (اختياري)').click();
+const customize = async (page: Page) => {
+  await page.getByText('تخصيص الأعمدة وشكل التقرير (اختياري)').click();
+  await page.getByText('تخصيص التقرير', {exact: true}).click();
+};
+// All text of the downloaded Excel file.
+async function excelText(page: Page) {
+  const wait = page.waitForEvent('download');
+  await page.getByRole('button', {name: 'تصدير Excel'}).click();
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await readFile((await (await wait).path())!));
+  const out: string[] = [];
+  wb.eachSheet(sheet => sheet.eachRow(row => row.eachCell(cell => out.push(String(cell.text ?? '')))));
+  return out.join('\n');
+}
 test.beforeEach(async ({page}) => {
   test.skip(process.env.ENABLE_LOCAL_DEMO === 'false', 'Local demo is opt-in.');
   await page.goto('/demo/reports');
@@ -10,40 +29,51 @@ test('grade preview, section filters, yearly and student reports preserve histor
   await expect(table).toContainText('غير مكتمل');
   await page.getByRole('combobox', {name: 'الشعبة المصدر', exact: true}).selectOption({label: 'ب'});
   await expect(table.locator('tbody tr')).toHaveCount(2);
-  await page.getByLabel('نوع التقرير').selectOption('student');
-  await page.getByRole('combobox', {name: 'الطالب', exact: true}).selectOption({label: 'زينب أحمد · ST-002'});
+  await kind(page, 'تقرير الطالب');
+  await page.getByLabel('ابحث عن الطالب').fill('زينب');
+  await page
+    .getByRole('list', {name: 'نتائج البحث'})
+    .getByRole('button', {name: /زينب أحمد/})
+    .click();
   await expect(page.getByRole('table', {name: 'نتائج المواد'})).toContainText('ناجح');
-  await page.getByLabel('نوع التقرير').selectOption('year');
+  await kind(page, 'ملخص السنة الدراسية');
   await expect(page.getByRole('table', {name: 'إحصائيات الصفوف والمواد'})).toBeVisible();
 });
 test('monthly attendance validates dates and includes unmarked without treating it as absence', async ({page}) => {
-  await page.getByLabel('نوع التقرير').selectOption('monthly');
-  await expect(page.getByRole('button', {name: 'تصدير CSV'})).toBeDisabled();
+  await kind(page, 'التقرير الشهري');
+  await expect(page.getByRole('button', {name: 'تصدير Excel'})).toBeDisabled();
   await page.getByLabel('من تاريخ', {exact: true}).fill('2026-10-01');
   await page.getByLabel('إلى تاريخ', {exact: true}).fill('2026-10-31');
   const table = page.getByRole('table', {name: 'ملخص حضور الطلاب'});
   await expect(table.locator('tbody tr')).toHaveCount(2);
   await expect(page.getByRole('meter', {name: 'نسبة الحضور'})).toHaveAttribute('aria-valuenow', '66.66666666666666');
 });
-test('CSV and Excel downloads use local demo data without API calls and protect custom text', async ({page}) => {
+test('Excel downloads use local demo data without API calls and keep formulas as text', async ({page}) => {
   let writes = 0;
   page.on('request', r => {
     if (r.url().includes('/api/reports')) writes++;
   });
+  await printOptions(page);
   await page.getByLabel('ترويسة مخصصة').fill('=1+1');
-  const csvWait = page.waitForEvent('download');
-  await page.getByRole('button', {name: 'تصدير CSV'}).click();
-  const csv = await csvWait;
-  expect(csv.suggestedFilename()).toBe('masar-report.csv');
-  const csvText = await readFile((await csv.path())!, 'utf8');
-  expect(csvText).toContain('"\'=1+1"');
-  expect(csvText).toContain('علي حسن');
-  const xlsxWait = page.waitForEvent('download');
-  await page.getByRole('button', {name: 'تصدير Excel'}).click();
-  expect((await xlsxWait).suggestedFilename()).toBe('masar-report.xlsx');
+  const text = await excelText(page);
+  expect(text).toContain('=1+1');
+  expect(text).toContain('علي حسن');
   expect(writes).toBe(0);
 });
+test('only the fields a report needs are shown', async ({page}) => {
+  await expect(page.getByLabel('من تاريخ', {exact: true})).toHaveCount(0);
+  await expect(page.getByLabel('المادة / سجل الدرجات')).toHaveCount(1);
+  await kind(page, 'تقرير الحضور');
+  await expect(page.getByLabel('من تاريخ', {exact: true})).toBeVisible();
+  await expect(page.getByLabel('المادة / سجل الدرجات')).toHaveCount(0);
+  await kind(page, 'تقرير الطالب');
+  await expect(page.getByLabel('ابحث عن الطالب')).toBeVisible();
+  await expect(page.getByLabel('من تاريخ', {exact: true})).toHaveCount(0);
+  await page.getByLabel('ابحث عن الطالب').fill('غير موجود');
+  await expect(page.getByText('لا يوجد طالب بهذا الاسم في هذه السنة.')).toBeVisible();
+});
 test('Arabic A4 print hides controls and retains custom metadata and signatures', async ({page}, info) => {
+  await printOptions(page);
   await page.getByLabel('ترويسة مخصصة').fill('مدرسة التجربة');
   await page.getByLabel('تذييل مخصص').fill('نسخة للمراجعة');
   await page.getByLabel('اسم الموقّع / المدير').fill('المدير التجريبي');
@@ -55,7 +85,7 @@ test('Arabic A4 print hides controls and retains custom metadata and signatures'
   await page.getByRole('button', {name: 'طباعة', exact: true}).click();
   await expect(page.locator('body')).toHaveAttribute('data-printed', 'true');
   await page.emulateMedia({media: 'print'});
-  await expect(page.getByLabel('نوع التقرير')).not.toBeVisible();
+  await expect(page.getByRole('radiogroup', {name: 'نوع التقرير'})).not.toBeVisible();
   await expect(page.getByRole('region', {name: 'معاينة التقرير'})).toContainText('المدير التجريبي');
   await expect(page.locator('#report-print')).toContainText('نسخة للمراجعة');
   const pdf = await page.pdf({
@@ -109,7 +139,7 @@ test('PDF download builds a real A4 file that works without the print dialog (in
 test('each report kind keeps its own saved customization: columns, order, width and sections', async ({page}) => {
   const table = page.getByRole('table', {name: 'كشف درجات الصف', exact: true});
   await expect(table.locator('thead th[scope=col]').first()).toHaveText('رمز الطالب');
-  await page.getByText('تخصيص التقرير').click();
+  await customize(page);
   await page.getByRole('checkbox', {name: 'حالة الالتحاق'}).uncheck();
   // Tap a column name: its settings open under the sheet (simple on phones).
   await page.getByRole('button', {name: 'إعدادات العمود: اسم الطالب'}).click();
@@ -144,26 +174,24 @@ test('each report kind keeps its own saved customization: columns, order, width 
   await page.getByRole('button', {name: 'حفظ التخصيص'}).click();
   await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible();
   // Another kind starts from its own (default) layout; coming back restores the saved one, also after a reload.
-  await page.getByLabel('نوع التقرير').selectOption('attendance');
+  await kind(page, 'تقرير الحضور');
   await expect(page.getByRole('heading', {name: 'تقرير الحضور'})).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', {name: 'كشف الصف الأول'})).toBeVisible();
   await expect(table.locator('thead th[scope=col]').first()).toHaveText('اسم الطالب');
   await expect(table.locator('thead th[scope=col]').first()).toHaveAttribute('style', /width: 32ch/);
   await expect(page.locator('#report-print .report-notes')).toHaveCount(0);
-  const csvWait = page.waitForEvent('download');
-  await page.getByRole('button', {name: 'تصدير CSV'}).click();
-  const csvText = await readFile((await (await csvWait).path())!, 'utf8');
-  expect(csvText).toContain('كشف الصف الأول');
-  expect(csvText).not.toContain('حالة الالتحاق');
-  await page.getByText('تخصيص التقرير').click();
+  const sheetText = await excelText(page);
+  expect(sheetText).toContain('كشف الصف الأول');
+  expect(sheetText).not.toContain('حالة الالتحاق');
+  await customize(page);
   await page.getByRole('button', {name: 'استعادة الافتراضي'}).click();
   await expect(table.locator('thead th[scope=col]').first()).toHaveText('رمز الطالب');
 });
 test('official sheet: header and footer zones, logo, row numbers, blank columns, pass-rate row and row height', async ({
   page,
 }) => {
-  await page.getByText('تخصيص التقرير').click();
+  await customize(page);
   await page.getByRole('button', {name: 'تطبيق نموذج سجل الدرجات الرسمي'}).click();
   const paper = page.locator('#report-print');
   const head = paper.getByLabel('ترويسة التقرير');
@@ -212,11 +240,9 @@ test('official sheet: header and footer zones, logo, row numbers, blank columns,
   await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible();
   await page.reload();
   await expect(page.locator('#report-print').getByLabel('ترويسة التقرير').locator('img')).toBeVisible();
-  const csvWait = page.waitForEvent('download');
-  await page.getByRole('button', {name: 'تصدير CSV'}).click();
-  const csvText = await readFile((await (await csvWait).path())!, 'utf8');
-  expect(csvText).toContain('جمهورية العراق');
-  expect(csvText).toContain('نسبة النجاح');
+  const sheetText = await excelText(page);
+  expect(sheetText).toContain('جمهورية العراق');
+  expect(sheetText).toContain('نسبة النجاح');
 });
 test('report sheet works like Excel: letters and row numbers on screen, editable cells and headings', async ({
   page,
@@ -234,10 +260,7 @@ test('report sheet works like Excel: letters and row numbers on screen, editable
   await expect(table.locator('tbody tr').first().locator('td').nth(1)).toHaveText('اسم معدّل للطباعة');
   await expect(table.locator('tbody tr').first().locator('td').nth(1)).toHaveClass(/cell-edited/);
   // Typed-over cells reach the files too, but never the saved data.
-  const csvWait = page.waitForEvent('download');
-  await page.getByRole('button', {name: 'تصدير CSV'}).click();
-  const csv = await readFile((await (await csvWait).path())!, 'utf8');
-  expect(csv).toContain('اسم معدّل للطباعة');
+  expect(await excelText(page)).toContain('اسم معدّل للطباعة');
   await page.getByRole('button', {name: /إلغاء تعديلات الخلايا/}).click();
   await expect(table.locator('tbody tr').first().locator('td').nth(1)).toHaveText(original!);
   // A heading typed over becomes the column's saved label.
@@ -247,7 +270,7 @@ test('report sheet works like Excel: letters and row numbers on screen, editable
   await page.keyboard.type('الاسم الكامل');
   await page.keyboard.press('Enter');
   await expect(table.locator('thead th[scope=col]').nth(1)).toHaveText('الاسم الكامل');
-  await page.getByText('تخصيص التقرير').click();
+  await customize(page);
   await page.getByRole('button', {name: 'حفظ التخصيص'}).click();
   await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible();
   await page.reload();

@@ -85,3 +85,28 @@ test('number system setting switches the platform between Hindi and Latin digits
   await page.goto('/demo/reports');
   await expect(page.getByRole('table', {name: 'كشف درجات الصف', exact: true}).locator('tbody')).toContainText('٨٠');
 });
+test('five colour themes per mode apply at once and survive a reload', async ({page}) => {
+  await page.goto('/demo/settings');
+  const light = page.getByRole('radiogroup', {name: 'ألوان الوضع الفاتح'});
+  const dark = page.getByRole('radiogroup', {name: 'ألوان الوضع الداكن'});
+  await expect(light.getByRole('radio')).toHaveCount(5);
+  await expect(dark.getByRole('radio')).toHaveCount(5);
+  await light.getByRole('radio', {name: 'زمردي'}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'emerald');
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
+  expect((await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
+  await dark.getByRole('radio', {name: 'عنبي'}).click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'grape');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'grape');
+  await expect(dark.getByRole('radio', {name: 'عنبي'})).toHaveAttribute('aria-checked', 'true');
+  // Back to light mode restores the light theme chosen before.
+  await page
+    .locator('section')
+    .filter({has: page.getByRole('heading', {name: 'العرض'})})
+    .getByRole('button', {name: 'تبديل المظهر'})
+    .first()
+    .click();
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'emerald');
+});

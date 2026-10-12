@@ -1,5 +1,13 @@
 'use client';
-import {useSyncExternalStore, useRef, useState, type FormEvent} from 'react';
+import {useEffect, useSyncExternalStore, useRef, useState, type FormEvent} from 'react';
+import {
+  applyAppearance,
+  darkPalettes,
+  lightPalettes,
+  paletteSwatch,
+  storedPalette,
+  type Palette as PaletteName,
+} from '@/lib/palette';
 import {Palette, School, UserRound} from 'lucide-react';
 import Link from 'next/link';
 import {ar} from '@/i18n/ar';
@@ -359,6 +367,7 @@ function SettingsContent({initial, email, demo = false}: {initial: SettingsSnaps
             <span className="text-sm">{ar.settingsPage.theme}</span>
             <ThemeToggle />
           </div>
+          <ThemePicker />
           <DigitsSetting />
         </section>
         {state.workspace.role === 'owner' && (
@@ -422,5 +431,58 @@ function DigitsSetting() {
         ))}
       </div>
     </fieldset>
+  );
+}
+// Five colour themes for each mode; picking one also switches to its mode.
+function ThemePicker() {
+  const [current, setCurrent] = useState<{dark: boolean; palette: PaletteName} | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const dark = document.documentElement.classList.contains('dark');
+      setCurrent({dark, palette: storedPalette(dark)});
+    };
+    read();
+    // The header toggle switches modes too; follow it.
+    const observer = new MutationObserver(read);
+    observer.observe(document.documentElement, {attributes: true, attributeFilter: ['class', 'data-palette']});
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div className="mt-6 space-y-4">
+      {(
+        [
+          [false, lightPalettes, ar.settingsPage.lightThemes],
+          [true, darkPalettes, ar.settingsPage.darkThemes],
+        ] as const
+      ).map(([dark, list, label]) => (
+        <fieldset key={label}>
+          <legend className="text-sm font-semibold">{label}</legend>
+          <div className="mt-2 flex flex-wrap gap-3" role="radiogroup" aria-label={label}>
+            {list.map(p => {
+              const [accent, base] = paletteSwatch[p];
+              const selected = current?.dark === dark && current.palette === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  aria-label={ar.settingsPage.palettes[p]}
+                  title={ar.settingsPage.palettes[p]}
+                  onClick={() => applyAppearance(dark, p)}
+                  className={`flex flex-col items-center gap-1 rounded-xl p-1.5 text-xs ${selected ? 'ring-2 ring-primary' : 'hover:bg-muted'}`}
+                >
+                  <span
+                    className="block size-10 rounded-full border border-border shadow-inner"
+                    style={{background: `linear-gradient(135deg, ${accent} 0 50%, ${base} 50% 100%)`}}
+                  />
+                  {ar.settingsPage.palettes[p]}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
+    </div>
   );
 }

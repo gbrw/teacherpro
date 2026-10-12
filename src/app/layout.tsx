@@ -12,6 +12,7 @@ import {headers} from 'next/headers';
 import {LocalAccountGuard} from '@/components/local-account-guard';
 import {DigitsProvider} from '@/components/digits-provider';
 import {getDigits} from '@/server/digits';
+import {appearanceScript} from '@/lib/palette';
 export const metadata: Metadata = {
   title: {default: 'مسار · نظام ذكي لإدارة ومتابعة الطلبة', template: '%s · مسار'},
   description: ar.tagline,
@@ -28,7 +29,7 @@ export default async function RootLayout({children}: {children: React.ReactNode}
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem('teacherpro-theme')==='dark')document.documentElement.classList.add('dark')}catch{}`,
+            __html: appearanceScript,
           }}
         />
       </head>

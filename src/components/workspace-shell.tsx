@@ -207,7 +207,7 @@ export function WorkspaceShell({
         className={
           compact
             ? `flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${active ? 'text-primary' : 'text-muted-foreground'}`
-            : `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${active ? 'bg-[#2563eb] text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'}`
+            : `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${active ? 'bg-[var(--sidebar-active)] text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'}`
         }
       >
         <item.icon className="size-5 shrink-0" />

@@ -2,6 +2,7 @@ import {z} from 'zod';
 import {AcademicError} from './academic';
 import {
   calculateSubjectResult,
+  gradeScale,
   studentOverall,
   type GradeSnapshot,
   type GradeBook,
@@ -181,6 +182,8 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     if (!overalls.has(e.id)) overalls.set(e.id, studentOverall(g, e));
     return overalls.get(e.id)!;
   };
+  // Primary one to three are marked out of 10.
+  const scaleOf = (classId: string) => gradeScale(a.classes.find(c => c.id === classId)?.name);
   const result = (b: GradeBook, eid: string): SubjectResult => {
     const e = selected.find(x => x.id === eid);
     const fromYear = e && overall(e).subjects.find(r => r.book?.id === b.id)?.result;
@@ -191,7 +194,9 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
         g.columns.filter(c => c.bookId === b.id),
         Object.fromEntries(
           g.cells.filter(c => c.bookId === b.id && c.enrollmentId === eid).map(c => [c.columnId, c.score])
-        )
+        ),
+        false,
+        scaleOf(b.classId)
       )
     );
   };
@@ -246,9 +251,9 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
         'اسم الطالب',
         'الشعبة',
         ...(full ? terms.map(c => graded(columnName(c), c.maxScore)) : []),
-        graded('السعي السنوي'),
+        graded('السعي السنوي', scaleOf(book.classId)),
         ...(full ? exam.map(c => graded(columnName(c), c.maxScore)) : []),
-        graded('الدرجة النهائية'),
+        graded('الدرجة النهائية', scaleOf(book.classId)),
         'النتيجة',
       ],
       rows: summary.rows.map(r => [
@@ -283,7 +288,7 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
       columns: [
         'اسم الطالب',
         'الشعبة',
-        ...subjects.map(n => graded(n)),
+        ...subjects.map(n => graded(n, scaleOf(cls.id))),
         'مواد الرسوب',
         'المعدل العام',
         'النتيجة العامة',
@@ -337,7 +342,12 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
       });
       tables.push({
         title: 'نتائج المواد',
-        columns: ['المادة', graded('السعي السنوي'), graded('الدرجة النهائية'), 'النتيجة'],
+        columns: [
+          'المادة',
+          graded('السعي السنوي', scaleOf(roster[0]?.classId ?? '')),
+          graded('الدرجة النهائية', scaleOf(roster[0]?.classId ?? '')),
+          'النتيجة',
+        ],
         rows: books.flatMap(b =>
           roster
             .filter(x => x.classId === b.classId)

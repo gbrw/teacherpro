@@ -279,6 +279,21 @@ export type SubjectResult = ReturnType<typeof calculateGrade> & {
 // Exemption (الإعفاء), when the school switches it on: annual work of 90 or more exempts the subject ("auto"); a
 // generally exempt student is exempt in every subject ("all"). The final grade of an exempt subject is the annual work.
 export const exemptSubjectScore = 90;
+// Iraqi primary classes one to three are marked out of 10; every other class out of 100. Results are worked out as
+// percentages (pass marks and exemption keep their usual meaning) and shown on the class scale.
+export const tenPointClass = (name: string) => /^(الأول|الاول|الثاني|الثالث)\s+(ال)?ابتدائي/.test(name.trim());
+export const gradeScale = (className?: string | null) => (className && tenPointClass(className) ? 10 : 100);
+const onScale = (v: number | null, scale: number) => (v === null || scale === 100 ? v : Math.round(v * scale) / 100);
+const scaled = (r: SubjectResult, scale: number): SubjectResult =>
+  scale === 100
+    ? r
+    : {
+        ...r,
+        annualAverage: onScale(r.annualAverage, scale),
+        finalGrade: onScale(r.finalGrade, scale),
+        secondRoundGrade: onScale(r.secondRoundGrade, scale),
+        effectiveGrade: onScale(r.effectiveGrade, scale),
+      };
 const exemptResult = (first: ReturnType<typeof calculateGrade>): SubjectResult => ({
   ...first,
   finalGrade: first.annualAverage,
@@ -293,7 +308,16 @@ export function calculateSubjectResult(
   policy: GradingPolicy,
   columns: GradeColumn[],
   scores: Record<string, number | null | undefined>,
-  exemption: false | 'auto' | 'all' = false
+  exemption: false | 'auto' | 'all' = false,
+  scale = 100
+): SubjectResult {
+  return scaled(subjectResult(policy, columns, scores, exemption), scale);
+}
+function subjectResult(
+  policy: GradingPolicy,
+  columns: GradeColumn[],
+  scores: Record<string, number | null | undefined>,
+  exemption: false | 'auto' | 'all'
 ): SubjectResult {
   const first = calculateGrade(policy, columns, scores);
   if (exemption && first.annualAverage !== null && (exemption === 'all' || first.annualAverage >= exemptSubjectScore))
@@ -352,6 +376,7 @@ export function studentOverall(
 ): StudentOverall {
   const cls = s.roster.academic.classes.find(c => c.id === enrollment.classId && c.yearId === enrollment.yearId);
   const exemption = s.roster.academic.workspace.exemptionEnabled ? ('auto' as const) : false;
+  const scale = gradeScale(cls?.name);
   const compute = (mode: false | 'auto' | 'all') =>
     (cls?.subjectIds ?? []).map(subjectId => {
       const book =
@@ -367,7 +392,8 @@ export function studentOverall(
                 .filter(c => c.bookId === book.id && c.enrollmentId === enrollment.id)
                 .map(c => [c.columnId, c.score])
             ),
-            mode
+            mode,
+            scale
           )
         : null;
       return {subjectId, book, result};
@@ -378,8 +404,8 @@ export function studentOverall(
     !!exemption &&
     annuals.length > 0 &&
     annuals.every(a => a !== null) &&
-    (annuals as number[]).reduce((a, b) => a + b, 0) / annuals.length >= 85 &&
-    Math.min(...(annuals as number[])) >= 75;
+    (annuals as number[]).reduce((a, b) => a + b, 0) / annuals.length >= (85 * scale) / 100 &&
+    Math.min(...(annuals as number[])) >= (75 * scale) / 100;
   if (generalExempt) subjects = compute('all');
   const results = subjects.map(r => r.result ?? {passed: null, secondRoundPassed: null});
   const grades = subjects.flatMap(r => (r.result?.effectiveGrade == null ? [] : [r.result.effectiveGrade]));

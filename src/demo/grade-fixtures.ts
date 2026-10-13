@@ -21,6 +21,25 @@ export function createDemoGrades(): GradeSnapshot {
       version: 1,
     }));
     columns.push(...group);
+    // Daily kinds for the dated daily sheet.
+    for (const [i, [name, kind]] of (
+      [
+        ['واجب يومي', 'homework'],
+        ['نشاط', 'activity'],
+        ['شفهي', 'oral'],
+      ] as const
+    ).entries())
+      columns.push({
+        id: `61000000-0000-4000-8000-${String(index * 10 + i + 1).padStart(12, '0')}`,
+        bookId: id,
+        name,
+        kind,
+        maxScore: 10,
+        enabled: true,
+        archived: false,
+        sortOrder: 4 + i,
+        version: 1,
+      });
     books.push({
       id,
       yearId: cls.yearId,

@@ -1,13 +1,15 @@
 'use client';
 import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {useSearchParams} from 'next/navigation';
-import {ClipboardList, Plus, X} from 'lucide-react';
+import {ClipboardList} from 'lucide-react';
+import {DatedSheet} from './dated-sheet';
 import {ar} from '@/i18n/ar';
 import {AcademicError} from '@/domain/academic';
 import {
   calculateSubjectResult,
   cellKey,
   gradeCommandSchema,
+  gradeScale,
   parseScore,
   studentOverall,
   type GradeColumn,
@@ -23,16 +25,13 @@ const termKinds: GradeColumn['kind'][] = ['first_term', 'mid_year', 'second_term
 const sheetOf = (c: GradeColumn): Sheet =>
   c.kind === 'monthly' ? 'monthly' : termKinds.includes(c.kind) ? 'term' : 'daily';
 const nameOf = (c: GradeColumn) => (c.name === c.kind ? ar.gradeKinds[c.kind] : c.name);
-// New grade books start with these follow-up columns next to the four term columns the server creates.
+// New grade books start with these daily kinds next to the four term columns the server creates; the monthly
+// sheet adds its column when it first opens.
 const starterColumns = [
   {name: 'واجب يومي', kind: 'homework' as const, maxScore: 10},
   {name: 'نشاط', kind: 'activity' as const, maxScore: 10},
   {name: 'شفهي', kind: 'oral' as const, maxScore: 10},
-  {name: 'الشهر الأول', kind: 'monthly' as const, maxScore: 100},
-  {name: 'الشهر الثاني', kind: 'monthly' as const, maxScore: 100},
-  {name: 'الشهر الثالث', kind: 'monthly' as const, maxScore: 100},
 ];
-const monthNames = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'];
 const errors: Record<string, string> = {
   YEAR_CLOSED: ar.yearGradeReadonly,
   SUBSCRIPTION_READ_ONLY: ar.readOnly,
@@ -85,6 +84,8 @@ export function GradeSheet({initial, demo = false}: {initial: GradeSnapshot; dem
   const year = ac.years.find(y => y.id === yearId);
   const book = s.books.find(b => b.yearId === yearId && b.classId === classId && b.subjectId === subjectId);
   const ws = ac.workspace;
+  // Primary one to three are marked out of 10.
+  const scale = gradeScale(cls?.name);
   const editable = year?.status === 'open' && ['active', 'trialing'].includes(ws.subscriptionStatus) && !!book;
   const allColumns = useMemo(
     () =>
@@ -212,33 +213,43 @@ export function GradeSheet({initial, demo = false}: {initial: GradeSnapshot; dem
       b => b.yearId === yearId && b.classId === classId && b.subjectId === subjectId
     );
     if (!created) return;
+    if (scale !== 100) await fitScale(created.id);
     for (const c of starterColumns) await run(() => send({action: 'column.create', bookId: created.id, ...c}));
   }
-  function uniqueName(base: string) {
-    const taken = new Set(s.columns.filter(c => c.bookId === book?.id).map(c => c.name));
-    if (!taken.has(base)) return base;
-    for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`)) return `${base} ${i}`;
-  }
-  async function addColumn() {
-    if (!book) return;
-    if (sheet === 'monthly') {
-      const n = columns.length;
-      const name = uniqueName(`الشهر ${monthNames[n] ?? n + 1}`);
-      await run(() => send({action: 'column.create', bookId: book.id, name, kind: 'monthly', maxScore: 100}));
-      return;
+  // Term and final-exam columns follow the class scale; a column is changed only while no grade in it is higher.
+  async function fitScale(bookId: string) {
+    const snap = latest.current;
+    for (const c of snap.columns.filter(x => x.bookId === bookId && !x.archived && termKinds.includes(x.kind))) {
+      if (c.maxScore === scale) continue;
+      if (snap.cells.some(v => v.columnId === c.id && v.score !== null && v.score > scale)) continue;
+      const current = latest.current.columns.find(x => x.id === c.id)!;
+      await run(() =>
+        send({
+          action: 'column.update',
+          targetId: current.id,
+          baseVersion: current.version,
+          name: current.name,
+          kind: current.kind,
+          maxScore: scale,
+          enabled: current.enabled,
+        })
+      );
     }
-    const typed = window.prompt(t.newColumnName, t.newColumnDefault);
-    if (!typed?.trim()) return;
-    await run(() =>
-      send({action: 'column.create', bookId: book.id, name: uniqueName(typed.trim()), kind: 'custom', maxScore: 10})
-    );
   }
-  async function removeColumn(c: GradeColumn) {
-    if (!window.confirm(t.removeConfirm(nameOf(c)))) return;
-    await run(() =>
-      send({action: 'column.archive', targetId: c.id, baseVersion: c.version, reason: 'حذف العمود من سجل الدرجات'})
-    );
-  }
+  // An existing book of a class marked out of 10 is brought to that scale once, when opened.
+  const fitted = useRef('');
+  useEffect(() => {
+    if (!book || !editable || scale === 100 || fitted.current === book.id) return;
+    fitted.current = book.id;
+    if (s.columns.some(c => c.bookId === book.id && !c.archived && termKinds.includes(c.kind) && c.maxScore !== scale))
+      void fitScale(book.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [book?.id, editable, scale]);
+  const columnAction = useCallback(
+    (raw: Record<string, unknown>) => run(() => send(raw)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [run, demo]
+  );
   // Excel-like keys: Enter / arrows move between cells.
   function move(e: React.KeyboardEvent<HTMLInputElement>, row: number, col: number) {
     const next =
@@ -402,14 +413,8 @@ export function GradeSheet({initial, demo = false}: {initial: GradeSnapshot; dem
                 </button>
               ))}
             </div>
-            {sheet !== 'term' && editable && (
-              <button className="btn-secondary gap-1" disabled={busy} onClick={addColumn}>
-                <Plus className="size-4" />
-                {sheet === 'monthly' ? t.addMonth : t.addColumn}
-              </button>
-            )}
           </div>
-          <p className="text-xs text-muted-foreground">{sheet === 'term' ? t.termHint : t.followHint}</p>
+          {sheet === 'term' && <p className="text-xs text-muted-foreground">{t.termHint}</p>}
           {notice && !error && (
             <p role="status" className="rounded-xl bg-sky-500/10 p-3 text-sm text-sky-800 dark:text-sky-200">
               {notice}
@@ -422,36 +427,40 @@ export function GradeSheet({initial, demo = false}: {initial: GradeSnapshot; dem
           )}
           {!roster.length ? (
             <p className="panel p-6 text-sm">{t.noStudents}</p>
+          ) : sheet !== 'term' ? (
+            year && (
+              <DatedSheet
+                key={`${book.id}:${sheet}`}
+                mode={sheet}
+                book={book}
+                columns={allColumns}
+                roster={roster}
+                year={year}
+                editable={editable}
+                demo={demo}
+                workspaceId={ws.id}
+                scale={scale}
+                onColumn={columnAction}
+              />
+            )
           ) : (
             <div className="panel overflow-hidden">
               <table className="w-full table-fixed border-collapse text-center text-sm" aria-label={t.title}>
                 <colgroup>
                   <col className="w-[30%] sm:w-[24%]" />
-                  {(sheet === 'term' ? [...termColumns, 'annual', finalExam, 'final', 'result'] : columns).map(
-                    (c, i) => (
-                      <col key={typeof c === 'string' ? c : (c?.id ?? i)} />
-                    )
-                  )}
+                  {[...termColumns, 'annual', finalExam, 'final', 'result'].map((c, i) => (
+                    <col key={typeof c === 'string' ? c : (c?.id ?? i)} />
+                  ))}
                 </colgroup>
                 <thead>
                   <tr className="bg-muted">
                     <th scope="col" className="border border-border px-2 py-2 text-right text-xs sm:text-sm">
                       {t.student}
                     </th>
-                    {(sheet === 'term' ? termColumns : columns).map(c => (
+                    {termColumns.map(c => (
                       <th key={c.id} scope="col" className="border border-border px-0.5 py-1.5 text-[11px] sm:text-xs">
                         <span className="block leading-4 break-words">{nameOf(c)}</span>
                         <span className="block font-normal text-muted-foreground">/{c.maxScore}</span>
-                        {sheet !== 'term' && editable && (
-                          <button
-                            className="mx-auto mt-0.5 grid size-6 place-items-center rounded text-muted-foreground hover:bg-red-500/10 hover:text-red-600"
-                            aria-label={t.remove(nameOf(c))}
-                            disabled={busy}
-                            onClick={() => removeColumn(c)}
-                          >
-                            <X className="size-3.5" />
-                          </button>
-                        )}
                       </th>
                     ))}
                     {sheet === 'term' && (
@@ -461,6 +470,7 @@ export function GradeSheet({initial, demo = false}: {initial: GradeSnapshot; dem
                           className="border border-border bg-primary/10 px-0.5 py-1.5 text-[11px] sm:text-xs"
                         >
                           {t.annual}
+                          <span className="block font-normal text-muted-foreground">/{scale}</span>
                         </th>
                         {finalExam && (
                           <th scope="col" className="border border-border px-0.5 py-1.5 text-[11px] sm:text-xs">
@@ -473,6 +483,7 @@ export function GradeSheet({initial, demo = false}: {initial: GradeSnapshot; dem
                           className="border border-border bg-primary/10 px-0.5 py-1.5 text-[11px] sm:text-xs"
                         >
                           {t.final}
+                          <span className="block font-normal text-muted-foreground">/{scale}</span>
                         </th>
                         <th
                           scope="col"
@@ -486,20 +497,7 @@ export function GradeSheet({initial, demo = false}: {initial: GradeSnapshot; dem
                 </thead>
                 <tbody>
                   {roster.map(({e, student}, rowIndex) => {
-                    if (sheet !== 'term')
-                      return (
-                        <tr key={e.id}>
-                          <th
-                            scope="row"
-                            className="truncate border border-border px-2 text-right text-xs font-semibold sm:text-sm"
-                            title={student.name}
-                          >
-                            {student.name}
-                          </th>
-                          {columns.map((c, colIndex) => cellInput(rowIndex, colIndex, e.id, c, student.name))}
-                        </tr>
-                      );
-                    const result = calculateSubjectResult(book.policy, allColumns, valuesFor(e.id), exemption);
+                    const result = calculateSubjectResult(book.policy, allColumns, valuesFor(e.id), exemption, scale);
                     const general = exemptionOn ? studentOverall(s, e).generalExempt : false;
                     const exempt = result.exempt || general;
                     const status = exempt
@@ -551,7 +549,7 @@ export function GradeSheet({initial, demo = false}: {initial: GradeSnapshot; dem
               </table>
             </div>
           )}
-          {editable && Object.keys(drafts).length > 0 && (
+          {sheet === 'term' && editable && Object.keys(drafts).length > 0 && (
             <p className="text-xs text-muted-foreground" role="status">
               {busy ? t.saving : t.willSave}
             </p>

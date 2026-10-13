@@ -1,0 +1,397 @@
+'use client';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {Plus, X} from 'lucide-react';
+import {ar} from '@/i18n/ar';
+import type {AcademicYear} from '@/domain/academic';
+import {parseScore, type GradeBook, type GradeColumn} from '@/domain/grades';
+import {applyDated, datedAverage, datedKey, isDatedColumn, type DatedSave, type DatedScore} from '@/domain/dated';
+import {monthWeeks} from './attendance-sheet';
+
+const t = ar.gradeSheet;
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const day = (s: string) => new Date(`${s}T00:00:00Z`);
+const shortDays = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
+const weekday = (d: string) => new Intl.DateTimeFormat('ar-IQ', {weekday: 'long', timeZone: 'UTC'}).format(day(d));
+const monthLabel = (m: string, withYear = true) =>
+  new Intl.DateTimeFormat('ar-IQ', {month: 'long', ...(withYear ? {year: 'numeric'} : {}), timeZone: 'UTC'}).format(
+    day(`${m}-01`)
+  );
+// The short month names of Iraqi registers, for narrow phone columns.
+const shortMonths = ['ك2', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'ت1', 'ت2', 'ك1'];
+function monthsOf(year: AcademicYear) {
+  const out: string[] = [];
+  for (let d = day(`${year.startsOn.slice(0, 7)}-01`); iso(d) <= year.endsOn; d.setUTCMonth(d.getUTCMonth() + 1))
+    out.push(iso(d).slice(0, 7));
+  return out;
+}
+// The demo keeps its dated grades in the page, per grade book, while the teacher moves between sheets.
+const demoScores = new Map<string, DatedScore[]>();
+const errors: Record<string, string> = {
+  HOLIDAY: t.holidayError,
+  DATE_OUTSIDE_YEAR: t.outsideYear,
+  SCORE_RANGE: ar.scoreError,
+  YEAR_CLOSED: ar.yearGradeReadonly,
+  SUBSCRIPTION_READ_ONLY: ar.readOnly,
+  FORBIDDEN: ar.academicDenied,
+};
+type Row = {e: {id: string}; student: {name: string}};
+
+// Daily follow-up grades like the attendance register (a week at a time, Friday and Saturday closed), and monthly
+// grades with one column for each month of the school year.
+export function DatedSheet({
+  mode,
+  book,
+  columns,
+  roster,
+  year,
+  editable,
+  demo,
+  workspaceId,
+  scale,
+  onColumn,
+}: {
+  mode: 'daily' | 'monthly';
+  book: GradeBook;
+  columns: GradeColumn[];
+  roster: Row[];
+  year: AcademicYear;
+  editable: boolean;
+  demo: boolean;
+  workspaceId: string;
+  scale: number;
+  onColumn: (raw: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const [scores, setScores] = useState<DatedScore[] | null>(() => (demo ? (demoScores.get(book.id) ?? []) : null));
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const loaded = useRef('');
+  useEffect(() => {
+    if (demo || loaded.current === book.id) return;
+    loaded.current = book.id;
+    let alive = true;
+    fetch(`/api/grades/dated?workspace=${workspaceId}&book=${book.id}`, {cache: 'no-store'})
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error())))
+      .then(d => alive && setScores(d.scores))
+      .catch(() => alive && (setScores([]), setError(ar.servicesUnavailable)));
+    return () => {
+      alive = false;
+    };
+  }, [book.id, demo, workspaceId]);
+
+  const types = columns.filter(c => isDatedColumn(c) && c.kind !== 'monthly' && c.enabled);
+  const monthly = columns.find(c => c.kind === 'monthly' && c.enabled);
+  const [typeId, setTypeId] = useState('');
+  // A newly added kind opens as soon as it appears.
+  const [wanted, setWanted] = useState('');
+  const added = wanted ? types.find(c => c.name === wanted) : undefined;
+  if (added) {
+    setTypeId(added.id);
+    setWanted('');
+  }
+  const type = types.find(c => c.id === typeId) ?? types[0];
+  const months = useMemo(() => monthsOf(year), [year]);
+  const today = iso(new Date());
+  const [month, setMonth] = useState(() => months.find(m => today.startsWith(m)) ?? months[0] ?? '');
+  const weeks = useMemo(() => (month ? monthWeeks(month) : []), [month]);
+  const [week, setWeek] = useState(() =>
+    Math.max(
+      0,
+      weeks.findIndex(w => w.includes(today))
+    )
+  );
+  const days = (weeks[Math.min(week, weeks.length - 1)] ?? []).filter(d => d >= year.startsOn && d <= year.endsOn);
+  const sunday = days[0] ? iso(new Date(day(days[0]).getTime() - day(days[0]).getUTCDay() * 86400000)) : '';
+  const fullWeek = sunday ? [0, 1, 2, 3, 4, 5, 6].map(i => iso(new Date(day(sunday).getTime() + i * 86400000))) : [];
+  const column = mode === 'daily' ? type : monthly;
+  const slots = mode === 'daily' ? fullWeek : months.map(m => `${m}-01`);
+  const open = (d: string) => (mode === 'daily' ? days.includes(d) : true);
+
+  // The monthly sheet needs one monthly column; it is added the first time the sheet opens.
+  const creating = useRef(false);
+  useEffect(() => {
+    if (mode !== 'monthly' || monthly || !editable || creating.current) return;
+    creating.current = true;
+    void onColumn({action: 'column.create', bookId: book.id, name: t.monthlyColumn, kind: 'monthly', maxScore: scale});
+  }, [mode, monthly, editable, book.id, scale, onColumn]);
+
+  const valueOf = (eid: string, d: string) => {
+    if (!column) return '';
+    const key = datedKey(eid, column.id, d);
+    if (key in drafts) return drafts[key];
+    const v = scores?.find(r => r.enrollmentId === eid && r.columnId === column.id && r.day === d)?.score;
+    return v === undefined ? '' : String(v);
+  };
+
+  // Typing saves on its own shortly after the teacher stops.
+  useEffect(() => {
+    if (!Object.keys(drafts).length || saving) return;
+    const timer = setTimeout(async () => {
+      const captured = {...drafts};
+      let cells: DatedSave['cells'];
+      try {
+        cells = Object.entries(captured).map(([key, value]) => {
+          const [enrollmentId, columnId, d] = key.split(':');
+          const c = columns.find(x => x.id === columnId)!;
+          return {enrollmentId, columnId, day: d, score: parseScore(value, c.maxScore)};
+        });
+      } catch {
+        setError(ar.scoreError);
+        return;
+      }
+      setSaving(true);
+      setError('');
+      try {
+        let next: DatedScore[];
+        if (demo) {
+          next = applyDated(scores ?? [], cells);
+          demoScores.set(book.id, next);
+        } else {
+          const r = await fetch('/api/grades/dated', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({workspaceId, bookId: book.id, cells}),
+          });
+          const data = await r.json();
+          if (!r.ok) throw new Error(data.error?.code ?? '');
+          next = data.scores;
+        }
+        setScores(next);
+        setDrafts(d => Object.fromEntries(Object.entries(d).filter(([k, v]) => captured[k] !== v)));
+      } catch (e) {
+        setError(
+          errors[e instanceof Error ? e.message : ''] ?? (navigator.onLine ? ar.servicesUnavailable : t.needsInternet)
+        );
+      } finally {
+        setSaving(false);
+      }
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [drafts, saving, demo, scores, book.id, columns, workspaceId]);
+
+  async function addType() {
+    const typed = window.prompt(t.newColumnName, t.newColumnDefault)?.trim();
+    if (!typed) return;
+    const taken = new Set(columns.map(c => c.name));
+    let name = typed;
+    for (let i = 2; taken.has(name); i++) name = `${typed} ${i}`;
+    if (await onColumn({action: 'column.create', bookId: book.id, name, kind: 'custom', maxScore: 10})) setWanted(name);
+  }
+  async function removeType(c: GradeColumn) {
+    if (!window.confirm(t.removeConfirm(c.name))) return;
+    await onColumn({
+      action: 'column.archive',
+      targetId: c.id,
+      baseVersion: c.version,
+      reason: 'حذف النوع من الدرجات اليومية',
+    });
+  }
+  function move(e: React.KeyboardEvent<HTMLInputElement>, row: number, col: number) {
+    const next =
+      e.key === 'Enter' || e.key === 'ArrowDown'
+        ? [row + 1, col]
+        : e.key === 'ArrowUp'
+          ? [row - 1, col]
+          : e.key === 'ArrowLeft'
+            ? [row, col + 1]
+            : e.key === 'ArrowRight'
+              ? [row, col - 1]
+              : null;
+    if (!next) return;
+    const target = document.querySelector<HTMLInputElement>(`[data-dated="${next[0]}:${next[1]}"]`);
+    if (!target) return;
+    e.preventDefault();
+    target.focus();
+    target.select();
+  }
+  const averageDays = mode === 'daily' ? new Set(weeks.flat()) : undefined;
+  return (
+    <div className="space-y-3">
+      {mode === 'daily' && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={t.types}>
+            {types.map(c => (
+              <button
+                key={c.id}
+                role="tab"
+                aria-selected={c.id === type?.id}
+                onClick={() => setTypeId(c.id)}
+                className={`min-h-10 rounded-full border px-4 text-sm font-bold ${c.id === type?.id ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted'}`}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+          {editable && type && (
+            <button
+              className="grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-red-500/10 hover:text-red-600"
+              aria-label={t.remove(type.name)}
+              onClick={() => void removeType(type)}
+            >
+              <X className="size-4" />
+            </button>
+          )}
+          {editable && (
+            <button className="btn-secondary min-h-10 gap-1 rounded-full" onClick={() => void addType()}>
+              <Plus className="size-4" />
+              {t.addType}
+            </button>
+          )}
+        </div>
+      )}
+      {mode === 'daily' && (
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="field">
+            <span>{t.month}</span>
+            <select
+              className="control"
+              value={month}
+              onChange={e => {
+                setMonth(e.target.value);
+                setWeek(0);
+              }}
+            >
+              {months.map(m => (
+                <option key={m} value={m}>
+                  {monthLabel(m)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label={t.weeks}>
+            {weeks.map((w, i) => (
+              <button
+                key={w[0]}
+                role="tab"
+                aria-selected={i === week}
+                onClick={() => setWeek(i)}
+                className={`min-h-10 rounded-full border px-4 text-sm font-bold ${i === week ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted'}`}
+              >
+                {ar.attendanceSheet.week(i + 1)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
+          {error}
+        </p>
+      )}
+      {!column ? (
+        <p className="panel p-6 text-sm">{mode === 'daily' ? t.noTypes : t.preparingMonthly}</p>
+      ) : scores === null ? (
+        <p role="status" className="panel p-6 text-sm">
+          {t.loading}
+        </p>
+      ) : (
+        <div className="panel overflow-hidden">
+          <table
+            className="w-full table-fixed border-collapse text-center text-sm"
+            aria-label={mode === 'daily' ? `${column.name} · ${monthLabel(month)}` : t.monthly}
+          >
+            <colgroup>
+              <col className={mode === 'daily' ? 'w-[26%] sm:w-[22%]' : 'w-[24%] sm:w-[18%]'} />
+              {slots.map(d => (
+                <col key={d} />
+              ))}
+              <col className="w-[11%] sm:w-[8%]" />
+            </colgroup>
+            <thead>
+              <tr className="bg-muted">
+                <th scope="col" className="border border-border px-2 py-2 text-right text-xs sm:text-sm">
+                  {t.student}
+                </th>
+                {slots.map(d => {
+                  const holiday = mode === 'daily' && day(d).getUTCDay() > 4;
+                  return (
+                    <th
+                      key={d}
+                      scope="col"
+                      className={`border border-border px-0.5 py-1.5 text-[11px] sm:text-xs ${open(d) ? '' : 'text-muted-foreground'}`}
+                    >
+                      {mode === 'daily' ? (
+                        <>
+                          <span className="block truncate font-bold">
+                            <span className="sm:hidden">{shortDays[day(d).getUTCDay()]}</span>
+                            <span className="hidden sm:inline">{weekday(d)}</span>
+                          </span>
+                          <span className="block font-normal text-muted-foreground">{Number(d.slice(8))}</span>
+                          {holiday && (
+                            <span className="block text-[10px] font-normal">{ar.attendanceSheet.holiday}</span>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <span className="block truncate sm:hidden">{shortMonths[Number(d.slice(5, 7)) - 1]}</span>
+                          <span className="hidden leading-4 break-words sm:block">
+                            {monthLabel(d.slice(0, 7), false)}
+                          </span>
+                        </>
+                      )}
+                    </th>
+                  );
+                })}
+                <th scope="col" className="border border-border bg-primary/10 px-0.5 py-1.5 text-[11px] sm:text-xs">
+                  {t.average}
+                  <span className="block font-normal text-muted-foreground">/{column.maxScore}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {roster.map(({e, student}, rowIndex) => (
+                <tr key={e.id}>
+                  <th
+                    scope="row"
+                    className="truncate border border-border px-2 text-right text-xs font-semibold sm:text-sm"
+                    title={student.name}
+                  >
+                    {student.name}
+                  </th>
+                  {slots.map((d, colIndex) => {
+                    if (!open(d))
+                      return (
+                        <td
+                          key={d}
+                          className={`border border-border ${day(d).getUTCDay() > 4 ? 'bg-muted' : 'bg-muted/50'}`}
+                        />
+                      );
+                    const value = valueOf(e.id, d);
+                    let invalid = false;
+                    try {
+                      parseScore(value, column.maxScore);
+                    } catch {
+                      invalid = true;
+                    }
+                    return (
+                      <td key={d} className="border border-border p-0">
+                        <input
+                          data-dated={`${rowIndex}:${colIndex}`}
+                          className={`excel-cell h-10 w-full bg-transparent px-0.5 text-center text-sm outline-none focus:bg-primary/10 focus:ring-2 focus:ring-primary focus:ring-inset disabled:text-muted-foreground ${invalid ? 'bg-red-500/10 text-red-700' : ''}`}
+                          inputMode="decimal"
+                          autoComplete="off"
+                          aria-label={`${student.name} · ${mode === 'daily' ? weekday(d) + ' ' + Number(d.slice(8)) : monthLabel(d.slice(0, 7))}`}
+                          value={value}
+                          disabled={!editable}
+                          onFocus={ev => ev.currentTarget.select()}
+                          onKeyDown={ev => move(ev, rowIndex, colIndex)}
+                          onChange={ev => setDrafts(x => ({...x, [datedKey(e.id, column.id, d)]: ev.target.value}))}
+                        />
+                      </td>
+                    );
+                  })}
+                  <td className="border border-border bg-primary/5 font-bold" data-testid={`dated-average-${rowIndex}`}>
+                    {datedAverage(scores, e.id, column, averageDays) ?? '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground" role="status">
+        {saving ? t.saving : Object.keys(drafts).length ? t.willSave : mode === 'daily' ? t.dailyHint : t.monthlyHint}
+      </p>
+    </div>
+  );
+}

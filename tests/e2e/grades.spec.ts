@@ -30,25 +30,24 @@ test('the term sheet works like Excel: typing saves, results follow, Enter and a
   const table = page.getByRole('table');
   expect(await table.evaluate(t => t.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
 });
-test('daily and monthly sheets: the teacher adds and removes columns and months', async ({page}) => {
+test('daily grades go under their date like the attendance register; monthly grades have a column per month', async ({page}) => {
   await tab(page, 'يومي');
-  page.once('dialog', d => d.accept('واجب يومي'));
-  await page.getByRole('button', {name: 'إضافة عمود'}).click();
-  const cell = page.getByLabel('علي حسن · واجب يومي', {exact: true});
-  await expect(cell).toBeVisible();
-  await cell.fill('9');
-  await expect(cell).toHaveValue('9');
+  page.once('dialog', d => d.accept('واجب'));
+  await page.getByRole('button', {name: 'نوع جديد'}).click();
+  await expect(page.getByRole('tab', {name: 'واجب', exact: true})).toHaveAttribute('aria-selected', 'true');
+  const head = page.getByRole('table').locator('thead');
+  await expect(head).toContainText('عطلة');
+  const row = page.getByRole('row').filter({hasText: 'علي حسن'});
+  await row.locator('input:not([disabled])').first().fill('9');
+  await expect(row.locator('[data-testid^="dated-average"]')).toHaveText('9', {timeout: 5000});
   page.once('dialog', d => d.accept());
-  await page.getByRole('button', {name: 'حذف عمود واجب يومي'}).click();
-  await expect(page.getByLabel('علي حسن · واجب يومي', {exact: true})).toHaveCount(0);
+  await page.getByRole('button', {name: 'حذف عمود واجب'}).click();
+  await expect(page.getByRole('tab', {name: 'واجب', exact: true})).toHaveCount(0);
   await tab(page, 'شهري');
-  await page.getByRole('button', {name: 'إضافة شهر'}).click();
-  await page.getByRole('button', {name: 'إضافة شهر'}).click();
-  await expect(page.getByRole('table').locator('thead')).toContainText('الشهر الأول');
-  await expect(page.getByRole('table').locator('thead')).toContainText('الشهر الثاني');
-  page.once('dialog', d => d.accept());
-  await page.getByRole('button', {name: 'حذف عمود الشهر الثاني'}).click();
-  await expect(page.getByRole('table').locator('thead')).not.toContainText('الشهر الثاني');
+  await expect(head).toContainText('تشرين الأول');
+  await expect(head).toContainText('المعدل');
+  await row.locator('input').nth(1).fill('8');
+  await expect(row.locator('[data-testid^="dated-average"]')).toHaveText('8', {timeout: 5000});
 });
 test('with exemption switched on in settings, annual work of 90 or more is exempt', async ({page}) => {
   await page.goto('/demo/settings');
@@ -63,15 +62,14 @@ test('with exemption switched on in settings, annual work of 90 or more is exemp
   await expect(page.getByTestId('final-ST-001')).toHaveText('95');
   await expect(page.getByRole('row').filter({hasText: 'علي حسن'})).toContainText('معفي');
 });
-test('a new grade book starts with daily and monthly columns; an archived year is read-only', async ({page}) => {
+test('a new grade book starts with daily kinds and the months of the year; an archived year is read-only', async ({page}) => {
   await page.getByRole('combobox', {name: 'الصف', exact: true}).selectOption({label: 'الثاني'});
   await page.getByRole('button', {name: 'إنشاء سجل الدرجات'}).click();
   await expect(page.getByRole('table')).toBeVisible();
   await tab(page, 'يومي');
-  for (const h of ['واجب يومي', 'نشاط', 'شفهي'])
-    await expect(page.getByRole('table').locator('thead')).toContainText(h);
+  for (const h of ['واجب يومي', 'نشاط', 'شفهي']) await expect(page.getByRole('tab', {name: h, exact: true})).toBeVisible();
   await tab(page, 'شهري');
-  await expect(page.getByRole('table').locator('thead th')).toHaveCount(4);
+  await expect(page.getByRole('table').locator('thead')).toContainText('حزيران');
   await page.getByRole('combobox', {name: 'السنة الدراسية', exact: true}).selectOption({index: 1});
   await tab(page, 'الفصلي والنتيجة');
   await expect(page.getByLabel('علي حسن · الفصل الأول', {exact: true})).toBeDisabled();

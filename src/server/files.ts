@@ -14,7 +14,8 @@ const fail = (e: unknown): never => {
       : 'SERVICE_UNAVAILABLE'
   );
 };
-export const aiConfigured = () => !!process.env.OPENROUTER_API_KEY;
+// Gemini when its key is set (the owner's choice), otherwise OpenRouter's free models.
+export const aiConfigured = () => !!(process.env.GEMINI_API_KEY || process.env.OPENROUTER_API_KEY);
 export async function listFiles(actor: string, workspaceId: string) {
   return transaction(actor, async c => {
     const files = (
@@ -32,7 +33,10 @@ export async function listFiles(actor: string, workspaceId: string) {
 export async function openFile(actor: string, workspaceId: string, fileId: string) {
   const path = await transaction(actor, async c => {
     const row = (
-      await c.query<{path: string}>('SELECT path FROM teacher_files WHERE workspace_id=$1 AND id=$2', [workspaceId, fileId])
+      await c.query<{path: string}>('SELECT path FROM teacher_files WHERE workspace_id=$1 AND id=$2', [
+        workspaceId,
+        fileId,
+      ])
     ).rows[0];
     if (!row) throw new Error('NOT_FOUND');
     return row.path;
@@ -45,8 +49,10 @@ export async function registerFile(
   actor: string,
   file: {workspaceId: string; path: string; name: string; mime: string; size: number}
 ) {
-  return transaction(actor, async c =>
-    (await c.query<{r: {id: string}}>('SELECT private.file_register($1::jsonb) r', [JSON.stringify(file)])).rows[0].r
+  return transaction(
+    actor,
+    async c =>
+      (await c.query<{r: {id: string}}>('SELECT private.file_register($1::jsonb) r', [JSON.stringify(file)])).rows[0].r
   ).catch(fail);
 }
 export async function deleteFile(actor: string, workspaceId: string, fileId: string) {
@@ -83,23 +89,29 @@ export async function askAboutFile(actor: string, workspaceId: string, fileId: s
   if (error || !data) throw new AcademicError('NOT_FOUND');
   const bytes = Buffer.from(await data.arrayBuffer());
   const data64 = bytes.toString('base64');
+  const prompt = kind === 'ask' ? `${instructions.ask}\n\n${question}` : instructions[kind];
+  // Word documents are read as text; PDF and images are sent as they are.
+  let text = '';
+  if (!file.mime.startsWith('image/') && file.mime !== 'application/pdf') {
+    const mammoth = await import('mammoth');
+    text = (await mammoth.extractRawText({buffer: bytes})).value.trim();
+    if (!text) throw new AcademicError('EMPTY_FILE');
+    text = `نص الملف «${file.name}»:\n\n${text.slice(0, 120_000)}`;
+  }
+  if (process.env.GEMINI_API_KEY)
+    return {
+      answer: await gemini(text ? {text} : {inline_data: {mime_type: file.mime, data: data64}}, prompt),
+      aiLeft: left,
+    };
   let content: OpenRouterPart;
   if (file.mime === 'application/pdf')
     content = {type: 'file', file: {filename: 'file.pdf', file_data: `data:application/pdf;base64,${data64}`}};
   else if (file.mime.startsWith('image/'))
     content = {type: 'image_url', image_url: {url: `data:${file.mime};base64,${data64}`}};
-  else {
-    const mammoth = await import('mammoth');
-    const text = (await mammoth.extractRawText({buffer: bytes})).value.trim();
-    if (!text) throw new AcademicError('EMPTY_FILE');
-    content = {type: 'text', text: `نص الملف «${file.name}»:\n\n${text.slice(0, 120_000)}`};
-  }
+  else content = {type: 'text', text};
   const answer = await openRouter([
     {role: 'system', content: system},
-    {
-      role: 'user',
-      content: [content, {type: 'text', text: kind === 'ask' ? `${instructions.ask}\n\n${question}` : instructions[kind]}],
-    },
+    {role: 'user', content: [content, {type: 'text', text: prompt}]},
   ]);
   return {answer, aiLeft: left};
 }
@@ -142,4 +154,42 @@ async function openRouter(messages: OpenRouterMessage[]) {
   const answer = body.choices?.[0]?.message?.content?.trim();
   if (!answer) throw new AcademicError('AI_REFUSED');
   return answer;
+}
+
+// Google Gemini (generateContent). GEMINI_MODEL can name a model; otherwise the latest Flash is used, with a known
+// Flash model as a fallback if a name is not available to the key.
+type GeminiPart = {text: string} | {inline_data: {mime_type: string; data: string}};
+async function gemini(file: GeminiPart, prompt: string) {
+  const models = [process.env.GEMINI_MODEL?.trim(), 'gemini-flash-latest', 'gemini-2.5-flash'].filter(
+    (m, i, all): m is string => !!m && all.indexOf(m) === i
+  );
+  for (const model of models) {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: {'x-goog-api-key': process.env.GEMINI_API_KEY!, 'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        systemInstruction: {parts: [{text: system}]},
+        contents: [{role: 'user', parts: [file, {text: prompt}]}],
+        generationConfig: {maxOutputTokens: 4000},
+      }),
+      signal: AbortSignal.timeout(55_000),
+    }).catch(() => {
+      throw new AiUnavailable('AI_UNAVAILABLE');
+    });
+    // An unknown model name: try the next one.
+    if (response.status === 404) continue;
+    if (response.status === 429) throw new AiUnavailable('AI_BUSY');
+    if (!response.ok) throw new AiUnavailable('AI_UNAVAILABLE');
+    const body = (await response.json()) as {
+      candidates?: {content?: {parts?: {text?: string}[]}; finishReason?: string}[];
+      promptFeedback?: {blockReason?: string};
+    };
+    const answer = body.candidates?.[0]?.content?.parts
+      ?.map(p => p.text ?? '')
+      .join('')
+      .trim();
+    if (!answer) throw new AcademicError('AI_REFUSED');
+    return answer;
+  }
+  throw new AiUnavailable('AI_UNAVAILABLE');
 }

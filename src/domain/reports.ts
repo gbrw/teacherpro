@@ -3,6 +3,7 @@ import {AcademicError} from './academic';
 import {
   calculateSubjectResult,
   gradeScale,
+  primaryMonths,
   studentOverall,
   type GradeSnapshot,
   type GradeBook,
@@ -13,7 +14,7 @@ import {attendanceStats, type AttendanceSnapshot} from './attendance';
 import {ar} from '@/i18n/ar';
 import {formatNumber, type Digits} from '@/lib/digits';
 import {applyReportLayout, reportLayoutSchema, type ReportSection} from './report-layout';
-import {usesSections} from './academic';
+import {classSections, usesSections} from './academic';
 
 export const reportKinds = [
   'student',
@@ -69,6 +70,8 @@ export type ReportTable = {
   // The builder's own column names, when a template renamed the headings.
   sources?: string[];
   passRates?: (number | null)[];
+  // Starts a new printed page (one student per page when a whole class is printed).
+  breakBefore?: boolean;
 };
 export type ReportDocument = {
   title: string;
@@ -139,16 +142,19 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
   )
     throw new AcademicError('INVALID_REFERENCE');
   const student = o.studentId ? g.roster.students.find(st => st.id === o.studentId) : null;
+  // No student chosen: every student of the chosen class, one per page.
+  if (o.kind === 'student' && ((o.studentId && !student) || (!o.studentId && !cls)))
+    throw new AcademicError('NOT_FOUND');
   if (
     o.kind === 'student' &&
-    (!student ||
-      !g.roster.enrollments.some(
-        e =>
-          e.studentId === student.id &&
-          e.yearId === year.id &&
-          (!cls || e.classId === cls.id) &&
-          (!sec || e.sectionId === sec.id)
-      ))
+    student &&
+    !g.roster.enrollments.some(
+      e =>
+        e.studentId === student.id &&
+        e.yearId === year.id &&
+        (!cls || e.classId === cls.id) &&
+        (!sec || e.sectionId === sec.id)
+    )
   )
     throw new AcademicError('NOT_FOUND');
   const selected = g.roster.enrollments.filter(
@@ -156,12 +162,12 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
       e.yearId === year.id &&
       (!cls || e.classId === cls.id) &&
       (!sec || e.sectionId === sec.id) &&
-      (o.kind !== 'student' || e.studentId === student?.id)
+      (o.kind !== 'student' || !student || e.studentId === student.id)
   );
   const roster = selected.filter(
     e =>
       o.includeInactive ||
-      o.kind === 'student' ||
+      (o.kind === 'student' && !!student) ||
       (e.status === 'active' && !g.roster.students.find(st => st.id === e.studentId)?.archived)
   );
   const enrollmentIds = new Set(selected.map(e => e.id));
@@ -199,6 +205,18 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
         scaleOf(b.classId)
       )
     );
+  };
+  // The grade card of primary one to three: four months, mid-year, four months, the final exam.
+  const cardHeadings = [...primaryMonths.slice(0, 4), 'نصف السنة', ...primaryMonths.slice(4), 'الامتحان النهائي'];
+  const cardColumnsOf = (bookId: string) => {
+    const live = g.columns.filter(c => c.bookId === bookId && !c.archived && c.enabled);
+    const month = (name: string) => live.find(c => c.kind === 'monthly' && c.name === name);
+    return [
+      ...primaryMonths.slice(0, 4).map(month),
+      live.find(c => c.kind === 'mid_year'),
+      ...primaryMonths.slice(4).map(month),
+      live.find(c => c.kind === 'final_exam'),
+    ];
   };
   const studentOf = (e: {studentId: string}) => g.roster.students.find(st => st.id === e.studentId)!;
   const sortByName = <T extends {studentId: string}>(list: T[]) =>
@@ -245,27 +263,39 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
       g.cells.find(v => v.columnId === c.id && v.enrollmentId === eid)?.score ?? null;
     const summary = gradeSummary(book),
       full = ['grades', 'official'].includes(o.kind);
-    tables.push({
-      title: reportNames[o.kind],
-      columns: [
-        'اسم الطالب',
-        'الشعبة',
-        ...(full ? terms.map(c => graded(columnName(c), c.maxScore)) : []),
-        graded('السعي السنوي', scaleOf(book.classId)),
-        ...(full ? exam.map(c => graded(columnName(c), c.maxScore)) : []),
-        graded('الدرجة النهائية', scaleOf(book.classId)),
-        'النتيجة',
-      ],
-      rows: summary.rows.map(r => [
-        studentOf(r.e).name,
-        a.sections.find(x => x.id === r.e.sectionId)?.name ?? '',
-        ...(full ? terms.map(c => score(c, r.e.id)) : []),
-        r.annualAverage,
-        ...(full ? exam.map(c => score(c, r.e.id)) : []),
-        r.finalGrade,
-        resultText(r),
-      ]),
-    });
+    if (scaleOf(book.classId) === 10) {
+      const cols = cardColumnsOf(book.id);
+      tables.push({
+        title: reportNames[o.kind],
+        columns: ['اسم الطالب', 'الشعبة', ...cardHeadings.map(h => graded(h, 10))],
+        rows: summary.rows.map(r => [
+          studentOf(r.e).name,
+          a.sections.find(x => x.id === r.e.sectionId)?.name ?? '',
+          ...cols.map(c => (c ? score(c, r.e.id) : null)),
+        ]),
+      });
+    } else
+      tables.push({
+        title: reportNames[o.kind],
+        columns: [
+          'اسم الطالب',
+          'الشعبة',
+          ...(full ? terms.map(c => graded(columnName(c), c.maxScore)) : []),
+          graded('السعي السنوي', scaleOf(book.classId)),
+          ...(full ? exam.map(c => graded(columnName(c), c.maxScore)) : []),
+          graded('الدرجة النهائية', scaleOf(book.classId)),
+          'النتيجة',
+        ],
+        rows: summary.rows.map(r => [
+          studentOf(r.e).name,
+          a.sections.find(x => x.id === r.e.sectionId)?.name ?? '',
+          ...(full ? terms.map(c => score(c, r.e.id)) : []),
+          r.annualAverage,
+          ...(full ? exam.map(c => score(c, r.e.id)) : []),
+          r.finalGrade,
+          resultText(r),
+        ]),
+      });
     metrics.push(
       {label: 'ناجح', value: summary.passed},
       {label: 'راسب', value: summary.failed},
@@ -299,7 +329,7 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
         ...y.subjects.map(r => r.result?.effectiveGrade ?? null),
         y.failedSubjects,
         y.average,
-        y.generalExempt ? 'ناجح (معفى)' : overallNames[y.status],
+        overallNames[y.status],
       ]),
     });
     const decided = count('passed') + count('failed');
@@ -325,47 +355,73 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
         (!book || b.id === book.id) &&
         roster.some(e => e.classId === b.classId)
     );
-    if (o.kind === 'student' && student) {
-      const e = roster[0];
-      tables.push({
-        title: 'بيانات الطالب',
-        columns: ['اسم الطالب', 'الصف', 'الشعبة'],
-        rows: e
-          ? [
-              [
-                student.name,
-                a.classes.find(c => c.id === e.classId)?.name ?? '',
-                a.sections.find(x => x.id === e.sectionId)?.name ?? '',
-              ],
-            ]
-          : [],
-      });
-      tables.push({
-        title: 'نتائج المواد',
-        columns: [
-          'المادة',
-          graded('السعي السنوي', scaleOf(roster[0]?.classId ?? '')),
-          graded('الدرجة النهائية', scaleOf(roster[0]?.classId ?? '')),
-          'النتيجة',
-        ],
-        rows: books.flatMap(b =>
-          roster
-            .filter(x => x.classId === b.classId)
-            .map(x => {
-              const r = result(b, x.id);
+    if (o.kind === 'student')
+      for (const [index, e] of (student ? roster.slice(0, 1) : sortByName(roster)).entries()) {
+        const one = studentOf(e);
+        const breakBefore = index > 0;
+        if (scaleOf(e.classId) === 10) {
+          const clsName = a.classes.find(c => c.id === e.classId)?.name ?? '';
+          const sectionName =
+            classSections(a, year.id, e.classId).length > 1 ? a.sections.find(x => x.id === e.sectionId)?.name : '';
+          const subjectsOf = (a.classes.find(c => c.id === e.classId)?.subjectIds ?? []).flatMap(id => {
+            const b = g.books.find(x => x.yearId === year.id && x.classId === e.classId && x.subjectId === id);
+            return b ? [b] : [];
+          });
+          const rows: ReportCell[][] = subjectsOf.map(b => [
+            subject(b),
+            ...cardColumnsOf(b.id).map(c =>
+              c ? (g.cells.find(v => v.columnId === c.id && v.enrollmentId === e.id)?.score ?? null) : null
+            ),
+            '',
+          ]);
+          const total = cardHeadings.map((_, i) => {
+            const values = rows.map(r => r[i + 1]).filter((v): v is number => typeof v === 'number');
+            return values.length ? Math.round(values.reduce((x, y) => x + y, 0) * 100) / 100 : null;
+          });
+          tables.push({
+            title: `كارت درجات · ${one.name} · الصف: ${clsName}${sectionName ? ` · الشعبة: ${sectionName}` : ''}`,
+            columns: ['الدروس', ...cardHeadings, 'الملاحظات'],
+            rows: [...rows, ['المجموع', ...total, ''], ['النتيجة', ...cardHeadings.map(() => ''), '']],
+            breakBefore,
+          });
+          continue;
+        }
+        tables.push({
+          breakBefore,
+          title: 'بيانات الطالب',
+          columns: ['اسم الطالب', 'الصف', 'الشعبة'],
+          rows: e
+            ? [
+                [
+                  one.name,
+                  a.classes.find(c => c.id === e.classId)?.name ?? '',
+                  a.sections.find(x => x.id === e.sectionId)?.name ?? '',
+                ],
+              ]
+            : [],
+        });
+        tables.push({
+          title: 'نتائج المواد',
+          columns: [
+            'المادة',
+            graded('السعي السنوي', scaleOf(e.classId)),
+            graded('الدرجة النهائية', scaleOf(e.classId)),
+            'النتيجة',
+          ],
+          rows: books
+            .filter(b => b.classId === e.classId)
+            .map(b => {
+              const r = result(b, e.id);
               return [subject(b), r.annualAverage, r.finalGrade, resultText(r)];
-            })
-        ),
-      });
-      if (e) {
+            }),
+        });
         const y = overall(e);
         tables.push({
           title: 'النتيجة العامة',
           columns: ['المعدل العام', 'مواد الرسوب', 'النتيجة العامة'],
-          rows: [[y.average, y.failedSubjects, y.generalExempt ? 'ناجح (معفى)' : overallNames[y.status]]],
+          rows: [[y.average, y.failedSubjects, overallNames[y.status]]],
         });
       }
-    }
     if (o.kind === 'year') {
       tables.push({
         title: 'إحصائيات الصفوف والمواد',
@@ -405,7 +461,10 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
       });
     }
   }
-  if (['attendance', 'monthly', 'student', 'year'].includes(o.kind)) {
+  if (
+    ['attendance', 'monthly', 'year'].includes(o.kind) ||
+    (o.kind === 'student' && !!student && scaleOf(roster[0]?.classId ?? '') !== 10)
+  ) {
     const stats = attendanceStats(records);
     metrics.push(
       {label: 'حاضر', value: stats.present},

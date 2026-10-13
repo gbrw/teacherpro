@@ -73,9 +73,6 @@ function Zones({
     </div>
   );
 }
-// Spreadsheet column letters: A … Z, AA, AB …
-const columnLetter = (i: number): string =>
-  (i < 26 ? '' : columnLetter(Math.floor(i / 26) - 1)) + String.fromCharCode(65 + (i % 26));
 type SheetEditing = {
   onCell: (key: string, text: string) => void;
   onHeader: (source: string, text: string) => void;
@@ -111,7 +108,6 @@ function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing
           label={ar.reportHeaderZones}
         />
       )}
-      {show('header') && doc.header && <p className="mb-3 whitespace-pre-wrap text-center text-sm">{doc.header}</p>}
       {show('title') && <h2 className="text-center text-2xl font-bold">{doc.title}</h2>}
       <dl className="report-metadata my-6 grid gap-3 text-sm sm:grid-cols-2">
         {(show('metadata') ? doc.metadata : []).map(([label, value]) => (
@@ -151,7 +147,7 @@ function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing
         </dl>
       )}
       {doc.tables.map((t, i) => (
-        <div className="report-table my-7" key={i}>
+        <div className="report-table my-7" key={i} style={t.breakBefore ? {breakBefore: 'page'} : undefined}>
           {show('tableTitles') && <h3 className="mb-3 text-base font-bold">{t.title}</h3>}
           {!t.rows.length ? (
             <p className="py-4 text-sm text-muted-foreground">{ar.reportEmpty}</p>
@@ -168,17 +164,7 @@ function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing
                 aria-label={t.title}
               >
                 <thead className="bg-muted">
-                  {/* Screen only: spreadsheet letters and row numbers, hidden when printing or saving PDF. */}
-                  <tr className="excel-chrome" aria-hidden="true">
-                    <th className="excel-corner" />
-                    {t.columns.map((_, j) => (
-                      <th key={j} className="excel-letter">
-                        {columnLetter(j)}
-                      </th>
-                    ))}
-                  </tr>
                   <tr>
-                    <th className="excel-chrome excel-rownum" aria-hidden="true" />
                     {t.columns.map((c, j) => (
                       <th
                         key={j}
@@ -208,9 +194,6 @@ function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing
                 <tbody>
                   {t.rows.map((row, j) => (
                     <tr key={j} style={doc.style?.rowHeight ? {height: doc.style.rowHeight} : undefined}>
-                      <th scope="row" className="excel-chrome excel-rownum" aria-hidden="true">
-                        {j + 1}
-                      </th>
                       {row.map((v, k) => {
                         const key = cellKey(i, j, t.sources?.[k] ?? t.columns[k]);
                         const shown = v === '' ? '' : displayReportCell(v, digits);
@@ -253,7 +236,6 @@ function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing
                 {t.passRates && (
                   <tfoot className="bg-muted font-bold">
                     <tr>
-                      <th className="excel-chrome excel-rownum" aria-hidden="true" />
                       {t.passRates.map((rate, k) => (
                         <td key={k} className="border border-border px-3 py-2">
                           {rate !== null
@@ -290,7 +272,6 @@ function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing
             </p>
           </div>
         )}
-        {show('footer') && doc.footer && <p className="mt-6 whitespace-pre-wrap text-center text-sm">{doc.footer}</p>}
         {show('footer') && (
           <Zones
             zones={doc.style?.footerZones}
@@ -370,8 +351,8 @@ function ReportsWorkspace({
   const templateOptions = (t: ReportTemplate | undefined, fallback?: ReportOptions) =>
     t
       ? {
-          header: t.header,
-          footer: t.footer,
+          header: '',
+          footer: '',
           teacher: t.teacher,
           signature: t.signature || principal,
           orientation: t.orientation,
@@ -379,8 +360,8 @@ function ReportsWorkspace({
           absenceLimit: t.absenceLimit,
         }
       : {
-          header: fallback?.header ?? '',
-          footer: fallback?.footer ?? '',
+          header: '',
+          footer: '',
           teacher: fallback?.teacher ?? defaultTeacher,
           signature: fallback?.signature || principal,
           orientation: fallback?.orientation ?? ('landscape' as const),
@@ -638,7 +619,7 @@ function ReportsWorkspace({
     const needsBook = ['grades', 'passFail', 'official'].includes(k);
     const yearBooks = state.grades.books.filter(b => b.yearId === options.yearId);
     let classId = options.classId;
-    if ((needsBook || k === 'results') && !classId)
+    if ((needsBook || k === 'results' || k === 'student') && !classId)
       classId = (needsBook ? yearBooks[0]?.classId : undefined) ?? classes.find(c => !c.archived)?.id ?? null;
     const bookId = needsBook
       ? ((
@@ -687,7 +668,7 @@ function ReportsWorkspace({
         </h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="radiogroup" aria-label={ar.reportType}>
           {reportKinds
-            .filter(k => k !== 'official')
+            .filter(k => !['official', 'passFail', 'year'].includes(k))
             .map(k => {
               const locked =
                 !demo &&
@@ -725,9 +706,9 @@ function ReportsWorkspace({
             })}
         </div>
       </section>
-      <div className="report-controls panel grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="report-controls panel grid grid-cols-2 gap-3 p-4 lg:grid-cols-4">
         <label className="field">
-          <span>{ar.years}</span>
+          <span>{ar.reportYear}</span>
           <select className={field} value={options.yearId} onChange={e => setYear(e.target.value)}>
             {a.years.map(y => (
               <option key={y.id} value={y.id}>
@@ -737,72 +718,80 @@ function ReportsWorkspace({
           </select>
         </label>
         {options.kind === 'student' ? (
-          <div className="field sm:col-span-1 lg:col-span-3">
-            <label htmlFor="report-student-search">{ar.reportStudentSearch}</label>
-            <input
-              id="report-student-search"
-              className={field}
-              type="search"
-              autoComplete="off"
-              placeholder={ar.reportStudentSearchHint}
-              value={studentQuery}
-              onChange={e => {
-                setStudentQuery(e.target.value);
-                if (options.studentId) update({studentId: null});
-              }}
-            />
-            {chosenStudent ? (
-              <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                <span className="rounded-full bg-primary/10 px-3 py-1 font-bold text-primary">
-                  {chosenStudent.name} · <bdi>{chosenStudent.code}</bdi>
-                </span>
-                <button
-                  type="button"
-                  className="text-xs text-muted-foreground underline"
-                  onClick={() => {
-                    update({studentId: null});
-                    setStudentQuery('');
-                  }}
-                >
-                  {ar.reportStudentChange}
-                </button>
-              </p>
-            ) : (
-              studentQuery.trim() && (
-                <ul
-                  className="mt-2 max-h-64 overflow-y-auto rounded-xl border border-border"
-                  aria-label={ar.reportStudentResults}
-                >
-                  {matches.length ? (
-                    matches.map(st => (
-                      <li key={st.id}>
-                        <button
-                          type="button"
-                          className="flex w-full items-center justify-between gap-2 border-b border-border px-3 py-2 text-right text-sm last:border-0 hover:bg-muted"
-                          onClick={() => {
-                            update({studentId: st.id});
-                            setStudentQuery(st.name);
-                          }}
-                        >
-                          <b>{st.name}</b>
-                          <span className="text-xs text-muted-foreground">
-                            <bdi>{st.code}</bdi>
-                            {st.place ? ` · ${st.place}` : ''}
-                          </span>
-                        </button>
-                      </li>
-                    ))
-                  ) : (
-                    <li className="px-3 py-2 text-sm text-muted-foreground">{ar.reportStudentNone}</li>
-                  )}
-                </ul>
-              )
-            )}
-          </div>
+          <>
+            <label className="field">
+              <span>{ar.reportClass}</span>
+              <select className={field} value={options.classId ?? ''} onChange={e => setClass(e.target.value)}>
+                <ClassOptions classes={classes} label={c => `${c.name}${c.archived ? ' (مؤرشف)' : ''}`} />
+              </select>
+            </label>
+            <div className="field col-span-2">
+              <label htmlFor="report-student-search">{ar.reportStudentSearch}</label>
+              <input
+                id="report-student-search"
+                className={field}
+                type="search"
+                autoComplete="off"
+                placeholder={ar.reportStudentSearchHint}
+                value={studentQuery}
+                onChange={e => {
+                  setStudentQuery(e.target.value);
+                  if (options.studentId) update({studentId: null});
+                }}
+              />
+              {chosenStudent ? (
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                  <span className="rounded-full bg-primary/10 px-3 py-1 font-bold text-primary">
+                    {chosenStudent.name}
+                  </span>
+                  <button
+                    type="button"
+                    className="text-xs text-muted-foreground underline"
+                    onClick={() => {
+                      update({studentId: null});
+                      setStudentQuery('');
+                    }}
+                  >
+                    {ar.reportStudentChange}
+                  </button>
+                </p>
+              ) : (
+                studentQuery.trim() && (
+                  <ul
+                    className="mt-2 max-h-64 overflow-y-auto rounded-xl border border-border"
+                    aria-label={ar.reportStudentResults}
+                  >
+                    {matches.length ? (
+                      matches.map(st => (
+                        <li key={st.id}>
+                          <button
+                            type="button"
+                            className="flex w-full items-center justify-between gap-2 border-b border-border px-3 py-2 text-right text-sm last:border-0 hover:bg-muted"
+                            onClick={() => {
+                              update({studentId: st.id});
+                              setStudentQuery(st.name);
+                            }}
+                          >
+                            <b>{st.name}</b>
+                            <span className="text-xs text-muted-foreground">{st.place}</span>
+                          </button>
+                        </li>
+                      ))
+                    ) : (
+                      <li className="px-3 py-2 text-sm text-muted-foreground">{ar.reportStudentNone}</li>
+                    )}
+                  </ul>
+                )
+              )}
+              {!chosenStudent && !studentQuery.trim() && (
+                <p className="mt-2 text-xs text-muted-foreground">{ar.reportWholeClass}</p>
+              )}
+            </div>
+          </>
         ) : (
           <>
             <label className="field">
-              <span>{ar.sourceClass}</span>
+              <span>{ar.reportClass}</span>
               <select className={field} value={options.classId ?? ''} onChange={e => setClass(e.target.value)}>
                 <option value="">{ar.reportAllClasses}</option>
                 <ClassOptions classes={classes} label={c => `${c.name}${c.archived ? ' (مؤرشف)' : ''}`} />
@@ -810,7 +799,7 @@ function ReportsWorkspace({
             </label>
             {sections.length > 1 && (
               <label className="field">
-                <span>{ar.sourceSection}</span>
+                <span>{ar.reportSection}</span>
                 <select
                   className={field}
                   value={options.sectionId ?? ''}
@@ -836,8 +825,8 @@ function ReportsWorkspace({
                   <option value="">{ar.reportAllSubjects}</option>
                   {books.map(b => (
                     <option key={b.id} value={b.id}>
-                      {a.subjects.find(s => s.id === b.subjectId)?.name} ·{' '}
-                      {a.classes.find(c => c.id === b.classId)?.name}
+                      {a.subjects.find(s => s.id === b.subjectId)?.name}
+                      {options.classId ? '' : ` · ${a.classes.find(c => c.id === b.classId)?.name}`}
                     </option>
                   ))}
                 </select>
@@ -904,25 +893,7 @@ function ReportsWorkspace({
               onChange={e => update({signature: e.target.value})}
             />
           </label>
-          <label className="field">
-            <span>{ar.reportHeader}</span>
-            <textarea
-              className={field + ' py-2'}
-              maxLength={300}
-              value={options.header}
-              onChange={e => update({header: e.target.value})}
-            />
-          </label>
-          <label className="field">
-            <span>{ar.reportFooter}</span>
-            <textarea
-              className={field + ' py-2'}
-              maxLength={300}
-              value={options.footer}
-              onChange={e => update({footer: e.target.value})}
-            />
-          </label>
-          {['attendance', 'monthly', 'student', 'year'].includes(options.kind) && (
+          {['attendance', 'monthly'].includes(options.kind) && (
             <label className="field">
               <span>{ar.reportAbsenceLimit}</span>
               <input
@@ -1037,7 +1008,6 @@ function ReportsWorkspace({
           </div>
         </details>
       )}
-      <p className="report-controls text-xs leading-6 text-muted-foreground">{ar.reportPrintHint}</p>
       {!doc ? (
         <p className="report-controls panel p-6 text-sm" role="status">
           {options.kind === 'student' && !options.studentId

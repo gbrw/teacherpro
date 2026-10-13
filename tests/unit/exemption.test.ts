@@ -1,5 +1,11 @@
 import {describe, expect, it} from 'vitest';
-import {calculateSubjectResult, studentOverall, type GradeColumn, type GradingPolicy} from '@/domain/grades';
+import {
+  calculateSubjectResult,
+  exemptionFor,
+  studentOverall,
+  type GradeColumn,
+  type GradingPolicy,
+} from '@/domain/grades';
 import {createDemoGrades} from '@/demo/grade-fixtures';
 
 const col = (id: string, kind: GradeColumn['kind']): GradeColumn => ({
@@ -60,12 +66,11 @@ describe('exemption (الإعفاء)', () => {
     // Without the setting nothing changes.
     expect(calculateSubjectResult(policy, columns, scores(92, 90, 91, null)).finalGrade).toBeNull();
   });
-  it('general exemption needs an average of 85 or more and no subject below 75', () => {
+  it('there is no general exemption: an average of 86 exempts nothing', () => {
     const s = createDemoGrades();
     s.roster.academic.workspace.exemptionEnabled = true;
     const e = s.roster.enrollments[0];
     const cls = s.roster.academic.classes.find(c => c.id === e.classId)!;
-    // One subject only in the demo class: give it terms averaging 86 (below 90 → not exempt by itself).
     const book = s.books.find(b => b.classId === e.classId && cls.subjectIds.includes(b.subjectId))!;
     cls.subjectIds = [book.subjectId];
     const terms = s.columns.filter(c => c.bookId === book.id && book.policy.annualIds.includes(c.id));
@@ -75,11 +80,15 @@ describe('exemption (الإعفاء)', () => {
       else
         s.cells.push({bookId: book.id, columnId: c.id, enrollmentId: e.id, score: (86 / 100) * c.maxScore, version: 1});
     }
-    const overall = studentOverall(s, e);
-    expect(overall.generalExempt).toBe(true);
-    expect(overall.status).toBe('passed');
-    expect(overall.subjects.every(x => x.result?.exempt)).toBe(true);
-    s.roster.academic.workspace.exemptionEnabled = false;
-    expect(studentOverall(s, e).generalExempt).toBe(false);
+    expect(studentOverall(s, e).subjects.some(x => x.result?.exempt)).toBe(false);
+  });
+  it('primary and final classes (الثالث، السادس) have no exemption', () => {
+    expect(exemptionFor({exemptionEnabled: true}, 'الأول المتوسط')).toBe('auto');
+    expect(exemptionFor({exemptionEnabled: true}, 'السادس الابتدائي')).toBe(false);
+    expect(exemptionFor({exemptionEnabled: false}, 'الأول المتوسط')).toBe(false);
+    // The final classes have ministerial exams.
+    expect(exemptionFor({exemptionEnabled: true}, 'الثالث المتوسط')).toBe(false);
+    expect(exemptionFor({exemptionEnabled: true}, 'السادس العلمي')).toBe(false);
+    expect(exemptionFor({exemptionEnabled: true}, 'الخامس الأدبي')).toBe('auto');
   });
 });

@@ -23,7 +23,7 @@ const t = ar.filesPage;
 type State = {files: TeacherFile[]; aiLeft: number; aiConfigured: boolean};
 const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 // «ملفاتي»: the teacher's own teaching files, with an AI helper that summarizes a file, solves homework in it, or
-// answers a question about it (ten answers per school per day).
+// answers a question about it (twenty answers per school per day).
 export function FilesManager({
   workspaceId,
   initial,

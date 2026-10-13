@@ -27,7 +27,7 @@ test('grade preview, section filters, yearly and student reports preserve histor
   const table = page.getByRole('table', {name: 'كشف درجات الصف', exact: true});
   await expect(table.locator('tbody tr')).toHaveCount(4);
   await expect(table).toContainText('غير مكتمل');
-  await page.getByRole('combobox', {name: 'الشعبة المصدر', exact: true}).selectOption({label: 'ب'});
+  await page.getByRole('combobox', {name: 'الشعبة', exact: true}).selectOption({label: 'ب'});
   await expect(table.locator('tbody tr')).toHaveCount(2);
   await kind(page, 'تقرير الطالب');
   await page.getByLabel('ابحث عن الطالب').fill('زينب');
@@ -36,8 +36,25 @@ test('grade preview, section filters, yearly and student reports preserve histor
     .getByRole('button', {name: /زينب أحمد/})
     .click();
   await expect(page.getByRole('table', {name: 'نتائج المواد'})).toContainText('ناجح');
-  await kind(page, 'ملخص السنة الدراسية');
-  await expect(page.getByRole('table', {name: 'إحصائيات الصفوف والمواد'})).toBeVisible();
+  // Statistics are not reports: they have their own page.
+  await expect(page.getByRole('radio', {name: /^ملخص السنة الدراسية/})).toHaveCount(0);
+  await expect(page.getByRole('radio', {name: /^تقرير النجاح والرسوب/})).toHaveCount(0);
+});
+test('the statistics page shows pass rates by class and subject and attendance by month', async ({page}) => {
+  await page.goto('/demo/stats');
+  await expect(page.getByRole('heading', {name: 'الإحصائيات', level: 1})).toBeVisible();
+  await expect(page.getByText('نسبة النجاح').first()).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'بحسب الصف'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'بحسب المادة'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'الحضور بحسب الشهر'})).toBeVisible();
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(page.viewportSize()!.width);
+});
+test('a student report without a chosen student prints every student of the class', async ({page}) => {
+  await kind(page, 'تقرير الطالب');
+  await expect(page.getByText('اترك البحث فارغًا لطباعة تقارير كل طلاب الصف')).toBeVisible();
+  await expect(page.getByRole('table', {name: 'بيانات الطالب'}).first()).toBeVisible();
+  expect(await page.getByRole('table', {name: 'بيانات الطالب'}).count()).toBeGreaterThan(1);
 });
 test('the monthly report opens on a month inside the year and names it', async ({page}) => {
   await kind(page, 'التقرير الشهري');
@@ -53,19 +70,16 @@ test('Excel downloads use local demo data without API calls and keep formulas as
   page.on('request', r => {
     if (r.url().includes('/api/reports')) writes++;
   });
-  await printOptions(page);
-  await page.getByLabel('ترويسة مخصصة').fill('=1+1');
   const text = await excelText(page);
-  expect(text).toContain('=1+1');
   expect(text).toContain('علي حسن');
   expect(writes).toBe(0);
 });
 test('only the fields a report needs are shown', async ({page}) => {
   await expect(page.getByLabel('من تاريخ', {exact: true})).toHaveCount(0);
-  await expect(page.getByLabel('المادة / سجل الدرجات')).toHaveCount(1);
+  await expect(page.getByRole('combobox', {name: 'المادة', exact: true})).toHaveCount(1);
   await kind(page, 'تقرير الحضور');
   await expect(page.getByLabel('من تاريخ', {exact: true})).toBeVisible();
-  await expect(page.getByLabel('المادة / سجل الدرجات')).toHaveCount(0);
+  await expect(page.getByRole('combobox', {name: 'المادة', exact: true})).toHaveCount(0);
   await kind(page, 'تقرير الطالب');
   await expect(page.getByLabel('ابحث عن الطالب')).toBeVisible();
   await expect(page.getByLabel('من تاريخ', {exact: true})).toHaveCount(0);
@@ -74,8 +88,8 @@ test('only the fields a report needs are shown', async ({page}) => {
 });
 test('Arabic A4 print hides controls and retains custom metadata and signatures', async ({page}, info) => {
   await printOptions(page);
-  await page.getByLabel('ترويسة مخصصة').fill('مدرسة التجربة');
-  await page.getByLabel('تذييل مخصص').fill('نسخة للمراجعة');
+  // No free header or footer texts: the official heading and footer carry the details.
+  await expect(page.getByLabel('ترويسة مخصصة')).toHaveCount(0);
   await page.getByLabel('اسم الموقّع / المدير').fill('المدير التجريبي');
   await page.evaluate(() => {
     window.print = () => {
@@ -87,7 +101,6 @@ test('Arabic A4 print hides controls and retains custom metadata and signatures'
   await page.emulateMedia({media: 'print'});
   await expect(page.getByRole('radiogroup', {name: 'نوع التقرير'})).not.toBeVisible();
   await expect(page.getByRole('region', {name: 'معاينة التقرير'})).toContainText('المدير التجريبي');
-  await expect(page.locator('#report-print')).toContainText('نسخة للمراجعة');
   const pdf = await page.pdf({
     preferCSSPageSize: true,
     printBackground: true,
@@ -244,13 +257,12 @@ test('official sheet: header and footer zones, logo, row numbers, blank columns,
   expect(sheetText).toContain('جمهورية العراق');
   expect(sheetText).toContain('نسبة النجاح');
 });
-test('report sheet works like Excel: letters and row numbers on screen, editable cells and headings', async ({
+test('report sheet: cells and headings can be typed over, with no spreadsheet letters or duplicate row numbers', async ({
   page,
 }) => {
   const table = page.getByRole('table', {name: 'كشف درجات الصف', exact: true});
-  // Spreadsheet letters and row numbers are shown on screen only.
-  await expect(table.locator('.excel-letter').first()).toHaveText('A');
-  await expect(table.locator('tbody .excel-rownum').first()).toHaveText('1');
+  await expect(table.locator('.excel-letter')).toHaveCount(0);
+  await expect(table.locator('.excel-rownum')).toHaveCount(0);
   const name = table.locator('tbody tr').first().locator('td').nth(1);
   const original = await name.textContent();
   await name.click();
@@ -277,8 +289,6 @@ test('report sheet works like Excel: letters and row numbers on screen, editable
   await expect(
     page.getByRole('table', {name: 'كشف درجات الصف', exact: true}).locator('thead th[scope=col]').nth(1)
   ).toHaveText('الاسم الكامل');
-  await page.emulateMedia({media: 'print'});
-  await expect(page.locator('.excel-letter').first()).toBeHidden();
 });
 test('the principal named in settings signs the reports, and the footer sits at the bottom of the page', async ({
   page,

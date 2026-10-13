@@ -110,14 +110,14 @@ export async function filesSuite(db) {
     );
     await rejects('SELECT private.file_delete($1,$2)', [wid, saved.id], /NOT_FOUND/);
     pass('members delete their school files; the path is returned for the storage object');
-    assert.equal((await db.query('SELECT private.ai_left($1) n', [wid])).rows[0].n, 10);
-    for (let i = 9; i >= 0; i--)
+    assert.equal((await db.query('SELECT private.ai_left($1) n', [wid])).rows[0].n, 20);
+    for (let i = 19; i >= 0; i--)
       assert.equal((await db.query("SELECT private.ai_take($1,'summary',NULL) n", [wid])).rows[0].n, i);
     await rejects("SELECT private.ai_take($1,'summary',NULL)", [wid], /AI_LIMIT/);
     await rejects("SELECT private.ai_take($1,'summary',NULL)", [foreign], /FORBIDDEN/);
     await rejects("SELECT private.ai_take($1,'hack',NULL)", [wid], /INVALID_INPUT/);
     assert.equal((await db.query('SELECT private.ai_left($1) n', [wid])).rows[0].n, 0);
-    pass('ten AI answers per school per day');
+    pass('twenty AI answers per school per day');
     await db.exec('SAVEPOINT raw');
     await assert.rejects(db.query('DELETE FROM teacher_files WHERE workspace_id=$1', [wid]), /permission denied/);
     await db.exec('ROLLBACK TO SAVEPOINT raw');

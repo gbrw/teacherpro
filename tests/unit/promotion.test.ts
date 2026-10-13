@@ -58,38 +58,15 @@ describe('academic promotion', () => {
       promotionCandidates(s, {...scope, sourceSectionId: sec}).find(r => r.student.code === 'ST-004')?.suggested
     ).toBe('skip');
   });
-  it('keeps second-round students out of the batch until their second-round result is saved', () => {
+  it('a student who failed a subject is suggested to repeat; there is no second round', () => {
     const {s, scope} = setup();
-    const g = s.grades;
-    g.roster.academic.workspace.secondRoundMaxSubjects = 3;
-    const book = g.books[0];
-    const col = g.columns.find(c => c.bookId === book.id && c.kind === 'second_round')!;
+    s.grades.roster.academic.workspace.secondRoundMaxSubjects = 3;
     const e = promotionCandidates(s, scope).find(r => r.student.code === 'ST-003')!.e;
     expect(promotionCandidates(s, scope).find(r => r.e.id === e.id)).toMatchObject({
       suggested: 'repeat',
       passed: false,
       overall: {status: 'failed'},
     });
-    g.cells = g.cells.filter(c => c.columnId !== col.id);
-    expect(promotionCandidates(s, scope).find(r => r.e.id === e.id)).toMatchObject({
-      suggested: 'skip',
-      passed: null,
-      overall: {status: 'second_round', failedSubjects: 1},
-    });
-    g.cells.push({enrollmentId: e.id, columnId: col.id, bookId: book.id, score: 70, version: 1});
-    expect(promotionCandidates(s, scope).find(r => r.e.id === e.id)).toMatchObject({
-      suggested: 'promote',
-      passed: true,
-      overall: {status: 'passed'},
-    });
-    g.cells.at(-1)!.score = 30;
-    expect(promotionCandidates(s, scope).find(r => r.e.id === e.id)).toMatchObject({
-      suggested: 'repeat',
-      passed: false,
-    });
-    g.cells.pop();
-    g.roster.academic.workspace.secondRoundMaxSubjects = 0;
-    expect(promotionCandidates(s, scope).find(r => r.e.id === e.id)?.suggested).toBe('repeat');
   });
   it('requires an explicit reason for overrides and manual decisions', () => {
     const {s, scope, choices} = setup();

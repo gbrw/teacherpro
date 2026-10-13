@@ -2,12 +2,11 @@ import {z} from 'zod';
 import {AcademicError} from './academic';
 import {
   calculateSubjectResult,
-  secondRoundColumn,
   studentOverall,
-  overallStatuses,
   type GradeSnapshot,
   type GradeBook,
   type OverallStatus,
+  type SubjectResult,
 } from './grades';
 import {attendanceStats, type AttendanceSnapshot} from './attendance';
 import {ar} from '@/i18n/ar';
@@ -83,6 +82,8 @@ export type ReportDocument = {
   metrics: {label: string; value: number | null; suffix?: string}[];
   notes: string[];
   passingScore?: number;
+  // Grade columns and their maximum, for the «نسبة النجاح» row (headings no longer carry «/ 100»).
+  gradeMax?: Record<string, number>;
   style?: {
     fontSize: number;
     density: 'compact' | 'normal' | 'relaxed';
@@ -95,13 +96,18 @@ export type ReportDocument = {
   };
 };
 const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
-const status = (p: boolean | null) => (p === null ? 'غير مكتمل' : p ? 'ناجح' : 'راسب');
+// There is no second round: a subject or a year is passed, failed, or not complete yet.
+const resultText = (r: Pick<SubjectResult, 'passed' | 'exempt'> | null) =>
+  !r || r.passed === null ? 'غير مكتمل' : r.exempt ? 'ناجح (معفى)' : r.passed ? 'ناجح' : 'راسب';
+const yearStatuses = ['passed', 'failed', 'incomplete'] as const;
 const overallNames: Record<OverallStatus, string> = {
   passed: 'ناجح',
-  second_round: 'مكمل (دور ثانٍ)',
+  second_round: 'راسب',
   failed: 'راسب',
   incomplete: 'غير مكتمل',
 };
+const yearStatus = (o: ReturnType<typeof studentOverall>) => (o.status === 'second_round' ? 'failed' : o.status);
+const byName = (a: {name: string}, b: {name: string}) => a.name.localeCompare(b.name, 'ar');
 const columnName = (c: GradeSnapshot['columns'][number]) => (c.name === c.kind ? ar.gradeKinds[c.kind] : c.name);
 export const displayReportCell = (v: ReportCell, digits: Digits = 'arab') =>
   v === null ? '—' : typeof v === 'number' ? formatNumber(v, digits, {maximumFractionDigits: 2}) : v;
@@ -170,22 +176,38 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
   );
   const sessionIds = new Set(sessions.map(r => r.id));
   const records = s.attendance.records.filter(r => sessionIds.has(r.sessionId) && enrollmentIds.has(r.enrollmentId));
-  const result = (b: GradeBook, eid: string) =>
-    calculateSubjectResult(
-      b.policy,
-      g.columns.filter(c => c.bookId === b.id),
-      Object.fromEntries(
-        g.cells.filter(c => c.bookId === b.id && c.enrollmentId === eid).map(c => [c.columnId, c.score])
+  const overalls = new Map<string, ReturnType<typeof studentOverall>>();
+  const overall = (e: (typeof selected)[number]) => {
+    if (!overalls.has(e.id)) overalls.set(e.id, studentOverall(g, e));
+    return overalls.get(e.id)!;
+  };
+  const result = (b: GradeBook, eid: string): SubjectResult => {
+    const e = selected.find(x => x.id === eid);
+    const fromYear = e && overall(e).subjects.find(r => r.book?.id === b.id)?.result;
+    return (
+      fromYear ??
+      calculateSubjectResult(
+        b.policy,
+        g.columns.filter(c => c.bookId === b.id),
+        Object.fromEntries(
+          g.cells.filter(c => c.bookId === b.id && c.enrollmentId === eid).map(c => [c.columnId, c.score])
+        )
       )
     );
+  };
+  const studentOf = (e: {studentId: string}) => g.roster.students.find(st => st.id === e.studentId)!;
+  const sortByName = <T extends {studentId: string}>(list: T[]) =>
+    [...list].sort((x, y) => byName(studentOf(x), studentOf(y)));
   const subject = (b: GradeBook) => a.subjects.find(r => r.id === b.subjectId)?.name ?? '';
   const tables: ReportTable[] = [],
     metrics: ReportDocument['metrics'] = [];
+  const gradeMax: Record<string, number> = {};
+  const graded = (name: string, max = 100) => ((gradeMax[name] = max), name);
   const metadata: [string, string][] = [
     ['المدرسة', a.workspace.schoolName],
-        ['السنة الدراسية', year.name],
+    ['السنة الدراسية', year.name],
     ['الصف', cls?.name ?? 'جميع الصفوف'],
-    ['الشعبة', sec?.name ?? 'جميع الشعب'],
+    ...(sec ? [['الشعبة', sec.name] as [string, string]] : []),
     ['المادة', book ? subject(book) : 'جميع المواد والحضور العام'],
     ['الفترة', `${o.from} — ${o.to}`],
   ];
@@ -194,7 +216,7 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     'الشرطة تعني أن القيمة غير متوفرة، والصفر درجة مسجلة. النتائج تتبع سياسة كل سجل درجات؛ غير المكتمل لا يُحسب راسبًا.',
   ];
   const gradeSummary = (b: GradeBook) => {
-    const rows = roster.filter(e => e.classId === b.classId).map(e => ({e, ...result(b, e.id)}));
+    const rows = sortByName(roster.filter(e => e.classId === b.classId)).map(e => ({e, ...result(b, e.id)}));
     const values = rows.flatMap(r => (r.effectiveGrade === null ? [] : [r.effectiveGrade]));
     const passed = rows.filter(r => r.effectivePassed === true).length,
       failed = rows.filter(r => r.effectivePassed === false).length;
@@ -208,112 +230,87 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     };
   };
   if (book && ['grades', 'passFail', 'official'].includes(o.kind)) {
-    const cols = g.columns
-      .filter(c => c.bookId === book.id && !c.archived && c.enabled)
-      .sort((a, b) => a.sortOrder - b.sortOrder);
+    const pick = (ids: string[]) =>
+      g.columns
+        .filter(c => c.bookId === book.id && !c.archived && c.enabled && ids.includes(c.id))
+        .sort((a, b) => a.sortOrder - b.sortOrder);
+    const terms = pick(book.policy.annualIds),
+      exam = pick([book.policy.examId]);
+    const score = (c: (typeof terms)[number], eid: string) =>
+      g.cells.find(v => v.columnId === c.id && v.enrollmentId === eid)?.score ?? null;
     const summary = gradeSummary(book),
-      full = ['grades', 'official'].includes(o.kind),
-      second = !!secondRoundColumn(g.columns.filter(c => c.bookId === book.id));
-    const groups =
-      full && cols.length
-        ? Array.from({length: Math.ceil(cols.length / 6)}, (_, i) => cols.slice(i * 6, i * 6 + 6))
-        : [[]];
-    for (const [index, group] of groups.entries())
-      tables.push({
-        title: reportNames[o.kind] + (groups.length > 1 ? ` · ${index + 1}/${groups.length}` : ''),
-        columns: [
-          'رمز الطالب',
-          'اسم الطالب',
-          'الشعبة',
-          'حالة الالتحاق',
-          ...group.map(c => `${columnName(c)} / ${c.maxScore}`),
-          'السعي السنوي / 100',
-          'النهائي / 100',
-          ...(second ? ['نتيجة الدور الثاني / 100'] : []),
-          'النتيجة',
-        ],
-        rows: summary.rows.map(r => {
-          const st = g.roster.students.find(st => st.id === r.e.studentId)!;
-          return [
-            st.code,
-            st.name,
-            a.sections.find(x => x.id === r.e.sectionId)?.name ?? '',
-            st.archived ? 'طالب مؤرشف' : r.e.status === 'active' ? 'منتظم' : 'منسحب',
-            ...group.map(c => g.cells.find(v => v.columnId === c.id && v.enrollmentId === r.e.id)?.score ?? null),
-            r.annualAverage,
-            r.finalGrade,
-            ...(second ? [r.secondRoundGrade] : []),
-            status(r.effectivePassed),
-          ];
-        }),
-      });
+      full = ['grades', 'official'].includes(o.kind);
+    tables.push({
+      title: reportNames[o.kind],
+      columns: [
+        'اسم الطالب',
+        'الشعبة',
+        ...(full ? terms.map(c => graded(columnName(c), c.maxScore)) : []),
+        graded('السعي السنوي'),
+        ...(full ? exam.map(c => graded(columnName(c), c.maxScore)) : []),
+        graded('الدرجة النهائية'),
+        'النتيجة',
+      ],
+      rows: summary.rows.map(r => [
+        studentOf(r.e).name,
+        a.sections.find(x => x.id === r.e.sectionId)?.name ?? '',
+        ...(full ? terms.map(c => score(c, r.e.id)) : []),
+        r.annualAverage,
+        ...(full ? exam.map(c => score(c, r.e.id)) : []),
+        r.finalGrade,
+        resultText(r),
+      ]),
+    });
     metrics.push(
       {label: 'ناجح', value: summary.passed},
       {label: 'راسب', value: summary.failed},
       {label: 'غير مكتمل', value: summary.incomplete},
-      {label: 'نسبة النجاح', value: summary.rate, suffix: '%'},
-      {label: 'نسبة الرسوب', value: summary.rate === null ? null : 100 - summary.rate, suffix: '%'},
-      {label: 'متوسط النهائي', value: mean(summary.values)},
-      {label: 'أعلى درجة', value: summary.values.length ? Math.max(...summary.values) : null},
-      {label: 'أدنى درجة', value: summary.values.length ? Math.min(...summary.values) : null}
+      {label: 'نسبة النجاح', value: summary.rate, suffix: '%'}
     );
-    tables.push({
-      title: 'مقارنة أعمدة الدرجات والفصول',
-      columns: ['العمود', 'الدرجة القصوى', 'الدرجات المسجلة', 'متوسط الدرجة', 'المتوسط من 100'],
-      rows: cols.map(c => {
-        const ids = new Set(summary.rows.map(r => r.e.id));
-        const values = g.cells
-          .filter(r => r.columnId === c.id && ids.has(r.enrollmentId) && r.score !== null)
-          .map(r => r.score!);
-        const avg = mean(values);
-        return [columnName(c), c.maxScore, values.length, avg, avg === null ? null : (avg / c.maxScore) * 100];
-      }),
-    });
-    notes.push(
-      'نسب النجاح والرسوب من النتائج المكتملة في المادة المختارة فقط، والمتوسطات تستبعد القيم المفقودة. الفترة الزمنية تخص الحضور؛ الدرجات لقطة السنة المحفوظة وليست درجات شهرية.'
-    );
+    if (o.kind === 'passFail')
+      tables.push({
+        title: 'الخلاصة',
+        columns: ['عدد الطلاب', 'ناجح', 'راسب', 'غير مكتمل', 'نسبة النجاح %'],
+        rows: [[summary.rows.length, summary.passed, summary.failed, summary.incomplete, summary.rate]],
+      });
   }
   if (o.kind === 'results' && cls) {
     const subjects = cls.subjectIds.map(id => a.subjects.find(r => r.id === id)?.name ?? '');
-    const rows = roster.map(e => ({e, overall: studentOverall(g, e)}));
-    const count = (k: OverallStatus) => rows.filter(r => r.overall.status === k).length;
+    const rows = sortByName(roster).map(e => ({e, year: overall(e)}));
+    const count = (k: (typeof yearStatuses)[number]) => rows.filter(r => yearStatus(r.year) === k).length;
     tables.push({
       title: reportNames.results,
       columns: [
-        'رمز الطالب',
         'اسم الطالب',
         'الشعبة',
-        'حالة الالتحاق',
-        ...subjects.map(n => `${n} / 100`),
+        ...subjects.map(n => graded(n)),
         'مواد الرسوب',
         'المعدل العام',
         'النتيجة العامة',
       ],
-      rows: rows.map(({e, overall}) => {
-        const st = g.roster.students.find(st => st.id === e.studentId)!;
-        return [
-          st.code,
-          st.name,
-          a.sections.find(x => x.id === e.sectionId)?.name ?? '',
-          st.archived ? 'طالب مؤرشف' : e.status === 'active' ? 'منتظم' : 'منسحب',
-          ...overall.subjects.map(r => r.result?.effectiveGrade ?? null),
-          overall.failedSubjects,
-          overall.average,
-          overallNames[overall.status],
-        ];
-      }),
+      rows: rows.map(({e, year: y}) => [
+        studentOf(e).name,
+        a.sections.find(x => x.id === e.sectionId)?.name ?? '',
+        ...y.subjects.map(r => r.result?.effectiveGrade ?? null),
+        y.failedSubjects,
+        y.average,
+        y.generalExempt ? 'ناجح (معفى)' : overallNames[y.status],
+      ]),
     });
     const decided = count('passed') + count('failed');
-    metrics.push(...overallStatuses.map(k => ({label: overallNames[k], value: count(k)})), {
-      label: 'نسبة النجاح',
-      value: decided ? (count('passed') / decided) * 100 : null,
-      suffix: '%',
+    tables.push({
+      title: 'الخلاصة',
+      columns: ['عدد الطلاب', 'ناجح', 'راسب', 'غير مكتمل', 'نسبة النجاح %'],
+      rows: [
+        [
+          rows.length,
+          count('passed'),
+          count('failed'),
+          count('incomplete'),
+          decided ? (count('passed') / decided) * 100 : null,
+        ],
+      ],
     });
-    notes.push(
-      a.workspace.secondRoundMaxSubjects > 0
-        ? `النتيجة العامة تشمل جميع مواد الصف: الناجح في كل المواد ناجح، والراسب في ${a.workspace.secondRoundMaxSubjects} مواد أو أقل مكمل يؤدي الدور الثاني، ومن تجاوز ذلك أو رسب في الدور الثاني راسب. المادة دون سجل درجات تجعل النتيجة غير مكتملة. نسبة النجاح من النتائج المحسومة فقط.`
-        : 'النتيجة العامة تشمل جميع مواد الصف: الناجح في كل المواد ناجح، والراسب في أي مادة راسب. المادة دون سجل درجات تجعل النتيجة غير مكتملة. نسبة النجاح من النتائج المحسومة فقط.'
-    );
   }
   if (o.kind === 'student' || o.kind === 'year') {
     const books = g.books.filter(
@@ -323,58 +320,46 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
         (!book || b.id === book.id) &&
         roster.some(e => e.classId === b.classId)
     );
-    if (o.kind === 'student')
+    if (o.kind === 'student' && student) {
+      const e = roster[0];
+      tables.push({
+        title: 'بيانات الطالب',
+        columns: ['اسم الطالب', 'الصف', 'الشعبة'],
+        rows: e
+          ? [
+              [
+                student.name,
+                a.classes.find(c => c.id === e.classId)?.name ?? '',
+                a.sections.find(x => x.id === e.sectionId)?.name ?? '',
+              ],
+            ]
+          : [],
+      });
       tables.push({
         title: 'نتائج المواد',
-        columns: [
-          'الصف',
-          'الشعبة',
-          'المادة',
-          'السعي السنوي / 100',
-          'النهائي / 100',
-          'نتيجة الدور الثاني / 100',
-          'النتيجة',
-        ],
+        columns: ['المادة', graded('السعي السنوي'), graded('الدرجة النهائية'), 'النتيجة'],
         rows: books.flatMap(b =>
           roster
-            .filter(e => e.classId === b.classId)
-            .map(e => {
-              const r = result(b, e.id);
-              return [
-                a.classes.find(c => c.id === b.classId)?.name ?? '',
-                a.sections.find(x => x.id === e.sectionId)?.name ?? '',
-                subject(b),
-                r.annualAverage,
-                r.finalGrade,
-                r.secondRoundGrade,
-                status(r.effectivePassed),
-              ];
+            .filter(x => x.classId === b.classId)
+            .map(x => {
+              const r = result(b, x.id);
+              return [subject(b), r.annualAverage, r.finalGrade, resultText(r)];
             })
         ),
       });
-    if (o.kind === 'student')
-      for (const e of roster) {
-        const overall = studentOverall(g, e);
-        metadata.push([
-          'النتيجة العامة',
-          `${overallNames[overall.status]}${overall.average === null ? '' : ` · المعدل ${overall.average}`}`,
-        ]);
+      if (e) {
+        const y = overall(e);
+        tables.push({
+          title: 'النتيجة العامة',
+          columns: ['المعدل العام', 'مواد الرسوب', 'النتيجة العامة'],
+          rows: [[y.average, y.failedSubjects, y.generalExempt ? 'ناجح (معفى)' : overallNames[y.status]]],
+        });
       }
-    else
+    }
+    if (o.kind === 'year') {
       tables.push({
         title: 'إحصائيات الصفوف والمواد',
-        columns: [
-          'الصف',
-          'المادة',
-          'الطلاب',
-          'ناجح',
-          'راسب',
-          'غير مكتمل',
-          'نسبة النجاح %',
-          'متوسط النهائي',
-          'أعلى درجة',
-          'أدنى درجة',
-        ],
+        columns: ['الصف', 'المادة', 'الطلاب', 'ناجح', 'راسب', 'غير مكتمل', 'نسبة النجاح %', 'متوسط الدرجة النهائية'],
         rows: books.map(b => {
           const r = gradeSummary(b);
           return [
@@ -386,30 +371,29 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
             r.incomplete,
             r.rate,
             mean(r.values),
-            r.values.length ? Math.max(...r.values) : null,
-            r.values.length ? Math.min(...r.values) : null,
           ];
         }),
       });
-    if (o.kind === 'year') {
-      const classIds = [...new Set(roster.map(e => e.classId))];
+      const classIds = a.classes
+        .filter(c => roster.some(e => e.classId === c.id))
+        .sort((x, y) => x.sortOrder - y.sortOrder)
+        .map(c => c.id);
       tables.push({
         title: 'النتائج العامة بحسب الصف',
-        columns: ['الصف', 'الطلاب', ...overallStatuses.map(k => overallNames[k]), 'نسبة النجاح %'],
+        columns: ['الصف', 'الطلاب', ...yearStatuses.map(k => overallNames[k]), 'نسبة النجاح %'],
         rows: classIds.map(id => {
-          const list = roster.filter(e => e.classId === id).map(e => studentOverall(g, e).status);
-          const n = (k: OverallStatus) => list.filter(v => v === k).length;
+          const list = roster.filter(e => e.classId === id).map(e => yearStatus(overall(e)));
+          const n = (k: (typeof yearStatuses)[number]) => list.filter(v => v === k).length;
           const decided = n('passed') + n('failed');
           return [
             a.classes.find(c => c.id === id)?.name ?? '',
             list.length,
-            ...overallStatuses.map(n),
+            ...yearStatuses.map(n),
             decided ? (n('passed') / decided) * 100 : null,
           ];
         }),
       });
     }
-    notes.push('إحصائيات المواد تعرض كل مادة على حدة، والنتيجة العامة للطالب تشمل جميع مواد صفه.');
   }
   if (['attendance', 'monthly', 'student', 'year'].includes(o.kind)) {
     const stats = attendanceStats(records);
@@ -421,61 +405,75 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
       {label: 'غير مسجل', value: stats.unmarked},
       {label: 'نسبة الحضور', value: stats.rate, suffix: '%'}
     );
-    const withRecords = selected.filter(e => records.some(r => r.enrollmentId === e.id));
-    // Optional warning: absence share of recorded opportunities (excused and unmarked excluded) at or above the chosen limit.
+    // With no sessions in the period there is nothing to list.
+    const listed = !sessions.length
+      ? []
+      : sortByName(selected.filter(e => roster.includes(e) || records.some(r => r.enrollmentId === e.id)));
+    const dateText = (d: string) =>
+      new Date(`${d}T00:00:00Z`).toLocaleDateString('ar-IQ-u-nu-latn', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      });
+    const wholeYear = o.from === year.startsOn && o.to === year.endsOn;
+    const period =
+      o.kind === 'monthly'
+        ? ` · شهر ${new Date(`${o.from}T00:00:00Z`).toLocaleDateString('ar-IQ-u-nu-latn', {month: 'long', year: 'numeric', timeZone: 'UTC'})}`
+        : wholeYear
+          ? ''
+          : ` · من ${dateText(o.from)} إلى ${dateText(o.to)}`;
+    // Optional warning: absence share of recorded days (excused excluded) at or above the chosen limit.
     const limit = o.absenceLimit ?? null;
     const absence = (t: ReturnType<typeof attendanceStats>) =>
       t.present + t.late + t.absent ? (t.absent / (t.present + t.late + t.absent)) * 100 : null;
     const over = (t: ReturnType<typeof attendanceStats>) => limit !== null && (absence(t) ?? 0) >= limit;
-    if (limit !== null)
-      metrics.push({
-        label: 'تجاوزوا حد الغياب',
-        value: withRecords.filter(e => over(attendanceStats(records.filter(r => r.enrollmentId === e.id)))).length,
-      });
-    tables.push({
-      title: 'ملخص حضور الطلاب',
-      columns: [
-        'رمز الطالب',
-        'اسم الطالب',
-        'الصف',
-        'الشعبة',
-        'حاضر',
-        'غائب',
-        'متأخر',
-        'مجاز',
-        'غير مسجل',
-        'الحضور %',
-        ...(limit !== null ? [`تجاوز حد الغياب ${limit}%`] : []),
-      ],
-      rows: withRecords
-        .map(e => {
-          const st = g.roster.students.find(r => r.id === e.studentId)!;
+    const late = stats.late > 0;
+    if (o.kind !== 'student')
+      tables.push({
+        title: `ملخص حضور الطلاب${period}`,
+        columns: [
+          'اسم الطالب',
+          ...(cls ? [] : ['الصف']),
+          'الشعبة',
+          'حاضر',
+          'غائب',
+          ...(late ? ['متأخر'] : []),
+          'مجاز',
+          'نسبة الحضور %',
+          ...(limit !== null ? [`تجاوز حد الغياب ${limit}%`] : []),
+        ],
+        rows: listed.map(e => {
           const t = attendanceStats(records.filter(r => r.enrollmentId === e.id));
           return [
-            st.code,
-            st.name,
-            a.classes.find(r => r.id === e.classId)?.name ?? '',
+            studentOf(e).name,
+            ...(cls ? [] : [a.classes.find(r => r.id === e.classId)?.name ?? '']),
             a.sections.find(r => r.id === e.sectionId)?.name ?? '',
             t.present,
             t.absent,
-            t.late,
+            ...(late ? [t.late] : []),
             t.excused,
-            t.unmarked,
             t.rate,
             ...(limit !== null ? [over(t) ? 'نعم' : 'لا'] : []),
           ];
-        })
-        .sort((a, b) => Number(b[5]) - Number(a[5])),
-    });
+        }),
+      });
+    else
+      tables.push({
+        title: 'ملخص الحضور',
+        columns: ['حاضر', 'غائب', ...(late ? ['متأخر'] : []), 'مجاز', 'نسبة الحضور %'],
+        rows: [[stats.present, stats.absent, ...(late ? [stats.late] : []), stats.excused, stats.rate]],
+      });
     if (o.kind === 'student')
       tables.push({
         title: 'تفاصيل الحضور',
         columns: ['التاريخ', 'المادة', 'الحالة', 'الملاحظة'],
         rows: records
-          .map(r => {
-            const session = sessions.find(x => x.id === r.sessionId)!;
+          .map(r => ({r, session: sessions.find(x => x.id === r.sessionId)!}))
+          .sort((x, y) => x.session.date.localeCompare(y.session.date))
+          .map(({r, session}) => {
             return [
-              session.date,
+              dateText(session.date),
               session.subjectId ? (a.subjects.find(x => x.id === session.subjectId)?.name ?? '') : 'حضور عام',
               {present: 'حاضر', absent: 'غائب', late: 'متأخر', excused: 'مجاز', unmarked: 'غير مسجل'}[
                 r.status ?? 'unmarked'
@@ -483,16 +481,21 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
               r.notes,
             ];
           })
-          .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+          .filter(r => r[2] !== 'غير مسجل'),
       });
     if (o.kind === 'year')
       tables.push({
         title: 'الحضور بحسب الشهر',
-        columns: ['الشهر', 'حاضر', 'غائب', 'متأخر', 'مجاز', 'غير مسجل', 'الحضور %'],
+        columns: ['الشهر', 'حاضر', 'غائب', ...(late ? ['متأخر'] : []), 'مجاز', 'نسبة الحضور %'],
         rows: [...new Set(sessions.map(r => r.date.slice(0, 7)))].sort().map(month => {
           const ids = new Set(sessions.filter(r => r.date.startsWith(month)).map(r => r.id));
           const t = attendanceStats(records.filter(r => ids.has(r.sessionId)));
-          return [month, t.present, t.absent, t.late, t.excused, t.unmarked, t.rate];
+          const name = new Date(`${month}-01T00:00:00Z`).toLocaleDateString('ar-IQ-u-nu-latn', {
+            month: 'long',
+            year: 'numeric',
+            timeZone: 'UTC',
+          });
+          return [name, t.present, t.absent, ...(late ? [t.late] : []), t.excused, t.rate];
         }),
       });
     notes.push(
@@ -524,6 +527,7 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     tables,
     metrics,
     notes,
+    gradeMax,
   };
   return o.layout ? applyReportLayout(doc, o.layout) : doc;
 }

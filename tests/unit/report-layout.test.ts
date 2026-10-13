@@ -61,16 +61,16 @@ describe('saved report layouts', () => {
         ...o,
         layout: layout({
           columns: [
-            {name: 'اسم الطالب', hidden: false, width: 30, label: ''},
-            {name: 'رمز الطالب', hidden: false, width: 0, label: ''},
-            {name: 'حالة الالتحاق', hidden: true, width: 0, label: ''},
+            {name: 'الشعبة', hidden: false, width: 30, label: ''},
+            {name: 'اسم الطالب', hidden: false, width: 0, label: ''},
+            {name: 'النتيجة', hidden: true, width: 0, label: ''},
           ],
         }),
       },
       stamp
     ).tables[0];
-    expect(d.columns.slice(0, 3)).toEqual(['اسم الطالب', 'رمز الطالب', 'الشعبة']);
-    expect(d.columns).not.toContain('حالة الالتحاق');
+    expect(d.columns.slice(0, 2)).toEqual(['الشعبة', 'اسم الطالب']);
+    expect(d.columns).not.toContain('النتيجة');
     expect(d.widths?.slice(0, 2)).toEqual([30, 0]);
     expect(d.rows[0][0]).toBe(plain.rows[0][1]);
     expect(d.rows[0][1]).toBe(plain.rows[0][0]);
@@ -121,7 +121,7 @@ describe('saved report layouts', () => {
     const {s, o} = setup();
     const d = buildReport(
       s,
-      {...o, layout: layout({columns: [{name: 'رمز الطالب', hidden: false, width: 12, label: ''}]})},
+      {...o, layout: layout({columns: [{name: 'اسم الطالب', hidden: false, width: 12, label: ''}]})},
       stamp
     );
     const Excel = await import('exceljs'),
@@ -177,14 +177,15 @@ describe('official sheet layout', () => {
   it('computes the pass rate of each grade column against the pass mark, only when asked', () => {
     const {s, o} = setup();
     expect(buildReport(s, o, stamp).tables[0].passRates).toBeUndefined();
-    const t = buildReport(s, {...o, layout: layout({passRateRow: true})}, stamp).tables[0];
+    const doc = buildReport(s, {...o, layout: layout({passRateRow: true})}, stamp);
+    const t = doc.tables[0];
     expect(t.passRates).toBeDefined();
     t.columns.forEach((c, i) => {
-      const max = /\/\s*(\d+)$/.exec(c);
+      const max = doc.gradeMax?.[c];
       if (!max) return expect(t.passRates![i]).toBeNull();
       const values = t.rows.map(r => r[i]).filter((v): v is number => typeof v === 'number');
       if (!values.length) return;
-      const expected = (values.filter(v => (v / Number(max[1])) * 100 >= 50).length / values.length) * 100;
+      const expected = (values.filter(v => (v / max) * 100 >= 50).length / values.length) * 100;
       expect(t.passRates![i]).toBeCloseTo(expected);
     });
   });
@@ -236,11 +237,11 @@ describe('report sheet editing', () => {
     expect(t.sources).toContain('اسم الطالب');
     const edited = applyCellEdits(d, {
       [cellKey(0, 0, 'اسم الطالب')]: 'اسم معدّل',
-      [cellKey(0, 1, 'الفصل الأول / 100')]: '٩٩',
+      [cellKey(0, 1, 'الفصل الأول')]: '٩٩',
     });
     const name = t.columns.indexOf('الاسم الكامل');
     expect(edited.tables[0].rows[0][name]).toBe('اسم معدّل');
-    expect(edited.tables[0].rows[1][t.sources!.indexOf('الفصل الأول / 100')]).toBe(99);
+    expect(edited.tables[0].rows[1][t.sources!.indexOf('الفصل الأول')]).toBe(99);
     expect(d.tables[0].rows[0][name]).not.toBe('اسم معدّل');
   });
 });

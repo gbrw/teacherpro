@@ -3,7 +3,7 @@ import {ClassOptions} from './class-options';
 import {convertDigits, useDigits} from './digits-provider';
 import {requireReportFeatures, type Entitlements} from '@/domain/billing';
 import {useState, useSyncExternalStore, type ComponentProps, type CSSProperties} from 'react';
-import {Download, FileDown, Printer, BarChart3} from 'lucide-react';
+import {Download, FileDown, Printer} from 'lucide-react';
 import {
   buildReport,
   displayReportCell,
@@ -35,57 +35,6 @@ import {ar} from '@/i18n/ar';
 
 const field = 'control';
 const demoTemplatesKey = 'masar-report-templates';
-function ReportCharts({doc}: {doc: ReportDocument}) {
-  const digits = useDigits();
-  const columns = doc.tables.find(t => t.title === 'مقارنة أعمدة الدرجات والفصول');
-  const yearly = doc.tables.find(t => t.title === 'إحصائيات الصفوف والمواد');
-  const metrics = [
-    ...doc.metrics.filter(m => m.suffix === '%'),
-    ...(columns?.rows ?? []).map(r => ({
-      label: `${ar.reportNormalizedAverage} · ${r[0]}`,
-      value: r[4] as number | null,
-      suffix: ' / 100',
-    })),
-    ...(yearly?.rows ?? []).map(r => ({
-      label: `${r[0]} · ${r[1]} · ${ar.reportFinalAverage}`,
-      value: r[7] as number | null,
-      suffix: ' / 100',
-    })),
-  ];
-  return (
-    <div className="report-charts panel p-5">
-      <h2 className="mb-4 flex items-center gap-2 text-sm font-bold">
-        <BarChart3 className="size-4" />
-        {ar.reportChart}
-      </h2>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {metrics.map((m, i) => (
-          <div key={i}>
-            <p className="mb-2 flex justify-between gap-3 text-xs">
-              <span>{m.label}</span>
-              <b className="shrink-0">
-                {displayReportCell(m.value, digits)}
-                {m.value === null ? '' : m.suffix}
-              </b>
-            </p>
-            <div
-              role="meter"
-              aria-label={m.label}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={m.value ?? undefined}
-              aria-valuetext={m.value === null ? ar.reportMissing : undefined}
-              className="h-3 overflow-hidden rounded-full bg-muted"
-            >
-              <div className="h-full rounded-full bg-primary" style={{width: `${m.value ?? 0}%`}} />
-            </div>
-          </div>
-        ))}
-      </div>
-      {!metrics.length && <p className="text-xs text-muted-foreground">{ar.reportChartHint}</p>}
-    </div>
-  );
-}
 const padding = {compact: '2px', normal: '4px', relaxed: '7px'};
 // Three zones like an official sheet: right, center and left (the first child sits on the right in RTL), with the
 // logo in one of them. Nothing is drawn when every zone is empty.
@@ -469,7 +418,7 @@ function ReportsWorkspace({
   };
   const year = a.years.find(y => y.id === options.yearId)!,
     classes = a.classes.filter(c => c.yearId === options.yearId),
-    sections = a.sections.filter(s => s.classId === options.classId),
+    sections = a.sections.filter(s => s.classId === options.classId && s.yearId === options.yearId && !s.archived),
     books = state.grades.books.filter(
       b => b.yearId === options.yearId && (!options.classId || b.classId === options.classId)
     );
@@ -683,6 +632,40 @@ function ReportsWorkspace({
       to: y.endsOn,
     });
   }
+  // Each report opens with what it needs already chosen: a class and its first subject for grade sheets, a class for
+  // the results, and the current month (inside the year) for the monthly report.
+  function scopeFor(k: ReportOptions['kind']): Partial<ReportOptions> {
+    const needsBook = ['grades', 'passFail', 'official'].includes(k);
+    const yearBooks = state.grades.books.filter(b => b.yearId === options.yearId);
+    let classId = options.classId;
+    if ((needsBook || k === 'results') && !classId)
+      classId = (needsBook ? yearBooks[0]?.classId : undefined) ?? classes.find(c => !c.archived)?.id ?? null;
+    const bookId = needsBook
+      ? ((
+          yearBooks.find(b => b.id === options.bookId && b.classId === classId) ??
+          yearBooks.find(b => b.classId === classId)
+        )?.id ?? null)
+      : null;
+    const scope: Partial<ReportOptions> = {
+      kind: k,
+      classId,
+      bookId,
+      sectionId: classId === options.classId ? options.sectionId : null,
+      studentId: k === 'student' ? null : options.studentId,
+    };
+    if (k === 'monthly') {
+      const today = new Date().toISOString().slice(0, 10);
+      const day = today < year.startsOn ? year.startsOn : today > year.endsOn ? year.endsOn : today;
+      const first = `${day.slice(0, 7)}-01`;
+      const last = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 0)).toISOString().slice(0, 10);
+      scope.from = first < year.startsOn ? year.startsOn : first;
+      scope.to = last > year.endsOn ? year.endsOn : last;
+    } else if (options.kind === 'monthly') {
+      scope.from = year.startsOn;
+      scope.to = year.endsOn;
+    }
+    return scope;
+  }
   function setClass(id: string) {
     update({
       classId: id || null,
@@ -703,43 +686,43 @@ function ReportsWorkspace({
           {ar.reportPick}
         </h2>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="radiogroup" aria-label={ar.reportType}>
-          {reportKinds.map(k => {
-            const locked =
-              !demo &&
-              (['student', 'monthly', 'results', 'year', 'official'].includes(k)
-                ? !entitlements?.features.advanced_reports
-                : k === 'passFail'
-                  ? !entitlements?.features.advanced_analytics
-                  : false);
-            const selected = options.kind === k;
-            return (
-              <button
-                key={k}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                disabled={locked}
-                onClick={() => {
-                  // Each report kind opens with its own saved customization.
-                  setLayout(templates[k]?.layout ?? officialLayoutFor(k));
-                  setSaveState('idle');
-                  update({
-                    ...templateOptions(templates[k], options),
-                    kind: k,
-                    bookId: ['attendance', 'monthly', 'year', 'student', 'results'].includes(k) ? null : options.bookId,
-                    studentId: k === 'student' ? null : options.studentId,
-                  });
-                  setStudentQuery('');
-                }}
-                className={`rounded-2xl border p-3 text-right transition disabled:opacity-50 ${selected ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-border bg-card hover:bg-muted'}`}
-              >
-                <b className="block text-sm">{reportNames[k]}</b>
-                <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                  {locked ? ar.reportLocked : ar.reportKindHints[k]}
-                </span>
-              </button>
-            );
-          })}
+          {reportKinds
+            .filter(k => k !== 'official')
+            .map(k => {
+              const locked =
+                !demo &&
+                (['student', 'monthly', 'results', 'year', 'official'].includes(k)
+                  ? !entitlements?.features.advanced_reports
+                  : k === 'passFail'
+                    ? !entitlements?.features.advanced_analytics
+                    : false);
+              const selected = options.kind === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={locked}
+                  onClick={() => {
+                    // Each report kind opens with its own saved customization.
+                    setLayout(templates[k]?.layout ?? officialLayoutFor(k));
+                    setSaveState('idle');
+                    update({
+                      ...templateOptions(templates[k], options),
+                      ...scopeFor(k),
+                    });
+                    setStudentQuery('');
+                  }}
+                  className={`rounded-2xl border p-3 text-right transition disabled:opacity-50 ${selected ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-border bg-card hover:bg-muted'}`}
+                >
+                  <b className="block text-sm">{reportNames[k]}</b>
+                  <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                    {locked ? ar.reportLocked : ar.reportKindHints[k]}
+                  </span>
+                </button>
+              );
+            })}
         </div>
       </section>
       <div className="report-controls panel grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -1057,11 +1040,14 @@ function ReportsWorkspace({
       <p className="report-controls text-xs leading-6 text-muted-foreground">{ar.reportPrintHint}</p>
       {!doc ? (
         <p className="report-controls panel p-6 text-sm" role="status">
-          {ar.reportScopeHint}
+          {options.kind === 'student' && !options.studentId
+            ? ar.reportPickStudent
+            : ['grades', 'passFail', 'official'].includes(options.kind) && !options.bookId
+              ? ar.reportNoBook
+              : ar.reportScopeHint}
         </p>
       ) : (
         <>
-          {(demo || entitlements?.features.advanced_analytics) && <ReportCharts doc={doc} />}
           <div className="report-controls flex flex-wrap items-center gap-3 text-xs leading-6 text-muted-foreground">
             <span>{ar.reportEditHint}</span>
             {Object.keys(edits).length > 0 && (

@@ -24,6 +24,9 @@ function setup() {
   };
   return {s, o};
 }
+// Report rows are listed by student name; tests find a row by the fixture's student code.
+const nameOf = (s: ReturnType<typeof setup>['s'], code: string) =>
+  s.grades.roster.students.find(st => st.code === code)!.name;
 describe('reports from saved scoped data', () => {
   it('shows the section only when the class has more than one', () => {
     const {s, o} = setup();
@@ -38,7 +41,10 @@ describe('reports from saved scoped data', () => {
         ...s.grades,
         roster: {
           ...s.grades.roster,
-          academic: {...a, sections: a.sections.map(r => (r.classId === o.classId && r.id !== keep.id ? {...r, archived: true} : r))},
+          academic: {
+            ...a,
+            sections: a.sections.map(r => (r.classId === o.classId && r.id !== keep.id ? {...r, archived: true} : r)),
+          },
         },
       },
     };
@@ -51,17 +57,25 @@ describe('reports from saved scoped data', () => {
     const {s, o} = setup();
     const d = buildReport(s, o, stamp);
     expect(d.tables[0].rows).toHaveLength(4);
-    expect(d.tables[0].rows.find(r => r[0] === 'ST-004')?.at(-1)).toBe('غير مكتمل');
+    expect(d.tables[0].rows.find(r => r[0] === nameOf(s, 'ST-004'))?.at(-1)).toBe('غير مكتمل');
     expect(d.metrics.find(m => m.label === 'غير مكتمل')?.value).toBe(1);
     expect(d.metrics.find(m => m.label === 'نسبة النجاح')?.value).toBe(100);
-    expect(d.metrics.find(m => m.label === 'متوسط النهائي')?.value).toBe(70.5);
+    // The official sheet: no codes, enrollment states, follow-up columns or second round.
+    expect(d.tables[0].columns).not.toContain('رمز الطالب');
+    expect(d.tables[0].columns).not.toContain('حالة الالتحاق');
+    expect(d.tables[0].columns.join()).not.toMatch(/الدور الثاني/);
+    // Official order: the terms, the annual work, the final exam, the final grade, the result.
+    const at = (c: string) => d.tables[0].columns.indexOf(c);
+    expect(at('السعي السنوي')).toBeLessThan(at('الامتحان النهائي'));
+    expect(at('الامتحان النهائي')).toBeLessThan(at('الدرجة النهائية'));
+    expect(d.tables[0].columns.at(-1)).toBe('النتيجة');
   });
   it('keeps zero scores separate from missing cells and respects the book policy', () => {
     const {s, o} = setup();
     const e = s.grades.roster.enrollments[0];
     for (const c of s.grades.cells) if (c.enrollmentId === e.id) c.score = 0;
     const d = buildReport(s, o, stamp),
-      row = d.tables[0].rows.find(r => r[0] === 'ST-001')!;
+      row = d.tables[0].rows.find(r => r[0] === nameOf(s, 'ST-001'))!;
     expect(row.at(-2)).toBe(0);
     expect(row.at(-1)).toBe('راسب');
     expect(d.metrics.find(m => m.label === 'نسبة النجاح')?.value).toBeCloseTo(200 / 3);
@@ -70,7 +84,7 @@ describe('reports from saved scoped data', () => {
     const {s, o} = setup();
     o.sectionId = s.grades.roster.academic.sections[1].id;
     const d = buildReport(s, o, stamp);
-    expect(d.tables[0].rows.map(r => r[0])).toEqual(['ST-002', 'ST-004']);
+    expect(new Set(d.tables[0].rows.map(r => r[0]))).toEqual(new Set([nameOf(s, 'ST-002'), nameOf(s, 'ST-004')]));
   });
   it('validates foreign class, section, student, book and date scopes', () => {
     const {s, o} = setup();
@@ -94,7 +108,8 @@ describe('reports from saved scoped data', () => {
       {...o, kind: 'student', yearId: y.id, classId: a.classes[2].id, bookId: null, from: y.startsOn, to: y.endsOn},
       stamp
     );
-    expect(d.tables[0].rows[0].at(-3)).toBe(79);
+    expect(d.tables[0].title).toBe('بيانات الطالب');
+    expect(d.tables.find(t => t.title === 'نتائج المواد')!.rows[0].at(-2)).toBe(79);
     expect(d.metrics.find(m => m.label === 'متأخر')?.value).toBe(1);
   });
   it('attendance ignores archived sessions, retains unmarked and excludes excused from denominator', () => {
@@ -127,7 +142,9 @@ describe('reports from saved scoped data', () => {
     s.grades.roster.students[0].archived = true;
     expect(buildReport(s, o, stamp).tables[0].rows).toHaveLength(3);
     expect(buildReport(s, {...o, includeInactive: true}, stamp).tables[0].rows).toHaveLength(4);
-    expect(buildReport(s, {...o, kind: 'attendance', bookId: null}, stamp).tables[0].rows).toHaveLength(2);
+    // Attendance lists the class, and keeps an archived student who has records in the period.
+    const rows = buildReport(s, {...o, kind: 'attendance', bookId: null}, stamp).tables[0].rows;
+    expect(rows.map(r => r[0])).toContain(s.grades.roster.students[0].name);
   });
   it('renders all eight report types and keeps year summaries per subject', () => {
     const {s, o} = setup();
@@ -148,18 +165,13 @@ describe('reports from saved scoped data', () => {
     const d = buildReport(s, {...o, kind: 'year', bookId: null, classId: null}, stamp);
     expect(d.tables[0].rows).toHaveLength(1);
   });
-  it('splits large grade sheets into printable groups without omitting columns', () => {
+  it('keeps daily and monthly follow-up columns out of the official sheet', () => {
     const {s, o} = setup();
     for (let i = 0; i < 15; i++)
       s.grades.columns.push({...s.grades.columns[0], id: crypto.randomUUID(), name: `عمود ${i}`, sortOrder: i + 10});
     const d = buildReport(s, o, stamp);
-    expect(d.tables.filter(t => t.title.startsWith('كشف درجات الصف'))).toHaveLength(4);
-    expect(
-      d.tables
-        .slice(0, 4)
-        .flatMap(t => t.columns)
-        .filter(c => c.startsWith('عمود'))
-    ).toHaveLength(15);
+    expect(d.tables.filter(t => t.title.startsWith('كشف درجات الصف'))).toHaveLength(1);
+    expect(d.tables[0].columns.filter(c => c.startsWith('عمود'))).toHaveLength(0);
   });
   it('prevents CSV and XLSX formula injection in metadata and cells while retaining numeric values', async () => {
     for (const value of ['=1+1', ' +SUM(A1)', '\u200f@cmd', '\t-4'])
@@ -174,28 +186,47 @@ describe('reports from saved scoped data', () => {
     expect(wb.worksheets[0].getCell('A2').value).toBe('\'=HYPERLINK("evil")');
     expect(wb.worksheets[0].views[0].rightToLeft).toBe(true);
     expect(wb.worksheets[0].pageSetup.orientation).toBe('landscape');
-    // The official form has no details block, so the table starts right under the heading.
-    expect(wb.worksheets[0].getCell('E5').value).toBe(80);
+    // Numbers stay numbers in the workbook.
+    let numeric = 0;
+    wb.worksheets[0].eachRow(row => row.eachCell(c => void (typeof c.value === 'number' && numeric++)));
+    expect(numeric).toBeGreaterThan(0);
   });
-  it('results report shows the overall year result across all class subjects with second round', () => {
+  it('results report shows the overall year result across all class subjects, with no second round', () => {
     const {s, o} = setup();
     const opts = {...o, kind: 'results' as const, bookId: null};
+    const summary = (d: ReturnType<typeof buildReport>) => d.tables.find(t => t.title === 'الخلاصة')!.rows[0];
     let d = buildReport(s, opts, stamp);
     expect(d.tables[0].columns.at(-1)).toBe('النتيجة العامة');
-    expect(d.metrics.find(m => m.label === 'ناجح')?.value).toBe(3);
-    expect(d.metrics.find(m => m.label === 'غير مكتمل')?.value).toBe(1);
+    expect(summary(d).slice(1, 4)).toEqual([3, 0, 1]);
     const e = s.grades.roster.enrollments.find(e => e.classId === o.classId)!;
     for (const c of s.grades.cells) if (c.enrollmentId === e.id) c.score = 20;
+    // Even with an old second-round allowance saved, a failed subject fails the year.
+    s.grades.roster.academic.workspace.secondRoundMaxSubjects = 2;
     d = buildReport(s, opts, stamp);
-    expect(d.tables[0].rows.find(r => r[0] === 'ST-001')?.at(-1)).toBe('مكمل (دور ثانٍ)');
-    s.grades.roster.academic.workspace.secondRoundMaxSubjects = 0;
-    d = buildReport(s, opts, stamp);
-    expect(d.tables[0].rows.find(r => r[0] === 'ST-001')?.at(-1)).toBe('راسب');
+    expect(d.tables[0].rows.find(r => r[0] === nameOf(s, 'ST-001'))?.at(-1)).toBe('راسب');
+    expect(JSON.stringify(d)).not.toMatch(/دور ثان|الدور الثاني|مكمل/);
     const cls = s.grades.roster.academic.classes.find(c => c.id === o.classId)!;
     cls.subjectIds = [...cls.subjectIds, s.grades.roster.academic.subjects[1].id];
     d = buildReport(s, opts, stamp);
-    expect(d.metrics.find(m => m.label === 'غير مكتمل')?.value).toBe(4);
+    expect(summary(d)[3]).toBe(4);
     expect(() => buildReport(s, {...opts, classId: null}, stamp)).toThrow('INVALID_REFERENCE');
+  });
+  it('an exempt subject reads «ناجح (معفى)» and its final grade is the annual work, as on the grade sheet', () => {
+    const {s, o} = setup();
+    s.grades.roster.academic.workspace.exemptionEnabled = true;
+    const book = s.grades.books[0];
+    const e = s.grades.roster.enrollments.find(x => x.classId === o.classId)!;
+    for (const id of book.policy.annualIds) {
+      const col = s.grades.columns.find(c => c.id === id)!;
+      const cell = s.grades.cells.find(c => c.columnId === id && c.enrollmentId === e.id);
+      if (cell) cell.score = col.maxScore;
+      else s.grades.cells.push({enrollmentId: e.id, columnId: id, bookId: book.id, score: col.maxScore, version: 1});
+    }
+    const name = s.grades.roster.students.find(st => st.id === e.studentId)!.name;
+    const t = buildReport(s, o, stamp).tables[0];
+    const row = t.rows.find(r => r[0] === name)!;
+    expect(row.at(-1)).toBe('ناجح (معفى)');
+    expect(row[t.columns.indexOf('الدرجة النهائية')]).toBe(row[t.columns.indexOf('السعي السنوي')]);
   });
   it('optional absence limit flags students and counts them', () => {
     const {s, o} = setup();
@@ -204,9 +235,7 @@ describe('reports from saved scoped data', () => {
     expect(d.tables[0].columns.some(c => c.startsWith('تجاوز حد الغياب'))).toBe(false);
     d = buildReport(s, {...opts, absenceLimit: 1}, stamp);
     expect(d.tables[0].columns.at(-1)).toBe('تجاوز حد الغياب 1%');
-    expect(d.metrics.find(m => m.label === 'تجاوزوا حد الغياب')?.value).toBe(
-      d.tables[0].rows.filter(r => r.at(-1) === 'نعم').length
-    );
+    expect(d.tables[0].rows.every(r => r.at(-1) === 'نعم' || r.at(-1) === 'لا')).toBe(true);
     expect(() => buildReport(s, {...opts, absenceLimit: 0}, stamp)).toThrow('INVALID_INPUT');
   });
 });

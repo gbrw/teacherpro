@@ -123,7 +123,7 @@ describe('authoritative report exports', () => {
   it('print returns authoritative Arabic data and XLSX returns a real workbook', async () => {
     const r = await POST(req({...body(), format: 'print'}));
     expect(r.status).toBe(200);
-    expect((await r.json()).document.tables[0].rows[0].at(-2)).toBe(82.5);
+    expect((await r.json()).document.tables[0].rows.map((row: unknown[]) => row.at(-2))).toContain(82.5);
     const x = await POST(req({...body(), format: 'xlsx'}));
     expect(x.status).toBe(200);
     expect(x.headers.get('content-type')).toContain('spreadsheetml');

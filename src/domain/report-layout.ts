@@ -20,7 +20,13 @@ export const reportSections = [
 export type ReportSection = (typeof reportSections)[number];
 // Reports follow the official form only: the details block, teacher line, print time and statistics are never
 // printed, whatever an older saved template says. The plain title shows only when the teacher types one.
-export const removedSections = ['metadata', 'teacherLine', 'generatedAt', 'metrics'] as const satisfies readonly ReportSection[];
+export const removedSections = [
+  'metadata',
+  'teacherLine',
+  'generatedAt',
+  'metrics',
+  'notes',
+] as const satisfies readonly ReportSection[];
 export const sectionShown = (doc: ReportDocument, section: ReportSection) =>
   !(removedSections as readonly string[]).includes(section) && !doc.style?.hidden.includes(section);
 export const editableSections = reportSections.filter(s => !(removedSections as readonly string[]).includes(s));
@@ -148,7 +154,7 @@ export function officialLayoutFor(kind: ReportOptions['kind']): ReportLayout {
     footerCenter: '',
     footerLeft: officialSheetPreset.footerLeft!,
     logoPosition: 'left',
-    rowNumbers: true,
+    rowNumbers: kind !== 'student',
     passRateRow: gradeSheet,
     extraColumns: gradeSheet ? ['الملاحظات'] : [],
     // The heading and footer replace the plain title, details and signature lines; reports with several tables keep
@@ -238,13 +244,13 @@ export function applyCellEdits(doc: ReportDocument, edits: Record<string, string
 }
 
 // Share of recorded values reaching the pass mark, for columns headed «… / maximum». Other columns get null.
-function passRates(columns: string[], rows: ReportCell[][], passing: number): (number | null)[] {
+function passRates(columns: string[], rows: ReportCell[][], passing: number, gradeMax: Record<string, number> = {}) {
   return columns.map((c, i) => {
-    const max = /\/\s*(\d+(?:\.\d+)?)\s*$/.exec(c);
+    const max = gradeMax[c] ?? Number(/\/\s*(\d+(?:\.\d+)?)\s*$/.exec(c)?.[1] ?? NaN);
     if (!max) return null;
     const values = rows.map(r => r[i]).filter((v): v is number => typeof v === 'number');
     if (!values.length) return null;
-    return (values.filter(v => (v / Number(max[1])) * 100 >= passing).length / values.length) * 100;
+    return (values.filter(v => (v / max) * 100 >= passing).length / values.length) * 100;
   });
 }
 
@@ -257,7 +263,8 @@ export function applyReportLayout(doc: ReportDocument, layout: ReportLayout): Re
       const order = orderColumns(t.columns, layout).filter(i => !settings.get(t.columns[i])?.hidden);
       const columns = order.map(i => t.columns[i]);
       const rows = t.rows.map(r => order.map(i => r[i]));
-      const rates = layout.passRateRow && rows.length ? passRates(columns, rows, doc.passingScore ?? 50) : null;
+      const rates =
+        layout.passRateRow && rows.length ? passRates(columns, rows, doc.passingScore ?? 50, doc.gradeMax) : null;
       return {
         title: t.title,
         columns: columns.map(c => settings.get(c)?.label || c),
@@ -279,7 +286,11 @@ export function applyReportLayout(doc: ReportDocument, layout: ReportLayout): Re
       fontSize: layout.fontSize,
       density: layout.density,
       hidden: [
-        ...new Set<ReportSection>([...layout.hiddenSections, ...removedSections, ...(layout.title ? [] : (['title'] as const))]),
+        ...new Set<ReportSection>([
+          ...layout.hiddenSections,
+          ...removedSections,
+          ...(layout.title ? [] : (['title'] as const)),
+        ]),
       ],
       rowHeight: layout.rowHeight,
       headerZones: [fill(layout.headerRight), fill(layout.headerCenter), fill(layout.headerLeft)],

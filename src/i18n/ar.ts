@@ -318,9 +318,6 @@ export const ar = {
   passBasis: 'أساس قرار النجاح',
   reportAbsenceLimit: 'حد الغياب للتنبيه %',
   reportAbsenceLimitOff: 'بدون تنبيه',
-  secondRoundMode: 'احتساب الدور الثاني',
-  secondRoundWithAnnual: 'السعي السنوي مع درجة الدور الثاني',
-  secondRoundExamOnly: 'درجة الدور الثاني وحدها',
   rawResult: 'النتيجة قبل التقريب',
   roundedResult: 'النتيجة بعد التقريب',
   gradePolicyHint:
@@ -410,14 +407,7 @@ export const ar = {
   overallResult: 'النتيجة العامة',
   overallAverage: 'المعدل العام',
   failedSubjects: 'مواد الرسوب',
-  overallStatuses: {passed: 'ناجح', second_round: 'مكمل (دور ثانٍ)', failed: 'راسب', incomplete: 'غير مكتمل'},
-  secondRoundGrade: 'نتيجة الدور الثاني',
-  secondRoundMaxSubjects: 'أقصى عدد مواد يُسمح فيها بالدور الثاني',
-  secondRoundMaxHint:
-    'الطالب الراسب في عدد مواد لا يتجاوز هذا الحد يصبح مكملًا ويؤدي الدور الثاني فيها؛ إذا تجاوزه يكون راسبًا. صفر يعني عدم وجود دور ثانٍ.',
   prepareTargetYear: 'إعداد السنة والصفوف الجديدة',
-  promotionReferenceHint:
-    'الاقتراح يعتمد النتيجة العامة في جميع مواد الصف: الناجح يُقترح للترحيل، والراسب للإعادة. المكمل وغير المكتمل يُستبعدان مؤقتًا؛ بعد إدخال درجات الدور الثاني أنشئ دفعة ترحيل جديدة لهم. المادة المرتبطة بالصف دون سجل درجات تجعل النتيجة غير مكتملة.',
   promotionDecisions: {promote: 'ترحيل', repeat: 'إعادة الصف في السنة الجديدة', skip: 'استبعاد من الدفعة'},
   suggestedDecision: 'الاقتراح',
   promotionDecision: 'القرار',
@@ -487,6 +477,8 @@ export const ar = {
   reportEmpty: 'لا توجد بيانات محفوظة لهذه الاختيارات.',
   reportChart: 'مؤشرات النتائج والحضور',
   reportChartHint: 'اختر كشف درجات أو حضور لإظهار النسب.',
+  reportPickStudent: 'اكتب اسم الطالب في خانة البحث عن الطالب أعلاه لعرض تقريره.',
+  reportNoBook: 'لا يوجد سجل درجات لهذا الصف بعد. افتح «الدرجات» واختر المادة أولًا، ثم ارجع إلى التقرير.',
   reportScopeHint:
     'راجع الاختيارات: كشوف الدرجات تحتاج صفًا ومادة، وتقرير الطالب يحتاج طالبًا. الفترة داخل السنة المختارة، والتقرير الشهري داخل شهر واحد.',
   reportEditHint:
@@ -915,9 +907,9 @@ export const ar = {
   reportLocked: 'غير متاح في باقتك الحالية',
   reportKindHints: {
     student: 'كل درجات وحضور طالب واحد',
-    grades: 'درجات الصف في مادة',
+    grades: 'الكشف الرسمي لدرجات الصف في مادة',
     attendance: 'الحضور والغياب لفترة تختارها',
-    monthly: 'ملخص شهر للحضور والدرجات',
+    monthly: 'حضور وغياب شهر واحد',
     results: 'النتيجة السنوية لكل طالب',
     passFail: 'نسب النجاح والرسوب',
     year: 'ملخص السنة كاملة',

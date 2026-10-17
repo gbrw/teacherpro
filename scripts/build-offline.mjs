@@ -1,6 +1,9 @@
 import {build} from 'esbuild';
 import {mkdir, writeFile, readFile, copyFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
 await mkdir('public/offline-assets', {recursive: true});
 const result = await build({
   entryPoints: ['src/offline/app.tsx'],
@@ -12,16 +15,45 @@ const result = await build({
   target: ['es2022'],
   define: {'process.env.NODE_ENV': '"production"'},
   tsconfig: 'tsconfig.json',
+  // The sheets shared with the platform import next/navigation; the offline page has its own small stand-in.
+  plugins: [
+    {
+      name: 'next-navigation',
+      setup(b) {
+        b.onResolve({filter: /^next\/navigation$/}, () => ({path: resolve('src/offline/next-navigation.ts')}));
+      },
+    },
+  ],
+  logLevel: 'error',
 });
 const js = result.outputFiles[0].contents,
   hash = createHash('sha256').update(js).digest('hex').slice(0, 12),
   jsPath = `/offline-assets/app-${hash}.js`;
 await writeFile(`public${jsPath}`, js);
-await copyFile(
-  'node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-arabic-400-normal.woff2',
-  'public/offline-assets/ibm-plex-sans-arabic.woff2'
-);
-const css = await readFile('src/offline/styles.css', 'utf8'),
+// The platform's font, in the weights the sheets use.
+const fonts = [];
+for (const script of ['arabic', 'latin'])
+  for (const weight of [400, 500, 600, 700]) {
+    const name = `ibm-plex-sans-arabic-${script}-${weight}-normal.woff2`;
+    await copyFile(`node_modules/@fontsource/ibm-plex-sans-arabic/files/${name}`, `public/offline-assets/${name}`);
+    fonts.push({name, weight, script});
+  }
+const fontCss = fonts
+  .map(
+    f =>
+      `@font-face{font-family:'IBM Plex Sans Arabic';font-style:normal;font-display:swap;font-weight:${f.weight};src:url('/offline-assets/${f.name}') format('woff2');${f.script === 'arabic' ? 'unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;' : ''}}`
+  )
+  .join('');
+// The platform's own styles (Tailwind and globals.css), so the offline sheets look exactly like the online ones.
+const require = createRequire(import.meta.url);
+const tailwindPath = require.resolve('@tailwindcss/postcss');
+const postcss = (await import(pathToFileURL(createRequire(tailwindPath).resolve('postcss')).href)).default;
+const tailwind = (await import(pathToFileURL(tailwindPath).href)).default;
+const globals = resolve('src/app/globals.css');
+const compiled = await postcss([tailwind({base: process.cwd(), optimize: true})]).process(await readFile(globals, 'utf8'), {
+  from: globals,
+});
+const css = fontCss + compiled.css,
   cssHash = createHash('sha256').update(css).digest('hex').slice(0, 12),
   cssPath = `/offline-assets/style-${cssHash}.css`;
 await writeFile(`public${cssPath}`, css);
@@ -31,7 +63,7 @@ const resources = [
   '/offline-shell.html',
   jsPath,
   cssPath,
-  '/offline-assets/ibm-plex-sans-arabic.woff2',
+  ...fonts.map(f => `/offline-assets/${f.name}`),
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

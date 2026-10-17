@@ -1,53 +1,69 @@
-import {test, expect} from '@playwright/test';
+import {test, expect, type Page} from '@playwright/test';
+// The offline page shows the platform's own grade and attendance sheets from the copy saved on the device.
 test.beforeEach(async ({page}) => {
   test.skip(process.env.ENABLE_LOCAL_DEMO === 'false', 'Local demo is opt-in.');
   await page.goto('/offline-shell.html');
   await page.getByRole('button', {name: 'تجربة وهمية محلية', exact: true}).click();
   await expect(page.getByLabel('المدرسة المحفوظة')).not.toHaveValue('');
-  await page.getByLabel('سجل درجات محفوظ').selectOption({index: 1});
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await expect(page.getByRole('button', {name: 'تحديث التطبيق'})).not.toBeVisible();
 });
-test('offline edits survive reload and sync both grades and attendance after reconnection', async ({page, context}) => {
-  await context.setOffline(true);
-  const score = page.getByLabel('علي حسن الفصل الأول', {exact: true});
-  await score.fill('43');
-  await page.getByRole('button', {name: 'حفظ التعديلات'}).click();
-  await expect(page.getByText('حُفظت على جهازك', {exact: false})).toBeVisible();
-  await page.reload();
-  await page.getByLabel('سجل درجات محفوظ').selectOption({index: 1});
-  await expect(score).toHaveValue('43');
+const termSheet = (page: Page) =>
+  page.getByRole('tablist', {name: 'أقسام سجل الدرجات'}).getByRole('tab', {name: 'الفصلي والنتيجة'}).click();
+const score = (page: Page) => page.getByLabel('علي حسن · الفصل الأول', {exact: true});
+test('the offline page uses the same sheets as the platform', async ({page}) => {
+  // Grades: the three sheets of the online grade book.
+  for (const name of ['يومي', 'شهري', 'الفصلي والنتيجة'])
+    await expect(page.getByRole('tablist', {name: 'أقسام سجل الدرجات'}).getByRole('tab', {name})).toBeVisible();
+  await termSheet(page);
+  for (const h of ['السعي السنوي', 'الدرجة النهائية', 'النتيجة'])
+    await expect(page.getByRole('table').locator('thead')).toContainText(h);
+  // Attendance: the weekly register with ✓ ✗ م.
   await page.getByRole('button', {name: 'الحضور', exact: true}).click();
-  await page.getByLabel('جلسة حضور محفوظة').selectOption({index: 1});
-  await page.getByLabel('الحالة علي حسن', {exact: true}).selectOption('late');
-  await page.getByLabel('ملاحظة علي حسن', {exact: true}).fill('ملاحظة دون إنترنت');
-  await page.getByRole('button', {name: 'حفظ التعديلات'}).click();
+  await expect(page.getByRole('table', {name: 'الحضور والغياب'})).toBeVisible();
+  await expect(page.getByRole('tablist', {name: 'أسابيع الشهر'})).toBeVisible();
+  // The platform's font and colours.
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain('IBM Plex Sans Arabic');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim())).not.toBe('');
+});
+test('offline edits survive reload and sync both grades and attendance after reconnection', async ({page, context}) => {
+  const before = await (await context.request.get('/api/offline/demo')).json();
+  const absences = (s: {attendance: {records: {status: string}[]}}) =>
+    s.attendance.records.filter(r => r.status === 'absent').length;
+  await context.setOffline(true);
+  await termSheet(page);
+  await score(page).fill('43');
+  await expect(page.getByRole('status').filter({hasText: 'تعديل بانتظار الإرسال'})).toBeVisible({timeout: 5000});
+  await page.reload();
+  await termSheet(page);
+  await expect(score(page)).toHaveValue('43');
+  await page.getByRole('button', {name: 'الحضور', exact: true}).click();
+  const cell = page.getByRole('table', {name: 'الحضور والغياب'}).locator('tbody tr').first().locator('td button:not([disabled])').first();
+  await cell.click();
+  await cell.click();
+  await expect(cell).toHaveText('✗');
   await context.setOffline(false);
   await expect(page.getByText('كل التعديلات أُرسلت.', {exact: true})).toBeVisible({timeout: 15000});
-  const remote = await context.request.get('/api/offline/demo'),
-    data = await remote.json();
+  const data = await (await context.request.get('/api/offline/demo')).json();
   expect(data.state.grades.cells.some((c: {score: number}) => c.score === 43)).toBe(true);
-  expect(
-    data.state.attendance.records.some(
-      (r: {status: string; notes: string}) => r.status === 'late' && r.notes === 'ملاحظة دون إنترنت'
-    )
-  ).toBe(true);
-  await expect(page.getByRole('button', {name: 'تحديث التطبيق'})).not.toBeVisible();
+  expect(absences(data.state)).toBeGreaterThan(absences(before.state));
 });
 test('real conflict stops the queue and shows local versus server without overwriting', async ({page, context}) => {
   const data = await (await context.request.get('/api/offline/demo')).json(),
     g = data.state.grades,
-    e = g.roster.enrollments[0],
-    col = g.columns[0],
+    col = g.columns.find((c: {kind: string}) => c.kind === 'first_term'),
+    student = g.roster.students.find((s: {name: string}) => s.name === 'علي حسن'),
+    e = g.roster.enrollments.find((x: {studentId: string}) => x.studentId === student.id),
     cell = g.cells.find(
       (c: {enrollmentId: string; columnId: string}) => c.enrollmentId === e.id && c.columnId === col.id
     );
   await context.setOffline(true);
-  await page.getByLabel('علي حسن الفصل الأول', {exact: true}).fill('32');
-  await page.getByRole('button', {name: 'حفظ التعديلات'}).click();
+  await termSheet(page);
+  await score(page).fill('32');
+  await expect(page.getByRole('status').filter({hasText: 'تعديل بانتظار الإرسال'})).toBeVisible({timeout: 5000});
   await context.request.post('/api/offline/demo', {
     headers: {Origin: 'http://localhost:3100', 'X-TeacherPro-Actor': data.actor},
     data: {
@@ -55,23 +71,25 @@ test('real conflict stops the queue and shows local versus server without overwr
       operationId: crypto.randomUUID(),
       workspaceId: g.roster.academic.workspace.id,
       workspaceVersion: g.roster.academic.workspace.version,
-      bookId: g.books[0].id,
-      cells: [{enrollmentId: e.id, columnId: col.id, score: 71, baseVersion: cell.version}],
+      bookId: col.bookId,
+      cells: [{enrollmentId: e.id, columnId: col.id, score: 71, baseVersion: cell?.version ?? 0}],
     },
   });
   await context.setOffline(false);
   await expect(page.getByRole('button', {name: 'مراجعة التعارض مع الخادم'})).toBeVisible({timeout: 15000});
   await page.getByRole('button', {name: 'مراجعة التعارض مع الخادم'}).click();
   await expect(page.getByRole('heading', {name: 'مراجعة القيم المختلفة'})).toBeVisible();
-  await expect(page.locator('table').last()).toContainText('32');
-  await expect(page.locator('table').last()).toContainText('71');
+  const table = page.locator('table').first();
+  await expect(table).toContainText('32');
+  await expect(table).toContainText('71');
   await expect(page.locator('body')).toHaveJSProperty(
     'scrollWidth',
     await page.locator('body').evaluate(el => el.clientWidth)
   );
   page.once('dialog', d => d.accept());
   await page.getByRole('button', {name: 'اعتماد الخادم وإهمال العمليات المحلية'}).click();
-  await expect(page.getByLabel('علي حسن الفصل الأول', {exact: true})).toHaveValue('71');
+  await termSheet(page);
+  await expect(score(page)).toHaveValue('71');
   await expect(page.getByText('كل التعديلات أُرسلت.', {exact: true})).toBeVisible();
 });
 test('service worker caches only public shell assets and navigates offline without caching APIs or authenticated HTML', async ({
@@ -97,11 +115,13 @@ test('service worker caches only public shell assets and navigates offline witho
 });
 test('explicit local cleanup removes stored students and pending edits', async ({page, context}) => {
   await context.setOffline(true);
-  await page.getByLabel('علي حسن الفصل الأول', {exact: true}).fill('35');
-  await page.getByRole('button', {name: 'حفظ التعديلات'}).click();
+  await termSheet(page);
+  await score(page).fill('35');
+  await expect(page.getByRole('status').filter({hasText: 'تعديل بانتظار الإرسال'})).toBeVisible({timeout: 5000});
   page.once('dialog', d => d.accept());
   await page.getByRole('button', {name: 'مسح بيانات هذا الجهاز'}).click();
   await expect(page.getByLabel('المدرسة المحفوظة')).toHaveValue('');
+  await expect(score(page)).toHaveCount(0);
   await page.reload();
   await expect(page.getByLabel('المدرسة المحفوظة')).toHaveValue('');
   await expect(page.getByRole('heading', {name: 'مسار · العمل دون إنترنت'})).toBeVisible();

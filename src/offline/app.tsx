@@ -1,5 +1,6 @@
 import {useEffect, useState, useRef} from 'react';
 import {createRoot} from 'react-dom/client';
+import {ClipboardList, CalendarCheck, Wifi, WifiOff} from 'lucide-react';
 import {
   localStore,
   bindActor,
@@ -13,52 +14,51 @@ import {
   conflicts,
   type Cached,
   type Pending,
-  type SaveCommand,
 } from './store';
-import {parseScore} from '@/domain/grades';
 import type {ReportSnapshot} from '@/domain/reports';
-import type {AttendanceStatus} from '@/domain/attendance';
+import {AcademicError} from '@/domain/academic';
 import {ar} from '@/i18n/ar';
+import {GradeSheet} from '@/components/grade-sheet';
+import {AttendanceSheet} from '@/components/attendance-sheet';
+import {DigitsProvider} from '@/components/digits-provider';
+import type {Digits} from '@/lib/digits';
+import {applyAppearance} from '@/lib/palette';
 import {refreshOfflineCopies, OfflineAccessError} from './auto-save';
+
+// The page that opens when there is no internet. It shows the same grade and attendance sheets as the platform,
+// from the copy saved on this device; every change is kept on the device first and sent, in order, when the
+// connection returns.
 type Info = {actor: string; spaces: {id: string; name: string}[]; state?: ReportSnapshot};
-const bidiName = (value: string) => (/^\d/.test(value) ? '\u2066' + value + '\u2069' : value);
-const labels = {present: 'حاضر', absent: 'غائب', late: 'متأخر', excused: 'مجاز', unmarked: 'غير مسجل'};
+// Same look as the platform: the remembered light or dark mode and colour theme.
+try {
+  applyAppearance(localStorage.getItem('teacherpro-theme') === 'dark');
+} catch {
+  /* Browser storage is optional. */
+}
+const digits: Digits = /(?:^|;\s*)masar-digits=latn/.test(document.cookie) ? 'latn' : 'arab';
 function App() {
   const [caches, setCaches] = useState<Cached[]>([]),
     [id, setId] = useState(''),
-    [, setInfo] = useState<Info | null>(null),
-    [demo, setDemo] = useState(false),
     [loaded, setLoaded] = useState(false),
     [online, setOnline] = useState(navigator.onLine),
-    [clock] = useState(() => Date.now()),
     [busy, setBusy] = useState(false),
-    [isSyncing, setIsSyncing] = useState(false),
     [error, setError] = useState(''),
     [queue, setQueue] = useState<Pending[]>([]),
     [tab, setTab] = useState<'grades' | 'attendance'>('grades'),
-    [chosen, setEntity] = useState(''),
-    [draft, setDraft] = useState<Record<string, string>>({}),
-    [notes, setNotes] = useState<Record<string, string>>({}),
     [remote, setRemote] = useState<ReportSnapshot | null>(null),
     [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null),
     [update, setUpdate] = useState(false),
-    [install, setInstall] = useState<Event | null>(null);
-  const syncing = useRef(false),
-    draftRef = useRef(draft);
-  useEffect(() => {
-    draftRef.current = draft;
-  }, [draft]);
-  const current = caches.find(c => c.id === id),
-    s = current?.state,
-    ws = s?.grades.roster.academic.workspace;
-  const editable =
-    ws && ['active', 'trialing'].includes(ws.subscriptionStatus) && Date.parse(ws.subscriptionEndsAt) > clock;
-  async function reload(selected = id) {
+    [install, setInstall] = useState<Event | null>(null),
+    // Bumped when the sheets must start again from the device copy (after sending or a conflict).
+    [epoch, setEpoch] = useState(0);
+  const syncing = useRef(false);
+  const current = caches.find(c => c.id === id) ?? caches[0];
+  async function reload(selected = current?.id) {
     const list = await localStore.snapshots.toArray();
     setCaches(list);
     if (selected) setQueue(await localStore.queue.where('partition').equals(selected).sortBy('sequence'));
   }
-  async function api(mode = demo, workspace?: string): Promise<Info> {
+  async function api(mode: boolean, workspace?: string): Promise<Info> {
     const r = await fetch(mode ? '/api/offline/demo' : `/api/offline${workspace ? '?workspace=' + workspace : ''}`, {
       cache: 'no-store',
       credentials: 'same-origin',
@@ -67,29 +67,25 @@ function App() {
       await clearLocal();
       setCaches([]);
       setId('');
-      setInfo(null);
       throw new Error(ar.offlineLogin);
     }
     if (!r.ok) throw new Error(ar.offlineConnection);
     return r.json();
   }
-  // Saving is automatic: every time the page opens with internet, all workspaces are refreshed on this device.
+  // With internet, every school is saved on this device again.
   async function connect(mode = false) {
     setBusy(true);
     setError('');
     try {
-      const {info: value} = await refreshOfflineCopies(mode ? 'demo' : 'live');
-      setInfo(value);
-      setDemo(mode);
+      await refreshOfflineCopies(mode ? 'demo' : 'live');
       const list = await localStore.snapshots.toArray();
       setCaches(list);
-      setId(current => (list.some(c => c.id === current) ? current : (list[0]?.id ?? '')));
-      await reload();
+      setId(c => (list.some(x => x.id === c) ? c : (list[0]?.id ?? '')));
+      setEpoch(e => e + 1);
     } catch (e) {
       if (e instanceof OfflineAccessError) {
         setCaches([]);
         setId('');
-        setInfo(null);
         setError(ar.offlineLogin);
       } else setError(e instanceof Error && e.message === 'CONNECTION' ? ar.offlineConnection : ar.offlineStorage);
     } finally {
@@ -97,7 +93,6 @@ function App() {
       setBusy(false);
     }
   }
-  // Initialize once; account mode is read from IndexedDB, not component state.
   useEffect(() => {
     let active = true;
     async function init() {
@@ -109,8 +104,7 @@ function App() {
         const list = await localStore.snapshots.toArray();
         if (active) {
           setCaches(list);
-          setId(list[0]?.id ?? '');
-          setDemo(list[0]?.mode === 'demo');
+          setId(c => c || (list[0]?.id ?? ''));
           setLoaded(true);
         }
       } catch {
@@ -126,17 +120,10 @@ function App() {
     window.addEventListener('offline', on);
     const channel = new BroadcastChannel('teacherpro-offline');
     channel.onmessage = async event => {
-      if (event.data === 'refresh') {
-        const list = await localStore.snapshots.toArray();
-        setCaches(list);
-        setId(current => (list.some(c => c.id === current) ? current : ''));
-      } else {
-        setCaches([]);
-        setId('');
-        setInfo(null);
-        setDraft({});
-        setQueue([]);
-      }
+      const list = event.data === 'refresh' ? await localStore.snapshots.toArray() : [];
+      setCaches(list);
+      setId(c => (list.some(x => x.id === c) ? c : ''));
+      if (event.data !== 'refresh') setQueue([]);
     };
     const prompt = (e: Event) => {
       e.preventDefault();
@@ -150,9 +137,7 @@ function App() {
           setRegistration(r);
           setUpdate(!!r.waiting && !!r.active);
           r.addEventListener('updatefound', () =>
-            r.installing?.addEventListener('statechange', () => {
-              setUpdate(!!r.waiting && !!r.active);
-            })
+            r.installing?.addEventListener('statechange', () => setUpdate(!!r.waiting && !!r.active))
           );
         })
         .catch(() => setError(ar.offlineWorker));
@@ -163,85 +148,34 @@ function App() {
       window.removeEventListener('offline', on);
       window.removeEventListener('beforeinstallprompt', prompt);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const currentId = current?.id;
   useEffect(() => {
+    if (!currentId) return;
     let active = true;
-    Promise.all([localStore.snapshots.toArray(), localStore.queue.where('partition').equals(id).sortBy('sequence')])
-      .then(([list, pending]) => {
-        if (active) {
-          setCaches(list);
-          setQueue(pending);
-        }
-      })
+    localStore.queue
+      .where('partition')
+      .equals(currentId)
+      .sortBy('sequence')
+      .then(list => active && setQueue(list))
       .catch(() => setError(ar.offlineStorage));
     return () => {
       active = false;
     };
-  }, [id, tab]);
-  useEffect(() => {
-    const leave = (e: BeforeUnloadEvent) => {
-      if (Object.keys(draftRef.current).length) e.preventDefault();
-    };
-    window.addEventListener('beforeunload', leave);
-    return () => window.removeEventListener('beforeunload', leave);
-  }, []);
-  async function save() {
-    if (!current || !s || !ws || !entity) return;
-    setBusy(true);
-    setError('');
+  }, [currentId]);
+  // The sheets save here: on this device first, then sent by the loop below.
+  async function keep(cmd: unknown) {
+    if (!current) throw new AcademicError('NO_LOCAL_COPY');
     try {
-      const base = {operationId: crypto.randomUUID(), workspaceId: ws.id, workspaceVersion: ws.version};
-      let cmd: SaveCommand;
-      if (tab === 'grades') {
-        cmd = {
-          ...base,
-          action: 'grades.save',
-          bookId: entity,
-          cells: Object.entries(draft).map(([key, v]) => {
-            const [enrollmentId, columnId] = key.split(':');
-            const col = s.grades.columns.find(c => c.id === columnId)!;
-            return {
-              enrollmentId,
-              columnId,
-              score: parseScore(v, col.maxScore),
-              baseVersion:
-                s.grades.cells.find(c => c.enrollmentId === enrollmentId && c.columnId === columnId)?.version ?? 0,
-            };
-          }),
-        };
-      } else {
-        cmd = {
-          ...base,
-          action: 'attendance.save',
-          sessionId: entity,
-          records: Object.entries(draft).map(([enrollmentId, v]) => ({
-            enrollmentId,
-            status: v === 'unmarked' ? null : (v as AttendanceStatus),
-            notes:
-              notes[enrollmentId] ??
-              s.attendance.records.find(r => r.sessionId === entity && r.enrollmentId === enrollmentId)?.notes ??
-              '',
-            baseVersion:
-              s.attendance.records.find(r => r.sessionId === entity && r.enrollmentId === enrollmentId)?.version ?? 0,
-          })),
-        };
-      }
       await enqueue(current.id, cmd);
-      setDraft({});
-      setNotes({});
-      await reload(current.id);
-    } catch {
-      setError(`${ar.offlineSaveError} `);
-    } finally {
-      setBusy(false);
+    } catch (e) {
+      throw new AcademicError(e instanceof Error ? e.message : 'SERVICE_UNAVAILABLE');
     }
+    setQueue(await localStore.queue.where('partition').equals(current.id).sortBy('sequence'));
   }
   async function sync(automatic = false) {
-    if (syncing.current || !current || !online || Object.keys(draftRef.current).length) return;
+    if (syncing.current || !current || !navigator.onLine) return;
     syncing.current = true;
-    setIsSyncing(true);
-    setError('');
     try {
       const first = (await localStore.queue.where('partition').equals(current.id).sortBy('sequence'))[0];
       if (automatic && (!first || first.syncStatus !== 'pending' || !isDue(first))) return;
@@ -250,7 +184,6 @@ function App() {
       if (value.actor !== current.actor) {
         setCaches([]);
         setId('');
-        setInfo(value);
         throw new Error(ar.offlineAccountChanged);
       }
       if (!value.spaces.some(w => w.id === current.workspaceId)) {
@@ -282,19 +215,22 @@ function App() {
       if (navigator.locks) await navigator.locks.request('teacherpro-sync', run);
       else await run();
       const pending = await localStore.queue.where('partition').equals(current.id).count();
-      if (!pending) {
+      // Everything sent: the device copy is refreshed from the server (not while the teacher is typing).
+      const typing = document.activeElement instanceof HTMLInputElement;
+      if (!pending && !typing) {
         const fresh = await api(current.mode === 'demo', current.workspaceId);
         if (fresh.actor !== current.actor) throw new Error(ar.offlineAccountChanged);
         await cacheSnapshot({...current, state: fresh.state!, savedAt: new Date().toISOString()});
+        setEpoch(e => e + 1);
       }
       await reload(current.id);
+      setError('');
     } catch (e) {
       await markTransportFailure(current.id).catch(() => {});
       await reload(current.id);
       setError(e instanceof Error ? e.message : ar.offlineConnection);
     } finally {
       syncing.current = false;
-      setIsSyncing(false);
     }
   }
   useEffect(() => {
@@ -323,114 +259,68 @@ function App() {
     await discardQueue(current.id, remote);
     setRemote(null);
     await reload(current.id);
+    setEpoch(e => e + 1);
   }
-  const a = s?.grades.roster.academic,
-    books = s?.grades.books ?? [],
-    sessions = s?.attendance.sessions ?? [];
-  // Open straight to something useful: the first book of an open year, or the latest attendance session.
-  const fallback =
-    tab === 'grades'
-      ? (books.find(b => a?.years.find(y => y.id === b.yearId)?.status === 'open') ?? books[0])?.id
-      : sessions.filter(r => !r.archived).sort((x, y) => y.date.localeCompare(x.date))[0]?.id;
-  const entity = chosen || fallback || '';
-  const book = books.find(b => b.id === entity),
-    session = sessions.find(r => r.id === entity),
-    year = a?.years.find(y => y.id === (book?.yearId ?? session?.yearId));
-  const allowed = !!editable && year?.status === 'open' && !queue.some(q => q.syncStatus !== 'pending');
-  const roster =
-    s?.grades.roster.enrollments.filter(e =>
-      tab === 'grades'
-        ? e.yearId === book?.yearId && e.classId === book.classId
-        : s.attendance.records.some(r => r.sessionId === session?.id && r.enrollmentId === e.id)
-    ) ?? [];
-  // Alphabetical, as on the online sheets.
-  const nameOf = (id: string) => s?.grades.roster.students.find(st => st.id === id)?.name ?? '';
-  roster.sort((x, y) => nameOf(x.studentId).localeCompare(nameOf(y.studentId), 'ar'));
-  const columns =
-    s?.grades.columns
-      .filter(c => c.bookId === book?.id && !c.archived && c.enabled)
-      .sort((a, b) => a.sortOrder - b.sortOrder) ?? [];
-  function choose(value: string) {
-    if (Object.keys(draft).length && !confirm(ar.offlineDraftConfirm)) return;
-    setEntity(value);
-    setDraft({});
-    setNotes({});
-  }
-  const unsaved = Object.keys(draft).length > 0;
-  const switchTab = (next: 'grades' | 'attendance') => {
-    if (next === tab || (unsaved && !confirm(ar.offlineDraftConfirm))) return;
-    setEntity('');
-    setDraft({});
-    setNotes({});
-    setRemote(null);
-    setTab(next);
-  };
-  const savedLine = busy
-    ? ar.offlineSaving
-    : caches.length
-      ? `${ar.offlineSavedOn} ${new Date((current ?? caches[0]).savedAt).toLocaleString('ar-IQ', {dateStyle: 'medium', timeStyle: 'short'})}`
-      : online
-        ? ar.offlineSaving
-        : ar.offlineNothingSaved;
+  const stuck = queue.some(q => q.syncStatus !== 'pending');
+  const tabClass = (on: boolean) =>
+    `flex min-h-10 items-center gap-2 rounded-lg px-4 text-sm font-bold ${on ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground'}`;
   return (
-    <main>
-      {/* One simple page: where you are, what is saved, pick a sheet, type, save. */}
-      <header className="top">
-        <div>
-          <h1>
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-20 border-b border-border bg-card/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <h1 className="text-lg font-bold">
             {ar.brand} · {ar.offlineTitle}
           </h1>
-          <p className={online ? 'status online' : 'status offline'}>
-            {online ? ar.offlineOnline : ar.offlineDisconnected}
-            {queue.length > 0 && ` · ${queue.length} ${ar.offlinePending}`}
-          </p>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold ${online ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-red-500/10 text-red-700 dark:text-red-300'}`}
+            >
+              {online ? <Wifi className="size-4" /> : <WifiOff className="size-4" />}
+              {online ? ar.offlineOnline : ar.offlineDisconnected}
+            </span>
+            {current && (
+              <span className="text-muted-foreground" role="status">
+                {queue.length ? `${queue.length} ${ar.offlinePending}` : ar.offlineSynced}
+              </span>
+            )}
+            <a className="btn-secondary min-h-10" href={current?.mode === 'demo' ? '/demo' : '/dashboard'}>
+              {ar.home}
+            </a>
+          </div>
         </div>
-        <a className="home" href={current?.mode === 'demo' ? '/demo' : '/dashboard'}>
-          {ar.home}
-        </a>
       </header>
-      <p className="hint">{ar.offlineSimpleHint}</p>
-      {update && (
-        <p className="banner">
-          {ar.offlineUpdateHint}{' '}
-          <button
-            disabled={busy || isSyncing || unsaved}
-            onClick={() => {
-              navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {once: true});
-              registration?.waiting?.postMessage('ACTIVATE');
-            }}
-          >
-            {ar.offlineUpdate}
-          </button>
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-      {!loaded ? (
-        <p>{ar.pending}</p>
-      ) : (
-        <>
-          <section className="card">
-            <p className="saved-line">{savedLine}</p>
-            <div className="pickers">
-              <label>
-                {ar.offlineWorkspace}
-                <select
-                  aria-label={ar.offlineWorkspace}
-                  value={id}
-                  onChange={e => {
-                    if (!unsaved || confirm(ar.offlineDraftConfirm)) {
-                      setEntity('');
-                      setDraft({});
-                      setNotes({});
-                      setRemote(null);
-                      setId(e.target.value);
-                    }
-                  }}
-                >
+      <main className="mx-auto max-w-7xl space-y-4 px-4 py-5 sm:px-6">
+        <p className="text-sm text-muted-foreground">{ar.offlineSimpleHint}</p>
+        {update && (
+          <p className="flex flex-wrap items-center gap-3 rounded-xl bg-sky-500/10 p-3 text-sm">
+            {ar.offlineUpdateHint}
+            <button
+              className="btn-secondary min-h-10"
+              disabled={busy}
+              onClick={() => {
+                navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {once: true});
+                registration?.waiting?.postMessage('ACTIVATE');
+              }}
+            >
+              {ar.offlineUpdate}
+            </button>
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
+            {error}
+          </p>
+        )}
+        {!loaded ? (
+          <p role="status" className="panel p-6 text-sm">
+            {ar.pending}
+          </p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <label className="field min-w-56">
+                <span>{ar.offlineWorkspace}</span>
+                <select className="control" value={current?.id ?? ''} onChange={e => setId(e.target.value)}>
                   <option value="">{ar.offlineChoose}</option>
                   {caches.map(c => (
                     <option key={c.id} value={c.id}>
@@ -441,235 +331,121 @@ function App() {
                 </select>
               </label>
               {current && (
-                <>
-                  <div className="seg" role="group" aria-label={ar.offlineWhat}>
-                    <button aria-pressed={tab === 'grades'} onClick={() => switchTab('grades')}>
-                      {ar.grades}
-                    </button>
-                    <button aria-pressed={tab === 'attendance'} onClick={() => switchTab('attendance')}>
-                      {ar.attendance}
-                    </button>
-                  </div>
-                  <label>
-                    {tab === 'grades' ? ar.offlineBook : ar.offlineSession}
-                    <select
-                      aria-label={tab === 'grades' ? ar.offlineBook : ar.offlineSession}
-                      value={entity}
-                      onChange={e => choose(e.target.value)}
-                    >
-                      <option value="">{ar.offlineChoose}</option>
-                      {tab === 'grades'
-                        ? books.map(b => (
-                            <option key={b.id} value={b.id}>
-                              {a?.classes.find(c => c.id === b.classId)?.name} ·{' '}
-                              {a?.subjects.find(s => s.id === b.subjectId)?.name} ·{' '}
-                              {bidiName(a?.years.find(y => y.id === b.yearId)?.name ?? '')}
-                            </option>
-                          ))
-                        : sessions
-                            .filter(r => !r.archived)
-                            .map(r => (
-                              <option key={r.id} value={r.id}>
-                                {r.date} · {a?.classes.find(c => c.id === r.classId)?.name}
-                                {a?.sections.find(s => s.id === r.sectionId)?.name
-                                  ? ` · ${a?.sections.find(s => s.id === r.sectionId)?.name}`
-                                  : ''}
-                              </option>
-                            ))}
-                    </select>
-                  </label>
-                </>
-              )}
-            </div>
-          </section>
-          {current && entity && (
-            <section className="card sheet">
-              {!allowed && <p className="note">{ar.offlineReadOnly}</p>}
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{ar.offlineStudent}</th>
-                      {tab === 'grades' ? (
-                        columns.map(c => (
-                          <th key={c.id}>
-                            {c.name === c.kind ? ar.gradeKinds[c.kind] : c.name}
-                            <small> /{c.maxScore}</small>
-                          </th>
-                        ))
-                      ) : (
-                        <>
-                          <th>{ar.offlineStatus}</th>
-                          <th>{ar.offlineNote}</th>
-                        </>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {roster.map(e => {
-                      const st = s!.grades.roster.students.find(st => st.id === e.studentId)!;
-                      const locked = !allowed || busy || e.status !== 'active' || st.archived;
-                      const record = s!.attendance.records.find(r => r.sessionId === entity && r.enrollmentId === e.id);
-                      return (
-                        <tr key={e.id}>
-                          <th>{st.name}</th>
-                          {tab === 'grades' ? (
-                            columns.map(c => {
-                              const key = `${e.id}:${c.id}`,
-                                cell = s!.grades.cells.find(r => r.enrollmentId === e.id && r.columnId === c.id);
-                              return (
-                                <td key={c.id}>
-                                  <input
-                                    aria-label={`${st.name} ${c.name === c.kind ? ar.gradeKinds[c.kind] : c.name}`}
-                                    disabled={locked}
-                                    inputMode="decimal"
-                                    value={
-                                      draft[key] ??
-                                      (cell?.score === null || cell?.score === undefined ? '' : String(cell.score))
-                                    }
-                                    onChange={event => setDraft(d => ({...d, [key]: event.target.value}))}
-                                  />
-                                </td>
-                              );
-                            })
-                          ) : (
-                            <>
-                              <td>
-                                <select
-                                  aria-label={`${ar.offlineStatus} ${st.name}`}
-                                  disabled={locked}
-                                  value={draft[e.id] ?? record?.status ?? 'unmarked'}
-                                  onChange={event => setDraft(d => ({...d, [e.id]: event.target.value}))}
-                                >
-                                  {Object.entries(labels).map(([k, v]) => (
-                                    <option key={k} value={k}>
-                                      {v}
-                                    </option>
-                                  ))}
-                                </select>
-                              </td>
-                              <td>
-                                <input
-                                  className="wide"
-                                  aria-label={`${ar.offlineNote} ${st.name}`}
-                                  maxLength={500}
-                                  disabled={locked}
-                                  value={notes[e.id] ?? record?.notes ?? ''}
-                                  onChange={event => {
-                                    setNotes(n => ({...n, [e.id]: event.target.value}));
-                                    setDraft(d => ({...d, [e.id]: d[e.id] ?? record?.status ?? 'unmarked'}));
-                                  }}
-                                />
-                              </td>
-                            </>
-                          )}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
-          {current && (
-            <div className="bar">
-              <p>{unsaved ? ar.offlineUnsaved : queue.length ? ar.offlineSavedLocal : ar.offlineSynced}</p>
-              <div className="bar-actions">
-                <button className="primary" disabled={!unsaved || busy || !allowed} onClick={save}>
-                  {ar.offlineSaveLocal}
-                </button>
-                {queue.length > 0 && (
-                  <button disabled={!online || busy} onClick={() => sync()}>
-                    {ar.offlineSync}
+                <div className="flex gap-1 rounded-xl bg-muted p-1" role="group" aria-label={ar.offlineWhat}>
+                  <button
+                    aria-pressed={tab === 'grades'}
+                    className={tabClass(tab === 'grades')}
+                    onClick={() => setTab('grades')}
+                  >
+                    <ClipboardList className="size-4" />
+                    {ar.grades}
                   </button>
-                )}
-              </div>
-            </div>
-          )}
-          {queue.some(q => q.syncStatus !== 'pending') && (
-            <section className="card">
-              <button disabled={!online || busy} onClick={review}>
-                {ar.offlineReview}
-              </button>
-              {remote && (
-                <div>
-                  <h2>{ar.offlineConflict}</h2>
-                  <p>{ar.offlineConflictHint}</p>
-                  <table className="conflict-table">
-                    <thead>
-                      <tr>
-                        <th>{ar.offlineStudent}</th>
-                        <th>{ar.offlineMine}</th>
-                        <th>{ar.offlineServer}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {conflicts(queue, remote).map((r, i) => (
-                        <tr key={i}>
-                          <td>{r.label}</td>
-                          <td>{String(r.mine ?? '—')}</td>
-                          <td>{String(r.server ?? '—')}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <button onClick={discard}>{ar.offlineAcceptServer}</button>
-                  <p>{ar.offlineReenter}</p>
+                  <button
+                    aria-pressed={tab === 'attendance'}
+                    className={tabClass(tab === 'attendance')}
+                    onClick={() => setTab('attendance')}
+                  >
+                    <CalendarCheck className="size-4" />
+                    {ar.attendance}
+                  </button>
                 </div>
               )}
-            </section>
-          )}
-          {queue.length > 0 && (
-            <details className="queue">
-              <summary>
-                {queue.length} {ar.offlinePending}
-              </summary>
-              <ul>
-                {queue.map(q => (
-                  <li key={q.operationId}>
-                    {q.entity === 'grades' ? ar.grades : ar.attendance} ·{' '}
-                    {q.syncStatus === 'pending'
-                      ? ar.offlinePending
-                      : q.syncStatus === 'conflict'
-                        ? ar.offlineConflict
-                        : ar.offlineReadOnly}
-                    {q.retryCount > 0 && ` · ${ar.offlineRetries}: ${q.retryCount}`}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          <footer className="more">
-            <span>{ar.offlineMoreOptions}:</span>
-            <button disabled={!online || busy} onClick={() => connect(true)}>
-              {ar.offlineDemo}
-            </button>
-            <button
-              onClick={async () => {
-                if (confirm(ar.offlineClearConfirm)) {
-                  await clearLocal();
-                  setCaches([]);
-                  setInfo(null);
-                  setId('');
-                }
-              }}
-            >
-              {ar.offlineClear}
-            </button>
-            {install && (
+            </div>
+            {!current ? (
+              <p className="panel p-6 text-sm">{ar.offlineNothingSaved}</p>
+            ) : (
+              <>
+                {stuck && (
+                  <section className="panel space-y-3 p-5">
+                    <p className="text-sm">{ar.offlineReadOnly}</p>
+                    <button className="btn-secondary" disabled={!online || busy} onClick={review}>
+                      {ar.offlineReview}
+                    </button>
+                    {remote && (
+                      <div className="space-y-3">
+                        <h2 className="font-bold">{ar.offlineConflict}</h2>
+                        <p className="text-sm text-muted-foreground">{ar.offlineConflictHint}</p>
+                        <table className="w-full table-fixed border-collapse text-sm">
+                          <thead className="bg-muted">
+                            <tr>
+                              <th className="border border-border p-2 text-right">{ar.offlineStudent}</th>
+                              <th className="border border-border p-2 text-right">{ar.offlineMine}</th>
+                              <th className="border border-border p-2 text-right">{ar.offlineServer}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {conflicts(queue, remote).map((r, i) => (
+                              <tr key={i}>
+                                <td className="border border-border p-2 break-words">{r.label}</td>
+                                <td className="border border-border p-2">{String(r.mine ?? '—')}</td>
+                                <td className="border border-border p-2">{String(r.server ?? '—')}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        <button className="btn-primary" onClick={discard}>
+                          {ar.offlineAcceptServer}
+                        </button>
+                        <p className="text-xs text-muted-foreground">{ar.offlineReenter}</p>
+                      </div>
+                    )}
+                  </section>
+                )}
+                {tab === 'grades' ? (
+                  <GradeSheet
+                    key={`${current.id}:${epoch}`}
+                    initial={current.state.grades}
+                    demo={current.mode === 'demo'}
+                    saveLocal={keep}
+                  />
+                ) : (
+                  <AttendanceSheet
+                    key={`${current.id}:${epoch}`}
+                    initial={current.state.attendance}
+                    demo={current.mode === 'demo'}
+                    saveLocal={keep}
+                  />
+                )}
+              </>
+            )}
+            <footer className="flex flex-wrap items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
+              <span>{ar.offlineMoreOptions}:</span>
+              <button className="btn-secondary min-h-9 text-xs" disabled={!online || busy} onClick={() => connect(true)}>
+                {ar.offlineDemo}
+              </button>
               <button
-                onClick={() => {
-                  void (install as Event & {prompt: () => Promise<void>}).prompt();
-                  setInstall(null);
+                className="btn-secondary min-h-9 text-xs"
+                onClick={async () => {
+                  if (confirm(ar.offlineClearConfirm)) {
+                    await clearLocal();
+                    setCaches([]);
+                    setQueue([]);
+                    setId('');
+                  }
                 }}
               >
-                {ar.offlineInstall}
+                {ar.offlineClear}
               </button>
-            )}
-          </footer>
-        </>
-      )}
-    </main>
+              {install && (
+                <button
+                  className="btn-secondary min-h-9 text-xs"
+                  onClick={() => {
+                    void (install as Event & {prompt: () => Promise<void>}).prompt();
+                    setInstall(null);
+                  }}
+                >
+                  {ar.offlineInstall}
+                </button>
+              )}
+            </footer>
+          </>
+        )}
+      </main>
+    </div>
   );
 }
-createRoot(document.getElementById('app')!).render(<App />);
+createRoot(document.getElementById('app')!).render(
+  <DigitsProvider value={digits}>
+    <App />
+  </DigitsProvider>
+);

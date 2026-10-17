@@ -277,6 +277,14 @@ function App() {
     setEpoch(e => e + 1);
   }
   const stuck = queue.some(q => q.syncStatus !== 'pending');
+  // Leaving or closing the page while changes still wait to be sent asks the teacher to confirm.
+  const waiting = queue.length > 0;
+  useEffect(() => {
+    if (!waiting) return;
+    const stay = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', stay);
+    return () => window.removeEventListener('beforeunload', stay);
+  }, [waiting]);
   const tabClass = (on: boolean) =>
     `flex min-h-10 items-center gap-2 rounded-lg px-4 text-sm font-bold ${on ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground'}`;
   return (
@@ -305,6 +313,18 @@ function App() {
         </div>
       </header>
       <main className="mx-auto max-w-7xl space-y-4 px-4 py-5 sm:px-6">
+        {/* The most important rule of this page, always in view. */}
+        <div
+          role="note"
+          aria-label={ar.offlineStayTitle}
+          className="flex items-start gap-3 rounded-2xl border-2 border-red-500/60 bg-red-500/10 p-4 text-red-900 dark:text-red-100"
+        >
+          <TriangleAlert className="mt-0.5 size-6 shrink-0 text-red-600 dark:text-red-400" />
+          <div>
+            <p className="text-base font-bold">{ar.offlineStayTitle}</p>
+            <p className="mt-1 text-sm leading-7">{ar.offlineStayText}</p>
+          </div>
+        </div>
         <p className="text-sm text-muted-foreground">{ar.offlineSimpleHint}</p>
         {current && now - Date.parse(current.savedAt) > staleDays * 86400000 && (
           <p role="status" className="flex items-center gap-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-100">

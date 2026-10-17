@@ -25,6 +25,8 @@ test('the offline page uses the same sheets as the platform', async ({page}) => 
   await page.getByRole('button', {name: 'الحضور', exact: true}).click();
   await expect(page.getByRole('table', {name: 'الحضور والغياب'})).toBeVisible();
   await expect(page.getByRole('tablist', {name: 'أسابيع الشهر'})).toBeVisible();
+  // The rule of the page, in view: do not leave it while offline.
+  await expect(page.getByRole('note', {name: 'مهم: لا تخرج من هذه الصفحة'})).toBeVisible();
   // The platform's font and colours.
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain('IBM Plex Sans Arabic');
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim())).not.toBe('');

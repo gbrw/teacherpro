@@ -3,6 +3,9 @@ import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore}
 import {useSearchParams} from 'next/navigation';
 import {ClipboardList} from 'lucide-react';
 import {DatedSheet} from './dated-sheet';
+import {ReportExport} from './report-export';
+import {buildReport} from '@/domain/reports';
+import {officialLayoutFor} from '@/domain/report-layout';
 import {ar} from '@/i18n/ar';
 import {AcademicError} from '@/domain/academic';
 import {
@@ -332,12 +335,48 @@ export function GradeSheet({initial, demo = false}: {initial: GradeSnapshot; dem
   return (
     <div className="space-y-4">
       {demo && <p className="demo-banner">{ar.demoNotice}</p>}
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold">
-          <ClipboardList className="size-7 text-primary" />
-          {t.title}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">{t.hint}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold">
+            <ClipboardList className="size-7 text-primary" />
+            {t.title}
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">{t.hint}</p>
+        </div>
+        {book && year && (
+          <ReportExport
+            filename={`درجات ${cls?.name ?? ''} ${ac.subjects.find(x => x.id === subjectId)?.name ?? ''}`.trim()}
+            source={(() => {
+              const options = {
+                kind: 'grades' as const,
+                yearId,
+                classId,
+                sectionId: sectionId || null,
+                bookId: book.id,
+                studentId: null,
+                from: year.startsOn,
+                to: year.endsOn,
+                includeInactive: false,
+                header: '',
+                footer: '',
+                teacher: '',
+                signature: '',
+                orientation: 'landscape' as const,
+              };
+              return demo
+                ? {
+                    kind: 'local' as const,
+                    build: () =>
+                      buildReport(
+                        {grades: s, attendance: {roster: s.roster, sessions: [], records: []}},
+                        {...options, layout: officialLayoutFor('grades')},
+                        new Date().toISOString()
+                      ),
+                  }
+                : {kind: 'server' as const, workspaceId: ws.id, options};
+            })()}
+          />
+        )}
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <label className="field">

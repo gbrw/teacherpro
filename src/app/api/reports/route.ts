@@ -12,14 +12,19 @@ import {readiness} from '@/server/config';
 import {apiError, rateLimit, sameOrigin} from '@/server/http';
 import {readJson, InvalidBody} from '@/lib/http-body';
 import {getReportTemplates} from '@/server/report-templates';
+import {getSettings} from '@/server/settings';
+import {officialLayoutFor} from '@/domain/report-layout';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 const command = z
   .object({
     workspaceId: z.uuid(),
-    workspaceVersion: z.int().positive(),
+    // Optional for quick exports from the grades and attendance pages, which always want the latest data.
+    workspaceVersion: z.int().positive().optional(),
     format: z.enum(['csv', 'xlsx', 'print']),
     options: reportOptionsSchema,
+    // Use the report's saved template and the names from settings (quick exports outside the reports page).
+    savedLayout: z.boolean().optional(),
   })
   .strict();
 function failure(e: unknown) {
@@ -74,12 +79,28 @@ export async function POST(request: Request) {
     const cmd = parsed.data,
       state = await getReports(u.id, cmd.workspaceId),
       ws = state.grades.roster.academic.workspace;
-    if (ws.version !== cmd.workspaceVersion) throw new AcademicError('VERSION_CONFLICT');
+    if (cmd.workspaceVersion !== undefined && ws.version !== cmd.workspaceVersion)
+      throw new AcademicError('VERSION_CONFLICT');
     if (!['active', 'trialing'].includes(ws.subscriptionStatus) || Date.parse(ws.subscriptionEndsAt) <= Date.now())
       throw new AcademicError('SUBSCRIPTION_READ_ONLY');
     await requireOperationalFlag(u.id, 'allow_report_export');
     requireReportFeatures(await getEntitlements(u.id, cmd.workspaceId), cmd.format, cmd.options.kind);
-    const doc = buildReport(state, cmd.options, new Date().toISOString());
+    let options = cmd.options;
+    if (cmd.savedLayout) {
+      const [templates, settings] = await Promise.all([
+        getReportTemplates(u.id, cmd.workspaceId),
+        getSettings(u.id, cmd.workspaceId),
+      ]);
+      const saved = templates[options.kind];
+      options = {
+        ...options,
+        orientation: saved?.orientation ?? options.orientation,
+        teacher: saved?.teacher || settings.profile.fullName,
+        signature: saved?.signature || (settings.workspace.principalName ?? ''),
+        layout: saved?.layout ?? officialLayoutFor(options.kind),
+      };
+    }
+    const doc = buildReport(state, options, new Date().toISOString());
     if (cmd.format === 'print') return NextResponse.json({document: doc}, {headers: {'Cache-Control': 'no-store'}});
     const data = cmd.format === 'csv' ? reportCsv(doc) : Buffer.from(await reportXlsx(doc));
     return new Response(data, {

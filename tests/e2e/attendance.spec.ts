@@ -69,3 +69,8 @@ test('typing in a field never zooms on phones (16px text)', async ({page}) => {
       test.info().project.name === 'mobile' ? 16 : 12
     );
 });
+test('the attendance sheet prints or exports the month without leaving the page', async ({page}) => {
+  const wait = page.waitForEvent('download');
+  await page.getByRole('button', {name: 'Excel', exact: true}).click();
+  expect((await wait).suggestedFilename()).toMatch(/\.xlsx$/);
+});

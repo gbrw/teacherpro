@@ -1,6 +1,6 @@
 'use client';
 import {useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent} from 'react';
-import {ChevronLeft, ChevronRight, RotateCcw, Save, SlidersHorizontal} from 'lucide-react';
+import {ChevronLeft, ChevronRight, RotateCcw, SlidersHorizontal} from 'lucide-react';
 import {HeaderFooterEditor, TableOptions} from './report-sheet-settings';
 import {useDigits} from './digits-provider';
 import {
@@ -480,7 +480,6 @@ export function ReportCustomizer({
   layout,
   onChange,
   status,
-  onSave,
   onReset,
   canReset,
 }: {
@@ -488,7 +487,6 @@ export function ReportCustomizer({
   layout: ReportLayout;
   onChange: (layout: ReportLayout) => void;
   status: 'saved' | 'unsaved' | 'saving' | 'error';
-  onSave: () => void;
   onReset: () => void;
   canReset: boolean;
 }) {
@@ -635,15 +633,6 @@ export function ReportCustomizer({
           onToggle={v => onChange({...layout, hiddenMetrics: toggle(layout.hiddenMetrics, v)})}
         />
         <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm text-white disabled:opacity-50"
-            disabled={status === 'saving' || status === 'saved'}
-            onClick={onSave}
-          >
-            <Save className="size-4" />
-            {status === 'saving' ? ar.reportSaving : ar.reportSaveTemplate}
-          </button>
           <button
             type="button"
             className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm disabled:opacity-50"

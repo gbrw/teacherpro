@@ -15,6 +15,8 @@ import {AcademicError, classSections, type AcademicSnapshot} from '@/domain/acad
 import {ar} from '@/i18n/ar';
 const byName = new Intl.Collator('ar', {sensitivity: 'base', ignorePunctuation: true});
 import {DeleteDialog} from './delete-dialog';
+import {ReportExport} from './report-export';
+import type {ReportDocument} from '@/domain/reports';
 import {
   readStudentFile,
   previewStudents,
@@ -321,6 +323,47 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
       setBusy(false);
     }
   }
+  // A printable list of the names shown (every page of it), in order, with an empty notes column for writing in.
+  function namesList(): ReportDocument {
+    const yearName = s.academic.years.find(y => y.id === yearId)?.name ?? '';
+    const clsName = s.academic.classes.find(c => c.id === classId)?.name;
+    const sectionName = s.academic.sections.find(r => r.id === sectionId)?.name;
+    const scope = [clsName, sectionName].filter(Boolean).join(' · ');
+    const placeOf = (studentId: string) => {
+      const e = s.enrollments.find(x => x.studentId === studentId && x.yearId === yearId);
+      return e ? place(e) : '';
+    };
+    return {
+      title: ar.quickExport.namesTitle,
+      metadata: [],
+      header: '',
+      footer: '',
+      teacher: '',
+      signature: '',
+      orientation: 'portrait',
+      generatedAt: new Date().toISOString(),
+      notes: [],
+      metrics: [],
+      tables: [
+        {
+          title: scope ? `${ar.quickExport.namesTitle} · ${scope}` : ar.quickExport.namesTitle,
+          columns: ['ت', 'اسم الطالب', ...(classId ? [] : ['الصف']), ar.quickExport.notes],
+          rows: results.map((st, i) => [i + 1, st.name, ...(classId ? [] : [placeOf(st.id)]), '']),
+        },
+      ],
+      style: {
+        fontSize: 11,
+        density: 'relaxed',
+        hidden: ['title', 'metadata', 'teacherLine', 'generatedAt', 'metrics', 'notes', 'signatures', 'footer'],
+        headerZones: [
+          `جمهورية العراق\nوزارة التربية\n${s.academic.workspace.schoolName}`,
+          `${ar.quickExport.namesTitle}\nللسنة الدراسية: ${yearName}`,
+          scope,
+        ],
+        footerZones: ['', '', ''],
+      },
+    };
+  }
   async function exportRows(excel: boolean) {
     setBusy(true);
     setError('');
@@ -486,6 +529,14 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
         <button className={button} disabled={busy} onClick={() => exportRows(true)}>
           {ar.exportExcel}
         </button>
+        {results.length > 0 && (
+          <ReportExport
+            excel={false}
+            pdfLabel={ar.quickExport.names}
+            filename={ar.quickExport.namesTitle}
+            source={{kind: 'local', build: namesList}}
+          />
+        )}
       </div>
       {message && (
         <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
@@ -505,37 +556,39 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
       {!rows.length ? (
         <p className="panel p-8 text-center text-muted-foreground">{ar.studentEmpty}</p>
       ) : (
-        <div className="grid gap-2 md:grid-cols-2 md:gap-3">
-          {rows.map(st => {
+        <ol className="panel divide-y divide-border overflow-hidden p-0" aria-label={ar.studentList}>
+          {rows.map((st, index) => {
             const e = s.enrollments.find(e => e.studentId === st.id && e.yearId === yearId);
             return (
-              <article
-                key={st.id}
-                className="panel relative flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:border-primary"
-              >
-                <div className="min-w-0">
-                  <h2 className="truncate font-bold">{st.name}</h2>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                    <bdi dir="ltr">{st.code}</bdi>
-                    {' · '}
-                    {st.archived
-                      ? ar.archived
-                      : e
-                        ? `${place(e)} · ${e.status === 'active' ? ar.enrolled : ar.withdrawn}`
-                        : ar.unassigned}
-                  </p>
-                </div>
-                <button
-                  className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary after:absolute after:inset-0 after:rounded-[inherit]"
-                  onClick={() => open('profile', st)}
-                >
-                  {ar.viewStudent}
-                  <ChevronLeft className="size-4" />
-                </button>
-              </article>
+              <li key={st.id}>
+                <article className="relative flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted sm:px-4">
+                  <span className="w-7 shrink-0 text-center text-sm font-bold text-muted-foreground">
+                    {(current - 1) * 25 + index + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate font-semibold">{st.name}</h2>
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                      <bdi dir="ltr">{st.code}</bdi>
+                      {' · '}
+                      {st.archived
+                        ? ar.archived
+                        : e
+                          ? `${place(e)} · ${e.status === 'active' ? ar.enrolled : ar.withdrawn}`
+                          : ar.unassigned}
+                    </p>
+                  </div>
+                  <button
+                    className="flex shrink-0 items-center gap-1 text-sm font-semibold text-primary after:absolute after:inset-0 after:rounded-[inherit]"
+                    onClick={() => open('profile', st)}
+                  >
+                    {ar.viewStudent}
+                    <ChevronLeft className="size-4" />
+                  </button>
+                </article>
+              </li>
             );
           })}
-        </div>
+        </ol>
       )}
       <div className="flex items-center justify-between gap-3">
         <button className={button} disabled={current <= 1} onClick={() => setPage(current - 1)}>

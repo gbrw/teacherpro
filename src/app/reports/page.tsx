@@ -17,16 +17,22 @@ export default async function ReportsPage({searchParams}: {searchParams: Promise
   const requested = (await searchParams).workspace,
     ws = requested ? spaces.find(w => w.id === requested) : spaces[0];
   if (!ws) notFound();
-  const state = await getReports(u.id, ws.id);
+  // Independent reads run together instead of one after another.
+  const [state, entitlements, templates, settings] = await Promise.all([
+    getReports(u.id, ws.id),
+    getEntitlements(u.id, ws.id),
+    getReportTemplates(u.id, ws.id),
+    getSettings(u.id, ws.id),
+  ]);
   return (
     <WorkspaceShell workspaceId={ws.id} name={ws.name} school={ws.school_name}>
       <ReportsManager
         key={ws.id}
         initial={state}
-        initialEntitlements={await getEntitlements(u.id, ws.id)}
-        initialTemplates={await getReportTemplates(u.id, ws.id)}
+        initialEntitlements={entitlements}
+        initialTemplates={templates}
         teacher={ws.teacher_name}
-        principal={(await getSettings(u.id, ws.id)).workspace.principalName ?? ''}
+        principal={settings.workspace.principalName ?? ''}
         generatedAt={new Date().toISOString()}
       />
     </WorkspaceShell>

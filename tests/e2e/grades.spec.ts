@@ -74,3 +74,11 @@ test('a new grade book starts with daily kinds and the months of the year; an ar
   await tab(page, 'الفصلي والنتيجة');
   await expect(page.getByLabel('علي حسن · الفصل الأول', {exact: true})).toBeDisabled();
 });
+test('the grade sheet prints or exports its class sheet without leaving the page', async ({page}) => {
+  const wait = page.waitForEvent('download');
+  await page.getByRole('button', {name: 'Excel', exact: true}).click();
+  expect((await wait).suggestedFilename()).toMatch(/\.xlsx$/);
+  const pdf = page.waitForEvent('download');
+  await page.getByRole('button', {name: 'طباعة / PDF'}).click();
+  expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
+});

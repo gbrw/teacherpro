@@ -1,12 +1,18 @@
 'use client';
 import {useEffect} from 'react';
 import {usePathname} from 'next/navigation';
+// The offline copy is checked against the signed-in account at most every 10 minutes (and when the connection comes
+// back), not on every page: each check costs several database queries.
+let lastCheck = 0;
+const checkEvery = 10 * 60 * 1000;
 export function LocalAccountGuard() {
   const path = usePathname();
   useEffect(() => {
     let active = true;
-    async function verify() {
+    async function verify(force = false) {
       if (!navigator.onLine) return;
+      if (!force && Date.now() - lastCheck < checkEvery) return;
+      lastCheck = Date.now();
       try {
         const {localStore, clearLocal, restrictSpaces} = await import('@/offline/store');
         const binding = await localStore.binding.get('active');
@@ -31,13 +37,15 @@ export function LocalAccountGuard() {
         /* Offline data remains readable until identity can be verified again. */
       }
     }
+    const online = () => void verify(true);
+    const focus = () => void verify();
     void verify();
-    window.addEventListener('online', verify);
-    window.addEventListener('focus', verify);
+    window.addEventListener('online', online);
+    window.addEventListener('focus', focus);
     return () => {
       active = false;
-      window.removeEventListener('online', verify);
-      window.removeEventListener('focus', verify);
+      window.removeEventListener('online', online);
+      window.removeEventListener('focus', focus);
     };
   }, [path]);
   return null;

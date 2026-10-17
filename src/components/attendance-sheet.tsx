@@ -2,6 +2,9 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {CalendarCheck, CheckCheck} from 'lucide-react';
 import {ar} from '@/i18n/ar';
+import {ReportExport} from './report-export';
+import {buildReport} from '@/domain/reports';
+import {officialLayoutFor} from '@/domain/report-layout';
 import {AcademicError} from '@/domain/academic';
 import {
   attendanceCommandSchema,
@@ -196,12 +199,52 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
   return (
     <div className="space-y-5">
       {demo && <p className="demo-banner">{ar.demoNotice}</p>}
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold">
-          <CalendarCheck className="size-7 text-primary" />
-          {t.title}
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">{t.hint}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold">
+            <CalendarCheck className="size-7 text-primary" />
+            {t.title}
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">{t.hint}</p>
+        </div>
+        {year && classId && month && (
+          <ReportExport
+            filename={`حضور ${ac.classes.find(c => c.id === classId)?.name ?? ''} ${month}`.trim()}
+            source={(() => {
+              const first = `${month}-01`;
+              const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0))
+                .toISOString()
+                .slice(0, 10);
+              const options = {
+                kind: 'attendance' as const,
+                yearId,
+                classId,
+                sectionId: sections.length > 1 ? sectionId || null : null,
+                bookId: null,
+                studentId: null,
+                from: first < year.startsOn ? year.startsOn : first,
+                to: last > year.endsOn ? year.endsOn : last,
+                includeInactive: false,
+                header: '',
+                footer: '',
+                teacher: '',
+                signature: '',
+                orientation: 'landscape' as const,
+              };
+              return demo
+                ? {
+                    kind: 'local' as const,
+                    build: () =>
+                      buildReport(
+                        {grades: {roster: s.roster, books: [], columns: [], cells: []}, attendance: s},
+                        {...options, layout: officialLayoutFor('attendance')},
+                        new Date().toISOString()
+                      ),
+                  }
+                : {kind: 'server' as const, workspaceId: ac.workspace.id, options};
+            })()}
+          />
+        )}
       </div>
       <div className="grid gap-3 sm:grid-cols-4">
         <label className="field">

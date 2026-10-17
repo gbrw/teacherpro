@@ -184,11 +184,10 @@ test('each report kind keeps its own saved customization: columns, order, width 
   }
   await expect(panel).toContainText('32 حرف');
   await page.getByLabel('عنوان التقرير').fill('كشف الصف الأول');
-  await expect(page.getByText('تغييرات غير محفوظة')).toBeVisible();
   await expect(table.locator('thead th[scope=col]').nth(1)).toHaveText('الشعبة');
   await expect(table.locator('thead th[scope=col]', {hasText: /^النتيجة$/})).toHaveCount(0);
-  await page.getByRole('button', {name: 'حفظ التخصيص'}).click();
-  await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible();
+  // Settings save themselves a moment after the last change.
+  await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible({timeout: 5000});
   // Another kind starts from its own (default) layout; coming back restores the saved one, also after a reload.
   await kind(page, 'تقرير الحضور');
   await expect(page.locator('#report-print').getByLabel('ترويسة التقرير')).toContainText('سجل الحضور والغياب');
@@ -252,8 +251,8 @@ test('official sheet: header and footer zones, logo, row numbers, blank columns,
   await rows.getByRole('radio', {name: 'واسع'}).click();
   await expect(rows).toContainText('40px');
   await expect(table.locator('tbody tr').first()).toHaveAttribute('style', /height: 40px/);
-  await page.getByRole('button', {name: 'حفظ التخصيص'}).click();
-  await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible();
+  // Settings save themselves a moment after the last change.
+  await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible({timeout: 5000});
   await page.reload();
   await expect(page.locator('#report-print').getByLabel('ترويسة التقرير').locator('img')).toBeVisible();
   const sheetText = await excelText(page);
@@ -286,8 +285,8 @@ test('report sheet: cells and headings can be typed over, with no spreadsheet le
   await page.keyboard.press('Enter');
   await expect(table.locator('thead th[scope=col]').nth(1)).toHaveText('الاسم الكامل');
   await customize(page);
-  await page.getByRole('button', {name: 'حفظ التخصيص'}).click();
-  await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible();
+  // Settings save themselves a moment after the last change.
+  await expect(page.getByText('محفوظ لهذا التقرير')).toBeVisible({timeout: 5000});
   await page.reload();
   await expect(
     page.getByRole('table', {name: 'كشف درجات الصف', exact: true}).locator('thead th[scope=col]').nth(1)

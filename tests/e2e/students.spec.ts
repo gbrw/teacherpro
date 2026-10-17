@@ -178,3 +178,10 @@ test('students are listed alphabetically', async ({page}) => {
   expect(clean.length).toBeGreaterThan(1);
   expect(clean).toEqual([...clean].sort((a, b) => new Intl.Collator('ar', {sensitivity: 'base'}).compare(a, b)));
 });
+test('students are a numbered list, and the names can be printed', async ({page}) => {
+  const list = page.getByRole('list', {name: 'قائمة الطلاب'});
+  await expect(list.getByRole('listitem').first()).toContainText('1');
+  const pdf = page.waitForEvent('download');
+  await page.getByRole('button', {name: 'طباعة قائمة الأسماء'}).click();
+  expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
+});

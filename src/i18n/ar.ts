@@ -645,7 +645,7 @@ export const ar = {
   reportSaveTemplate: 'حفظ التخصيص',
   reportSaving: 'جارٍ الحفظ…',
   reportSaved: 'محفوظ لهذا التقرير',
-  reportUnsaved: 'تغييرات غير محفوظة',
+  reportUnsaved: 'سيُحفظ تلقائيًا…',
   reportResetTemplate: 'استعادة الافتراضي',
   reportSaveError: 'تعذر حفظ التخصيص. تحقق من الاتصال ثم أعد المحاولة.',
   reportSection_header: 'الترويسة',
@@ -675,6 +675,8 @@ export const ar = {
   digitsLatn: 'عربي/إنكليزي 123',
   exams: 'الامتحانات',
   myFiles: 'ملفاتي',
+  quickExport: {pdf: 'طباعة / PDF', excel: 'Excel', names: 'طباعة قائمة الأسماء', namesTitle: 'قائمة أسماء الطلاب', notes: 'الملاحظات'},
+  studentList: 'قائمة الطلاب',
   support: {
     label: 'الدعم الفني على تيليجرام',
     short: 'الدعم الفني',

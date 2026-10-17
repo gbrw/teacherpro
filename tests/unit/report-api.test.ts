@@ -15,10 +15,12 @@ const m = vi.hoisted(() => ({
   rate: vi.fn(),
   templates: vi.fn(),
   save: vi.fn(),
+  settings: vi.fn(async () => ({profile: {fullName: 'أ. مدرس'}, workspace: {principalName: 'المدير'}})),
 }));
 vi.mock('@/server/config', () => ({readiness: m.ready}));
 vi.mock('@/server/auth', () => ({actor: m.actor}));
 vi.mock('@/server/reports', () => ({getReports: m.get}));
+vi.mock('@/server/settings', () => ({getSettings: m.settings}));
 vi.mock('@/server/report-templates', () => ({getReportTemplates: m.templates, saveReportTemplate: m.save}));
 vi.mock('@/server/http', () => ({
   rateLimit: m.rate,
@@ -65,6 +67,18 @@ beforeEach(() => {
   m.rate.mockResolvedValue(true);
 });
 describe('authoritative report exports', () => {
+  it('quick exports from the grades and attendance pages use the saved template and the names from settings', async () => {
+    m.templates.mockResolvedValue({});
+    const {workspaceVersion: _v, ...rest} = body();
+    void _v;
+    const r = await POST(req({...rest, format: 'print', savedLayout: true}));
+    expect(r.status).toBe(200);
+    const doc = (await r.json()).document;
+    expect(doc.teacher).toBe('أ. مدرس');
+    expect(doc.signature).toBe('المدير');
+    // The official layout is applied: row numbers in the first column.
+    expect(doc.tables[0].columns[0]).toBe('ت');
+  });
   it('operational export shutdown blocks otherwise entitled requests on the server', async () => {
     m.operational.mockRejectedValue(new AcademicError('FEATURE_DISABLED'));
     const r = await POST(req());

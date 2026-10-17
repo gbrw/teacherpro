@@ -2,7 +2,7 @@
 import {ClassOptions} from './class-options';
 import {convertDigits, useDigits} from './digits-provider';
 import {requireReportFeatures, type Entitlements} from '@/domain/billing';
-import {useState, useSyncExternalStore, type ComponentProps, type CSSProperties} from 'react';
+import {useEffect, useState, useSyncExternalStore, type ComponentProps, type CSSProperties} from 'react';
 import {Download, FileDown, Printer} from 'lucide-react';
 import {
   buildReport,
@@ -85,7 +85,7 @@ function nextCellDown(td: HTMLTableCellElement) {
   const below = row?.nextElementSibling as HTMLTableRowElement | null;
   (below?.cells[index] as HTMLElement | undefined)?.focus();
 }
-function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing}) {
+export function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing}) {
   const digits = useDigits();
   const show = (section: ReportSection) => sectionShown(doc, section);
   const style = doc.style
@@ -464,6 +464,15 @@ function ReportsWorkspace({
         absenceLimit: null,
       }
     );
+  // Report settings save themselves a moment after the last change; there is no save button.
+  const currentKey = JSON.stringify(current);
+  useEffect(() => {
+    if (!dirty || saveState !== 'idle') return;
+    const timer = setTimeout(() => void saveTemplate(false), 1000);
+    return () => clearTimeout(timer);
+    // saveTemplate reads the latest options and layout from this render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentKey, dirty, saveState]);
   function changeLayout(next: ReportLayout) {
     setLayout(next);
     setPrintDoc(null);
@@ -1009,7 +1018,6 @@ function ReportsWorkspace({
               layout={layout}
               onChange={changeLayout}
               status={saveState === 'saving' ? 'saving' : saveState === 'error' ? 'error' : dirty ? 'unsaved' : 'saved'}
-              onSave={() => saveTemplate(false)}
               onReset={() => saveTemplate(true)}
               canReset={!!saved || JSON.stringify(layout) !== JSON.stringify(officialLayoutFor(options.kind))}
             />
@@ -1045,7 +1053,7 @@ function ReportsWorkspace({
   );
 }
 // Phones: the share sheet (WhatsApp, Files, Print…). Computers or no share support: a normal download.
-async function deliverPdf(file: File) {
+export async function deliverPdf(file: File) {
   const touch = matchMedia('(pointer: coarse)').matches;
   if (touch && navigator.canShare?.({files: [file]})) {
     try {

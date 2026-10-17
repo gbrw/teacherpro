@@ -18,7 +18,7 @@ import {applyDemoSettings, type SettingsCommand, type SettingsSnapshot} from '@/
 import {PasswordDialog} from './password-dialog';
 import {WorkspaceShell} from './workspace-shell';
 import {ThemeToggle} from './theme-toggle';
-import {deletionRequestMessage, whatsappLink} from '@/domain/subscription-request';
+import {AccountDeleteDialog} from './account-delete-dialog';
 const inputClass = 'control';
 const demoPreferences = z
   .object({
@@ -32,7 +32,7 @@ const demoPreferences = z
   })
   .strict();
 const subscribe = () => () => {};
-export function SettingsManager(props: {initial: SettingsSnapshot; email?: string; demo?: boolean}) {
+export function SettingsManager(props: {initial: SettingsSnapshot; email?: string; hasPassword?: boolean; demo?: boolean}) {
   const hydrated = useSyncExternalStore(
     subscribe,
     () => true,
@@ -76,12 +76,15 @@ export function SettingsManager(props: {initial: SettingsSnapshot; email?: strin
 function SettingsContent({
   initial,
   email,
+  hasPassword = true,
   demo = false,
 }: {
   initial: SettingsSnapshot;
   email?: string;
+  hasPassword?: boolean;
   demo?: boolean;
 }) {
+  const [deleting, setDeleting] = useState(false);
   const [state, setState] = useState(initial),
     [fullName, setFullName] = useState(initial.profile.fullName),
     [school, setSchool] = useState(initial.workspace.schoolName),
@@ -430,30 +433,20 @@ function SettingsContent({
           <ThemePicker />
           <DigitsSetting />
         </section>
-        {state.workspace.role === 'owner' && (
-          <details className="rounded-2xl border border-red-500/30 bg-card p-6">
-            <summary className="cursor-pointer text-sm font-bold text-red-700 dark:text-red-300">
-              {ar.settingsPage.deleteTitle}
-            </summary>
-            <p className="mt-3 text-sm leading-7 text-muted-foreground">{ar.settingsPage.deleteHint}</p>
-            <a
-              className="btn-secondary mt-4 inline-flex"
-              href={whatsappLink(
-                deletionRequestMessage({
-                  teacherName: state.profile.fullName,
-                  email: currentEmail,
-                  schoolName: state.workspace.schoolName,
-                  workspaceName: state.workspace.name,
-                  workspaceId: state.workspace.id,
-                })
-              )}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {ar.settingsPage.deleteRequest}
-            </a>
-          </details>
-        )}
+        <section className="rounded-2xl border border-red-500/30 bg-card p-6">
+          <h2 className="text-sm font-bold text-red-700 dark:text-red-300">{ar.settingsPage.deleteTitle}</h2>
+          <p className="mt-3 text-sm leading-7 text-muted-foreground">{ar.settingsPage.deleteHint}</p>
+          <button type="button" className="btn-secondary mt-4 text-red-700 dark:text-red-300" onClick={() => setDeleting(true)}>
+            {ar.settingsPage.deleteRequest}
+          </button>
+          {deleting && (
+            <AccountDeleteDialog
+              demo={demo}
+              hasPassword={hasPassword}
+              onClose={() => setDeleting(false)}
+            />
+          )}
+        </section>
       </div>
     </WorkspaceShell>
   );

@@ -19,6 +19,7 @@ const m = vi.hoisted(() => ({
 vi.mock('@/server/config', () => ({readiness: m.ready, config: () => ({APP_URL: 'http://localhost:3000'})}));
 vi.mock('@/server/auth', () => ({actor: m.actor, supabase: async () => ({auth: {signOut: m.signOut}})}));
 vi.mock('@/server/workspaces', () => ({listWorkspaces: m.spaces}));
+vi.mock('@/server/account', () => ({deleteAccount: vi.fn()}));
 vi.mock('@/server/reports', () => ({getReports: m.snapshot}));
 vi.mock('@/server/grades', () => ({getGrades: vi.fn(), mutateGrades: m.grade}));
 vi.mock('@/server/attendance', () => ({getAttendance: vi.fn(), mutateAttendance: m.attendance}));

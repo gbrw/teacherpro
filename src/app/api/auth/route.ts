@@ -3,16 +3,18 @@ import {z} from 'zod';
 import {createClient} from '@supabase/supabase-js';
 import {loginSchema, registerSchema} from '@/domain/validation';
 import {supabase} from '@/server/auth';
+import {deleteAccount} from '@/server/account';
 import {config, readiness} from '@/server/config';
 import {apiError, rateLimit, sameOrigin} from '@/server/http';
 import {readJson, InvalidBody} from '@/lib/http-body';
 export const runtime = 'nodejs';
 const envelope = z
   .object({
-    action: z.enum(['login', 'register', 'forgot-password', 'reset-password', 'logout', 'change-email', 'change-password']),
+    action: z.enum(['login', 'register', 'forgot-password', 'reset-password', 'logout', 'change-email', 'change-password', 'delete-account']),
     email: z.string().optional(),
     password: z.string().optional(),
     currentPassword: z.string().optional(),
+    confirm: z.string().optional(),
   })
   .strict();
 export async function POST(request: Request) {
@@ -69,6 +71,32 @@ export async function POST(request: Request) {
       );
       if (updated.error) return apiError('AUTH_FAILED', 400);
       return NextResponse.json({sent: true}, {headers: {'Cache-Control': 'no-store'}});
+    }
+    if (input.data.action === 'delete-account') {
+      // The teacher retypes «احذف حسابي»; an account with a password also re-enters it (checked on a separate,
+      // unsaved session). Google or Apple accounts have no password, so the phrase alone confirms.
+      if (input.data.confirm?.trim() !== 'احذف حسابي') return apiError('INVALID_INPUT', 400);
+      const {data, error} = await client.auth.getUser();
+      if (error || !data.user) return apiError('UNAUTHENTICATED', 401);
+      const providers = (data.user.app_metadata?.providers as string[] | undefined) ?? [data.user.app_metadata?.provider];
+      if (providers.includes('email')) {
+        const current = z.string().min(1).max(128).safeParse(input.data.currentPassword);
+        if (!current.success || !data.user.email) return apiError('WRONG_PASSWORD', 400);
+        const check = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
+          auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false},
+        });
+        const signIn = await check.auth.signInWithPassword({email: data.user.email, password: current.data});
+        if (signIn.error) return apiError('WRONG_PASSWORD', 400);
+        await check.auth.signOut({scope: 'local'});
+      }
+      try {
+        await deleteAccount(data.user.id, client);
+      } catch (e) {
+        const code = e instanceof Error ? e.message : '';
+        if (code === 'PROTECTED_ADMIN') return apiError('PROTECTED_ADMIN', 409);
+        throw e;
+      }
+      return NextResponse.json({redirect: '/'}, {headers: {'Cache-Control': 'no-store', 'Clear-Site-Data': '"storage"'}});
     }
     const password = z.string().min(12).max(128).safeParse(input.data.password);
     if (!password.success) return apiError('INVALID_INPUT', 400);

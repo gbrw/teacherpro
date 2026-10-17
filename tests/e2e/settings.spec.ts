@@ -77,16 +77,27 @@ test('actual settings stays protected without configured services', async ({page
     expect((await response.json()).error.code).toBe('SERVICE_NOT_CONFIGURED');
   }
 });
-test('the teacher can request deleting the school through WhatsApp', async ({page}) => {
+test('the teacher deletes the account from the platform after the password and the exact phrase', async ({page}) => {
   await page.goto('/demo/settings');
-  await page.getByText('حذف المدرسة وكل بياناتها').click();
-  const link = page.getByRole('link', {name: 'طلب الحذف عبر واتساب'});
-  const href = await link.getAttribute('href');
-  expect(href!.startsWith('https://wa.me/9647730694474?text=')).toBe(true);
-  const text = decodeURIComponent(new URL(href!).searchParams.get('text')!);
-  expect(text).toContain('أطلب حذف مدرستي');
-  expect(text).toContain('رمز الطلب: 10000000');
-  expect(text).not.toContain('teacher@example.com');
+  await page.getByRole('button', {name: 'حذف حسابي'}).click();
+  const dialog = page.getByRole('dialog', {name: 'حذف حسابي وكل بياناتي'});
+  await expect(dialog).toContainText('لا يمكن استرجاع');
+  await expect(dialog.getByRole('link', {name: 'صفحة الاشتراك'})).toBeVisible();
+  const confirm = dialog.getByRole('button', {name: 'حذف الحساب نهائيًا'});
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel('كلمة المرور الحالية').fill('secret-password');
+  await dialog.getByLabel('للتأكيد اكتب: احذف حسابي').fill('احذف');
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel('للتأكيد اكتب: احذف حسابي').fill('احذف حسابي');
+  await confirm.click();
+  // The demo deletes nothing.
+  await expect(dialog.getByRole('alert')).toContainText('عرض تجريبي');
+  await dialog.getByRole('button', {name: 'إلغاء'}).click();
+  await expect(dialog).toHaveCount(0);
+});
+test('account deletion is refused without the phrase or the service', async ({request}) => {
+  const r = await request.post('/api/auth', {data: {action: 'delete-account', confirm: 'احذف'}});
+  expect([400, 503]).toContain(r.status());
 });
 test('number system setting switches the platform between Hindi and Latin digits', async ({page}) => {
   await page.goto('/demo/settings');

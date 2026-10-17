@@ -19,6 +19,7 @@ import {deleteSuite} from './delete-suite.mjs';
 import {rolloverSuite} from './rollover-suite.mjs';
 import {filesSuite} from './files-suite.mjs';
 import {datedSuite} from './dated-suite.mjs';
+import {accountSuite} from './account-suite.mjs';
 import {ownerMigrationSuite} from './owner-migration-suite.mjs';
 const db = new PGlite();
 try {
@@ -42,6 +43,7 @@ try {
   await rolloverSuite(db);
   await filesSuite(db);
   await datedSuite(db);
+  await accountSuite(db);
   await ownerMigrationSuite();
 } catch (error) {
   console.error(error.message);

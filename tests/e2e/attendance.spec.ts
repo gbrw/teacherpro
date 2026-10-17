@@ -40,6 +40,13 @@ test('“all present” fills only the empty cells of a day', async ({page}) => 
     .click();
   await expect(first).toHaveText('✗');
   await expect(table.locator('tbody tr').nth(1).locator('td button').first()).toHaveText('✓');
+  // The same button clears the ✓ marks again; the absence stays.
+  await table
+    .getByRole('button', {name: /إلغاء علامات الحضور/})
+    .first()
+    .click();
+  await expect(table.locator('tbody tr').nth(1).locator('td button').first()).toHaveText('');
+  await expect(first).toHaveText('✗');
 });
 test('each month is split into its weeks and an archived year is read-only', async ({page}) => {
   const weeks = page.getByRole('tablist', {name: 'أسابيع الشهر'}).getByRole('tab');

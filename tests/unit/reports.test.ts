@@ -211,7 +211,7 @@ describe('reports from saved scoped data', () => {
     expect(summary(d)[3]).toBe(4);
     expect(() => buildReport(s, {...opts, classId: null}, stamp)).toThrow('INVALID_REFERENCE');
   });
-  it('an exempt subject reads «ناجح (معفى)» and its final grade is the annual work, as on the grade sheet', () => {
+  it('an exempt subject reads «ناجح (معفو)» and its final grade is the annual work, as on the grade sheet', () => {
     const {s, o} = setup();
     s.grades.roster.academic.workspace.exemptionEnabled = true;
     const book = s.grades.books[0];
@@ -225,7 +225,7 @@ describe('reports from saved scoped data', () => {
     const name = s.grades.roster.students.find(st => st.id === e.studentId)!.name;
     const t = buildReport(s, o, stamp).tables[0];
     const row = t.rows.find(r => r[0] === name)!;
-    expect(row.at(-1)).toBe('ناجح (معفى)');
+    expect(row.at(-1)).toBe('ناجح (معفو)');
     expect(row[t.columns.indexOf('الدرجة النهائية')]).toBe(row[t.columns.indexOf('السعي السنوي')]);
   });
   it('optional absence limit flags students and counts them', () => {

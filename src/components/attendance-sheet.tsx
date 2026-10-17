@@ -375,6 +375,10 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
                 </th>
                 {fullWeek.map(d => {
                   const open = usable(d);
+                  // The ✓✓ button is a toggle: the first press marks every empty cell present; once the day is
+                  // filled, the same press clears the ✓ marks again (absences and excuses stay).
+                  const empty = students.filter(x => statusOf(d, x.e.id) === null);
+                  const clear = !empty.length && students.some(x => statusOf(d, x.e.id) === 'present');
                   return (
                     <th
                       key={d}
@@ -391,17 +395,23 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
                       )}
                       {open && !readOnly && (
                         <button
-                          className="mx-auto mt-0.5 grid size-7 place-items-center rounded-lg text-primary hover:bg-primary/10"
-                          aria-label={t.allPresentOn(label(d))}
-                          title={t.allPresent}
+                          className={`mx-auto mt-0.5 grid size-7 place-items-center rounded-lg hover:bg-primary/10 ${clear ? 'bg-primary text-primary-foreground hover:bg-primary/80' : 'text-primary'}`}
+                          aria-label={clear ? t.clearPresentOn(label(d)) : t.allPresentOn(label(d))}
+                          aria-pressed={clear}
+                          title={clear ? t.clearPresent : t.allPresent}
                           onClick={() =>
-                            save(
-                              d,
-                              students
-                                .filter(x => statusOf(d, x.e.id) === null)
-                                .map(x => ({enrollmentId: x.e.id, status: 'present' as const})),
-                              true
-                            )
+                            clear
+                              ? save(
+                                  d,
+                                  students
+                                    .filter(x => statusOf(d, x.e.id) === 'present')
+                                    .map(x => ({enrollmentId: x.e.id, status: null}))
+                                )
+                              : save(
+                                  d,
+                                  empty.map(x => ({enrollmentId: x.e.id, status: 'present' as const})),
+                                  true
+                                )
                           }
                         >
                           <CheckCheck className="size-4" />

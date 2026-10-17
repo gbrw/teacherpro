@@ -276,6 +276,24 @@ export function GradeSheet({initial, demo = false}: {initial: GradeSnapshot; dem
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [run, demo]
   );
+  // The average of a term's monthly grades is written into its term column on the term sheet.
+  const syncTerms = useCallback(
+    async (items: {enrollmentId: string; kind: 'first_term' | 'second_term'; score: number | null}[]) => {
+      const snap = latest.current;
+      if (!book) return;
+      const cells = items.flatMap(it => {
+        const col = snap.columns.find(c => c.bookId === book.id && !c.archived && c.kind === it.kind);
+        if (!col) return [];
+        const cur = snap.cells.find(x => x.enrollmentId === it.enrollmentId && x.columnId === col.id);
+        const score = it.score === null ? null : Math.min(it.score, col.maxScore);
+        if ((cur?.score ?? null) === score) return [];
+        return [{enrollmentId: it.enrollmentId, columnId: col.id, score, baseVersion: cur?.version ?? 0}];
+      });
+      if (cells.length) await run(() => send({action: 'grades.save', bookId: book.id, cells}));
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [run, book?.id, demo]
+  );
   // Excel-like keys: Enter / arrows move between cells.
   function move(e: React.KeyboardEvent<HTMLInputElement>, row: number, col: number) {
     const next =
@@ -343,7 +361,7 @@ export function GradeSheet({initial, demo = false}: {initial: GradeSnapshot; dem
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">{t.hint}</p>
         </div>
-        {book && year && (
+        {book && year && sheet === 'term' && (
           <ReportExport
             filename={`درجات ${cls?.name ?? ''} ${ac.subjects.find(x => x.id === subjectId)?.name ?? ''}`.trim()}
             source={(() => {
@@ -506,6 +524,13 @@ export function GradeSheet({initial, demo = false}: {initial: GradeSnapshot; dem
                 workspaceId={ws.id}
                 scale={scale}
                 onColumn={columnAction}
+                meta={[
+                  [t.cls, cls?.name ?? ''],
+                  [t.subject, ac.subjects.find(x => x.id === subjectId)?.name ?? ''],
+                  [t.year, year.name],
+                ]}
+                filename={`درجات ${cls?.name ?? ''} ${ac.subjects.find(x => x.id === subjectId)?.name ?? ''}`.trim()}
+                onTermAverages={syncTerms}
               />
             )
           ) : (

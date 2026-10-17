@@ -123,6 +123,8 @@ export async function erasureSuite(db) {
     assert.equal(student.notes, '');
     assert.match(student.code, /^DEL-[a-f0-9]{32}$/);
     const ws = (await db.query('SELECT name,school_name,status FROM workspaces WHERE id=$1', [wid])).rows[0];
+    // The admin panel no longer lists an erased school; its version is read directly.
+    const erasedVersion = (await db.query('SELECT version FROM workspaces WHERE id=$1', [wid])).rows[0].version;
     assert.deepEqual(ws, {name: 'مساحة محذوفة', school_name: 'محذوفة', status: 'archived'});
     assert.equal(
       (await db.query('SELECT status,full_name FROM profiles WHERE id=$1', [owner])).rows[0].status,
@@ -149,7 +151,7 @@ export async function erasureSuite(db) {
     assert.equal((await db.query('SELECT private.student_snapshot($1) s', [wid])).rows[0].s, null);
     await as(operator);
     await reject(
-      {action: 'workspace.status', targetId: wid, baseVersion: await version(wid), status: 'active'},
+      {action: 'workspace.status', targetId: wid, baseVersion: Number(erasedVersion), status: 'active'},
       /INVALID_TRANSITION/
     );
     pass('the erased workspace is permanently closed');

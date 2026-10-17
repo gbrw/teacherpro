@@ -102,7 +102,7 @@ export type ReportDocument = {
 const mean = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 // There is no second round: a subject or a year is passed, failed, or not complete yet.
 const resultText = (r: Pick<SubjectResult, 'passed' | 'exempt'> | null) =>
-  !r || r.passed === null ? 'غير مكتمل' : r.exempt ? 'ناجح (معفى)' : r.passed ? 'ناجح' : 'راسب';
+  !r || r.passed === null ? 'غير مكتمل' : r.exempt ? 'ناجح (معفو)' : r.passed ? 'ناجح' : 'راسب';
 const yearStatuses = ['passed', 'failed', 'incomplete'] as const;
 const overallNames: Record<OverallStatus, string> = {
   passed: 'ناجح',

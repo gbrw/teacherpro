@@ -4,8 +4,10 @@ import {Plus, X} from 'lucide-react';
 import {ar} from '@/i18n/ar';
 import type {AcademicYear} from '@/domain/academic';
 import {parseScore, type GradeBook, type GradeColumn} from '@/domain/grades';
-import {applyDated, datedAverage, datedKey, isDatedColumn, type DatedSave, type DatedScore} from '@/domain/dated';
+import {applyDated, datedKey, isDatedColumn, type DatedSave, type DatedScore} from '@/domain/dated';
 import {monthWeeks} from './attendance-sheet';
+import {ReportExport} from './report-export';
+import type {ReportDocument} from '@/domain/reports';
 
 const t = ar.gradeSheet;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -16,8 +18,6 @@ const monthLabel = (m: string, withYear = true) =>
   new Intl.DateTimeFormat('ar-IQ', {month: 'long', ...(withYear ? {year: 'numeric'} : {}), timeZone: 'UTC'}).format(
     day(`${m}-01`)
   );
-// The short month names of Iraqi registers, for narrow phone columns.
-const shortMonths = ['ك2', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'ت1', 'ت2', 'ك1'];
 function monthsOf(year: AcademicYear) {
   const out: string[] = [];
   for (let d = day(`${year.startsOn.slice(0, 7)}-01`); iso(d) <= year.endsOn; d.setUTCMonth(d.getUTCMonth() + 1))
@@ -35,9 +35,20 @@ const errors: Record<string, string> = {
   FORBIDDEN: ar.academicDenied,
 };
 type Row = {e: {id: string}; student: {name: string}};
+export type TermAverage = {enrollmentId: string; kind: 'first_term' | 'second_term'; score: number | null};
+const terms = ['first_term', 'second_term'] as const;
+// The monthly grades of each term: two months, and a third when the teacher adds it. They are kept on the first day
+// of a month of the school year: the first three months for the first term, the sixth to the eighth for the second.
+function termSlots(months: string[]) {
+  const firsts = months.map(m => `${m}-01`);
+  const second = Math.min(5, Math.max(0, firsts.length - 3));
+  return [firsts.slice(0, 3), firsts.slice(second, second + 3)];
+}
+const mean = (values: number[]) =>
+  values.length ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 100) / 100 : null;
 
 // Daily follow-up grades like the attendance register (a week at a time, Friday and Saturday closed), and monthly
-// grades with one column for each month of the school year.
+// grades: two or three months per term, whose average becomes the term grade.
 export function DatedSheet({
   mode,
   book,
@@ -49,6 +60,9 @@ export function DatedSheet({
   workspaceId,
   scale,
   onColumn,
+  meta,
+  filename,
+  onTermAverages,
 }: {
   mode: 'daily' | 'monthly';
   book: GradeBook;
@@ -60,6 +74,9 @@ export function DatedSheet({
   workspaceId: string;
   scale: number;
   onColumn: (raw: Record<string, unknown>) => Promise<boolean>;
+  meta: [string, string][];
+  filename: string;
+  onTermAverages: (items: TermAverage[]) => Promise<unknown>;
 }) {
   const [scores, setScores] = useState<DatedScore[] | null>(() => (demo ? (demoScores.get(book.id) ?? []) : null));
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -105,8 +122,15 @@ export function DatedSheet({
   const sunday = days[0] ? iso(new Date(day(days[0]).getTime() - day(days[0]).getUTCDay() * 86400000)) : '';
   const fullWeek = sunday ? [0, 1, 2, 3, 4, 5, 6].map(i => iso(new Date(day(sunday).getTime() + i * 86400000))) : [];
   const column = mode === 'daily' ? type : monthly;
-  const slots = mode === 'daily' ? fullWeek : months.map(m => `${m}-01`);
+  const groups = useMemo(() => termSlots(months), [months]);
+  const [third, setThird] = useState([false, false]);
+  const hasThird = (i: number) =>
+    third[i] || !!scores?.some(r => r.columnId === monthly?.id && r.day === groups[i][2]);
+  const termMonths = groups.map((g, i) => g.slice(0, hasThird(i) ? 3 : 2));
+  const slots = mode === 'daily' ? fullWeek : termMonths.flat();
   const open = (d: string) => (mode === 'daily' ? days.includes(d) : true);
+  const termAverage = (list: DatedScore[], eid: string, i: number) =>
+    monthly ? mean(list.filter(r => r.enrollmentId === eid && r.columnId === monthly.id && groups[i].includes(r.day)).map(r => r.score)) : null;
 
   // The monthly sheet needs one monthly column; it is added the first time the sheet opens.
   const creating = useRef(false);
@@ -159,6 +183,12 @@ export function DatedSheet({
         }
         setScores(next);
         setDrafts(d => Object.fromEntries(Object.entries(d).filter(([k, v]) => captured[k] !== v)));
+        if (mode === 'monthly') {
+          const touched = [...new Set(cells.map(c => c.enrollmentId))];
+          await onTermAverages(
+            touched.flatMap(eid => terms.map((kind, i) => ({enrollmentId: eid, kind, score: termAverage(next, eid, i)})))
+          );
+        }
       } catch (e) {
         setError(
           errors[e instanceof Error ? e.message : ''] ?? (navigator.onLine ? ar.servicesUnavailable : t.needsInternet)
@@ -168,6 +198,7 @@ export function DatedSheet({
       }
     }, 800);
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [drafts, saving, demo, scores, book.id, columns, workspaceId]);
 
   async function addType() {
@@ -187,6 +218,47 @@ export function DatedSheet({
       reason: 'حذف النوع من الدرجات اليومية',
     });
   }
+  // Each sheet prints what it shows: the chosen daily kind for the whole month, or both terms' months and averages.
+  const printName = (c: GradeColumn) =>
+    `${filename} - ${mode === 'daily' ? t.printDaily(c.name, monthLabel(month)) : t.printMonthly}`;
+  function printDoc(c: GradeColumn): ReportDocument {
+    const list = scores ?? [];
+    const score = (eid: string, d: string) =>
+      list.find(r => r.enrollmentId === eid && r.columnId === c.id && r.day === d)?.score ?? null;
+    const schoolDays = weeks.flat().filter(d => d >= year.startsOn && d <= year.endsOn && day(d).getUTCDay() < 5);
+    const columns =
+      mode === 'daily'
+        ? [t.student, ...schoolDays.map(d => `${weekday(d)} ${Number(d.slice(8))}`)]
+        : [
+            t.student,
+            ...termMonths.flatMap((g, i) => [
+              ...g.map((_, j) => `${t.termNames[i]} · ${t.monthNames[j]}`),
+              t.termAverage(t.termNames[i]),
+            ]),
+          ];
+    const rows = roster.map(({e, student}) =>
+      mode === 'daily'
+        ? [student.name, ...schoolDays.map(d => score(e.id, d))]
+        : [
+            student.name,
+            ...termMonths.flatMap((g, i) => [...g.map(d => score(e.id, d)), termAverage(list, e.id, i)]),
+          ]
+    );
+    const title = mode === 'daily' ? t.printDaily(c.name, monthLabel(month)) : t.printMonthly;
+    return {
+      title,
+      metadata: meta,
+      header: '',
+      footer: '',
+      teacher: '',
+      signature: '',
+      orientation: 'landscape',
+      generatedAt: new Date().toISOString(),
+      tables: [{title, columns, rows}],
+      metrics: [],
+      notes: [],
+    };
+  }
   function move(e: React.KeyboardEvent<HTMLInputElement>, row: number, col: number) {
     const next =
       e.key === 'Enter' || e.key === 'ArrowDown'
@@ -205,7 +277,6 @@ export function DatedSheet({
     target.focus();
     target.select();
   }
-  const averageDays = mode === 'daily' ? new Set(weeks.flat()) : undefined;
   return (
     <div className="space-y-3">
       {mode === 'daily' && (
@@ -286,77 +357,102 @@ export function DatedSheet({
           {t.loading}
         </p>
       ) : (
-        <div className="panel overflow-hidden">
-          <table
-            className="w-full table-fixed border-collapse text-center text-sm"
-            aria-label={mode === 'daily' ? `${column.name} · ${monthLabel(month)}` : t.monthly}
-          >
-            <colgroup>
-              <col className={mode === 'daily' ? 'w-[26%] sm:w-[22%]' : 'w-[24%] sm:w-[18%]'} />
-              {slots.map(d => (
-                <col key={d} />
-              ))}
-              <col className="w-[11%] sm:w-[8%]" />
-            </colgroup>
-            <thead>
-              <tr className="bg-muted">
-                <th scope="col" className="border border-border px-2 py-2 text-right text-xs sm:text-sm">
-                  {t.student}
-                </th>
-                {slots.map(d => {
-                  const holiday = mode === 'daily' && day(d).getUTCDay() > 4;
-                  return (
-                    <th
-                      key={d}
-                      scope="col"
-                      className={`border border-border px-0.5 py-1.5 text-[11px] sm:text-xs ${open(d) ? '' : 'text-muted-foreground'}`}
-                    >
-                      {mode === 'daily' ? (
-                        <>
+        <>
+          <ReportExport
+            key={`${mode}:${column.id}:${month}`}
+            filename={printName(column)}
+            source={{kind: 'local', build: () => printDoc(column)}}
+          />
+          <div className="panel overflow-hidden">
+            <table
+              className="w-full table-fixed border-collapse text-center text-sm"
+              aria-label={mode === 'daily' ? `${column.name} · ${monthLabel(month)}` : t.monthly}
+            >
+              <colgroup>
+                <col className={mode === 'daily' ? 'w-[26%] sm:w-[22%]' : 'w-[22%] sm:w-[18%]'} />
+                {mode === 'daily'
+                  ? slots.map(d => <col key={d} />)
+                  : termMonths.map((g, i) => [
+                      ...g.map(d => <col key={d} />),
+                      <col key={`avg${i}`} className="w-[10%] sm:w-[9%]" />,
+                    ])}
+              </colgroup>
+              <thead>
+                {mode === 'monthly' && (
+                  <tr className="bg-muted">
+                    <th rowSpan={2} scope="col" className="border border-border px-2 py-2 text-right text-xs sm:text-sm">
+                      {t.student}
+                    </th>
+                    {termMonths.map((g, i) => (
+                      <th
+                        key={i}
+                        colSpan={g.length + 1}
+                        scope="colgroup"
+                        className="border border-border px-1 py-1.5 text-xs sm:text-sm"
+                      >
+                        <span className="inline-flex flex-wrap items-center justify-center gap-1">
+                          {t.termNames[i]}
+                          {editable && !hasThird(i) && (
+                            <button
+                              type="button"
+                              className="inline-flex min-h-7 items-center gap-0.5 rounded-full border border-border bg-card px-2 text-[11px] font-bold text-primary hover:bg-primary/10"
+                              aria-label={t.addThird(t.termNames[i])}
+                              onClick={() => setThird(x => x.map((v, j) => (j === i ? true : v)))}
+                            >
+                              <Plus className="size-3" />
+                              {t.thirdMonth}
+                            </button>
+                          )}
+                        </span>
+                      </th>
+                    ))}
+                  </tr>
+                )}
+                <tr className="bg-muted">
+                  {mode === 'daily' && (
+                    <th scope="col" className="border border-border px-2 py-2 text-right text-xs sm:text-sm">
+                      {t.student}
+                    </th>
+                  )}
+                  {mode === 'daily'
+                    ? slots.map(d => (
+                        <th
+                          key={d}
+                          scope="col"
+                          className={`border border-border px-0.5 py-1.5 text-[11px] sm:text-xs ${open(d) ? '' : 'text-muted-foreground'}`}
+                        >
                           <span className="block truncate font-bold">
                             <span className="sm:hidden">{shortDays[day(d).getUTCDay()]}</span>
                             <span className="hidden sm:inline">{weekday(d)}</span>
                           </span>
                           <span className="block font-normal text-muted-foreground">{Number(d.slice(8))}</span>
-                          {holiday && (
+                          {day(d).getUTCDay() > 4 && (
                             <span className="block text-[10px] font-normal">{ar.attendanceSheet.holiday}</span>
                           )}
-                        </>
-                      ) : (
-                        <>
-                          <span className="block truncate sm:hidden">{shortMonths[Number(d.slice(5, 7)) - 1]}</span>
-                          <span className="hidden leading-4 break-words sm:block">
-                            {monthLabel(d.slice(0, 7), false)}
-                          </span>
-                        </>
-                      )}
-                    </th>
-                  );
-                })}
-                <th scope="col" className="border border-border bg-primary/10 px-0.5 py-1.5 text-[11px] sm:text-xs">
-                  {t.average}
-                  <span className="block font-normal text-muted-foreground">/{column.maxScore}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {roster.map(({e, student}, rowIndex) => (
-                <tr key={e.id}>
-                  <th
-                    scope="row"
-                    className="truncate border border-border px-2 text-right text-xs font-semibold sm:text-sm"
-                    title={student.name}
-                  >
-                    {student.name}
-                  </th>
-                  {slots.map((d, colIndex) => {
-                    if (!open(d))
-                      return (
-                        <td
-                          key={d}
-                          className={`border border-border ${day(d).getUTCDay() > 4 ? 'bg-muted' : 'bg-muted/50'}`}
-                        />
-                      );
+                        </th>
+                      ))
+                    : termMonths.map((g, i) => [
+                        ...g.map((d, j) => (
+                          <th key={d} scope="col" className="border border-border px-0.5 py-1.5 text-[11px] sm:text-xs">
+                            <span className="block leading-4 break-words">{t.monthNames[j]}</span>
+                            <span className="block font-normal text-muted-foreground">/{column.maxScore}</span>
+                          </th>
+                        )),
+                        <th
+                          key={`avg${i}`}
+                          scope="col"
+                          className="border border-border bg-primary/10 px-0.5 py-1.5 text-[11px] sm:text-xs"
+                        >
+                          <span className="block leading-4 break-words">{t.termAverage(t.termNames[i])}</span>
+                        </th>,
+                      ])}
+                </tr>
+              </thead>
+              <tbody>
+                {roster.map(({e, student}, rowIndex) => {
+                  let next = 0;
+                  const cell = (d: string, label: string) => {
+                    const at = next++;
                     const value = valueOf(e.id, d);
                     let invalid = false;
                     try {
@@ -367,28 +463,57 @@ export function DatedSheet({
                     return (
                       <td key={d} className="border border-border p-0">
                         <input
-                          data-dated={`${rowIndex}:${colIndex}`}
+                          data-dated={`${rowIndex}:${at}`}
                           className={`excel-cell h-10 w-full bg-transparent px-0.5 text-center text-sm outline-none focus:bg-primary/10 focus:ring-2 focus:ring-primary focus:ring-inset disabled:text-muted-foreground ${invalid ? 'bg-red-500/10 text-red-700' : ''}`}
                           inputMode="decimal"
                           autoComplete="off"
-                          aria-label={`${student.name} · ${mode === 'daily' ? weekday(d) + ' ' + Number(d.slice(8)) : monthLabel(d.slice(0, 7))}`}
+                          aria-label={`${student.name} · ${label}`}
                           value={value}
                           disabled={!editable}
                           onFocus={ev => ev.currentTarget.select()}
-                          onKeyDown={ev => move(ev, rowIndex, colIndex)}
+                          onKeyDown={ev => move(ev, rowIndex, at)}
                           onChange={ev => setDrafts(x => ({...x, [datedKey(e.id, column.id, d)]: ev.target.value}))}
                         />
                       </td>
                     );
-                  })}
-                  <td className="border border-border bg-primary/5 font-bold" data-testid={`dated-average-${rowIndex}`}>
-                    {datedAverage(scores, e.id, column, averageDays) ?? '—'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  };
+                  return (
+                    <tr key={e.id}>
+                      <th
+                        scope="row"
+                        className="truncate border border-border px-2 text-right text-xs font-semibold sm:text-sm"
+                        title={student.name}
+                      >
+                        {student.name}
+                      </th>
+                      {mode === 'daily'
+                        ? slots.map(d =>
+                            open(d) ? (
+                              cell(d, `${weekday(d)} ${Number(d.slice(8))}`)
+                            ) : (
+                              <td
+                                key={d}
+                                className={`border border-border ${day(d).getUTCDay() > 4 ? 'bg-muted' : 'bg-muted/50'}`}
+                              />
+                            )
+                          )
+                        : termMonths.map((g, i) => [
+                            ...g.map((d, j) => cell(d, `${t.termNames[i]} · ${t.monthNames[j]}`)),
+                            <td
+                              key={`avg${i}`}
+                              className="border border-border bg-primary/5 font-bold"
+                              data-testid={`term-average-${i}-${rowIndex}`}
+                            >
+                              {termAverage(scores, e.id, i) ?? '—'}
+                            </td>,
+                          ])}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       <p className="text-xs text-muted-foreground" role="status">
         {saving ? t.saving : Object.keys(drafts).length ? t.willSave : mode === 'daily' ? t.dailyHint : t.monthlyHint}

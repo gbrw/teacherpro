@@ -68,3 +68,12 @@ test('on phones the landing page has section chips for quick jumps', async ({pag
   await expect(page).toHaveURL(/#pricing$/);
   await expect(page.getByRole('heading', {name: 'الباقات والأسعار'})).toBeInViewport();
 });
+test('technical support on Telegram is one tap away inside the app and on the landing page', async ({page}) => {
+  for (const path of ['/', '/demo/dashboard']) {
+    await page.goto(path);
+    const link = page.getByRole('link', {name: 'الدعم الفني على تيليجرام'}).first();
+    await expect(link).toBeVisible();
+    expect(await link.getAttribute('href')).toBe('https://t.me/MasarPlatform_bot');
+    expect(await link.getAttribute('target')).toBe('_blank');
+  }
+});

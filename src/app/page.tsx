@@ -1,3 +1,4 @@
+import {SupportButton, TelegramIcon, supportTelegram} from '@/components/support-button';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -425,7 +426,19 @@ export default async function Home() {
           </div>
         </section>
 
-        <footer className="border-t border-border py-6 text-center text-xs text-muted-foreground">{ar.footer}</footer>
+        <footer className="space-y-3 border-t border-border py-6 text-center text-xs text-muted-foreground">
+          <a
+            href={supportTelegram}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-full bg-[#229ED9]/10 px-4 py-2 text-sm font-bold text-[#1b7fae] hover:bg-[#229ED9]/20 dark:text-[#5ec2f0]"
+          >
+            <TelegramIcon className="size-4" />
+            {ar.support.footer}
+          </a>
+          <p>{ar.footer}</p>
+        </footer>
+        <SupportButton />
       </main>
     </div>
   );

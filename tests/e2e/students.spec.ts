@@ -172,3 +172,9 @@ test('a class with several sections still asks which one', async ({page}) => {
   await dialog.getByLabel('الصفوف', {exact: true}).selectOption({label: 'الأول'});
   await expect(dialog.getByLabel('الشعب', {exact: true})).toHaveValue('');
 });
+test('students are listed alphabetically', async ({page}) => {
+  const names = await page.locator('article h3, article h2').allTextContents();
+  const clean = names.map(n => n.trim()).filter(Boolean);
+  expect(clean.length).toBeGreaterThan(1);
+  expect(clean).toEqual([...clean].sort((a, b) => new Intl.Collator('ar', {sensitivity: 'base'}).compare(a, b)));
+});

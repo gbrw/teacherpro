@@ -13,6 +13,7 @@ import {
 } from '@/domain/students';
 import {AcademicError, classSections, type AcademicSnapshot} from '@/domain/academic';
 import {ar} from '@/i18n/ar';
+const byName = new Intl.Collator('ar', {sensitivity: 'base', ignorePunctuation: true});
 import {DeleteDialog} from './delete-dialog';
 import {
   readStudentFile,
@@ -82,17 +83,20 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
         e => e.studentId === selected.id && s.academic.years.some(y => y.id === e.yearId && y.status !== 'open')
       )
     : false;
-  const results = s.students.filter(st => {
-    const e = s.enrollments.find(e => e.studentId === st.id && e.yearId === yearId);
-    return (
-      (!search || `${st.name} ${st.code}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) &&
-      (!classId || e?.classId === classId) &&
-      (!sectionId || e?.sectionId === sectionId) &&
-      (status === 'all' || status === 'archived'
-        ? status === 'all' || st.archived
-        : !st.archived && (status === 'unassigned' ? !e : e?.status === status))
-    );
-  });
+  // Alphabetical, like a paper register; exports follow the same order.
+  const results = s.students
+    .filter(st => {
+      const e = s.enrollments.find(e => e.studentId === st.id && e.yearId === yearId);
+      return (
+        (!search || `${st.name} ${st.code}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) &&
+        (!classId || e?.classId === classId) &&
+        (!sectionId || e?.sectionId === sectionId) &&
+        (status === 'all' || status === 'archived'
+          ? status === 'all' || st.archived
+          : !st.archived && (status === 'unassigned' ? !e : e?.status === status))
+      );
+    })
+    .sort((x, y) => byName.compare(x.name, y.name));
   const pages = Math.max(1, Math.ceil(results.length / 25));
   const current = Math.min(page, pages);
   const rows = results.slice((current - 1) * 25, current * 25);

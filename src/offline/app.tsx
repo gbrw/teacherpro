@@ -343,6 +343,9 @@ function App() {
         ? e.yearId === book?.yearId && e.classId === book.classId
         : s.attendance.records.some(r => r.sessionId === session?.id && r.enrollmentId === e.id)
     ) ?? [];
+  // Alphabetical, as on the online sheets.
+  const nameOf = (id: string) => s?.grades.roster.students.find(st => st.id === id)?.name ?? '';
+  roster.sort((x, y) => nameOf(x.studentId).localeCompare(nameOf(y.studentId), 'ar'));
   const columns =
     s?.grades.columns
       .filter(c => c.bookId === book?.id && !c.archived && c.enabled)

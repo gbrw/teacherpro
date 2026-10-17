@@ -1,5 +1,6 @@
 import {ShieldCheck, BookOpen, Layers3} from 'lucide-react';
 import {Brand} from './brand';
+import {SupportButton} from './support-button';
 import {ThemeToggle} from './theme-toggle';
 import {AuthForm} from './auth-form';
 import {ar} from '@/i18n/ar';
@@ -86,6 +87,7 @@ export async function AuthPage({
         </div>
         <p className="text-center text-xs leading-6 text-muted-foreground">{ar.privacy}</p>
       </section>
+      <SupportButton />
     </main>
   );
 }

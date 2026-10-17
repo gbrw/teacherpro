@@ -22,6 +22,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import {Brand} from './brand';
+import {SupportButton, TelegramIcon, supportTelegram} from './support-button';
 import {ThemeToggle} from './theme-toggle';
 import {ar} from '@/i18n/ar';
 import {adminAr} from '@/i18n/admin-ar';
@@ -332,6 +333,15 @@ export function WorkspaceShell({
               {error}
             </p>
           )}
+          <a
+            href={supportTelegram}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold text-white hover:bg-white/10"
+          >
+            <TelegramIcon className="size-4 text-[#5ec2f0]" />
+            {ar.support.label}
+          </a>
           <button
             disabled={busy}
             onClick={logout}
@@ -350,7 +360,20 @@ export function WorkspaceShell({
           <p className="truncate text-base font-bold">{selected?.label ?? ar.home}</p>
           <p className="truncate text-xs text-muted-foreground">{school}</p>
         </div>
-        <ThemeToggle />
+        <div className="flex items-center gap-2">
+          {/* Phones: support sits in the top bar, where it never covers the page. */}
+          <a
+            href={supportTelegram}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={ar.support.label}
+            title={ar.support.label}
+            className="grid size-11 place-items-center rounded-xl bg-[#229ED9] text-white lg:hidden"
+          >
+            <TelegramIcon />
+          </a>
+          <ThemeToggle />
+        </div>
       </header>
       <main id="main-content" tabIndex={-1} inert={open} className="mx-auto max-w-6xl px-4 py-5 sm:px-8 sm:py-8">
         {(!online || waiting > 0 || sentNotice) && (
@@ -381,6 +404,7 @@ export function WorkspaceShell({
           {ar.more}
         </button>
       </nav>
+      <SupportButton desktopOnly />
     </div>
   );
 }

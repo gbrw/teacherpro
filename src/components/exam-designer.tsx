@@ -1,7 +1,9 @@
 'use client';
 import {RichEditor} from './rich-editor';
 import {appendPlain, plainText} from '@/lib/rich-text';
-import {AlignCenter, AlignLeft, AlignRight} from 'lucide-react';
+import {AlignCenter, AlignLeft, AlignRight, Printer} from 'lucide-react';
+import {useApple} from '@/lib/device';
+import {printElement} from '@/lib/print';
 import Link from 'next/link';
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {
@@ -412,6 +414,21 @@ function ExamEditor({
         return [...list.slice(0, i + 1), fresh(list[i]), ...list.slice(i + 1)];
       })
     );
+  // The paper alone on A4 without page margins (it draws its own), the closing line at the bottom of the last page.
+  async function printPaper() {
+    const el = document.getElementById('exam-export');
+    if (!el) return;
+    try {
+      const {fitFooterToPage} = await import('@/lib/report-pdf');
+      await printElement(el, {
+        pageCss: '@page { size: A4; margin: 0; }',
+        width: '210mm',
+        prepare: copy => fitFooterToPage(copy, 1123, '.exam-cut', '.exam-end'),
+      });
+    } catch {
+      setError(ar.examExportError);
+    }
+  }
   async function exportAs(kind: 'pdf' | 'png') {
     const el = document.getElementById('exam-export');
     if (!el) return;
@@ -449,6 +466,7 @@ function ExamEditor({
     }
   }
   const platformDigits = useDigits();
+  const apple = useApple();
   // Labels and totals use the paper's digit system (its own choice or the platform setting).
   const s = {...doc.style, digits: paperDigits(doc.style, platformDigits)};
   return (
@@ -485,9 +503,16 @@ function ExamEditor({
         <button type="button" className={iconBtn} aria-label={ar.examRedo} disabled={!future.length} onClick={redo}>
           <Redo2 className="size-4" />
         </button>
+        {/* Computers and Android print the paper directly; iPhone and iPad print from the PDF's share sheet. */}
+        {!apple && (
+          <button type="button" className={btn} disabled={exporting} onClick={() => void printPaper()}>
+            <Printer className="size-4" />
+            {ar.quickExport.print}
+          </button>
+        )}
         <button type="button" className={btn} disabled={exporting} onClick={() => exportAs('pdf')}>
           <FileDown className="size-4" />
-          {ar.quickExport.pdf}
+          {apple ? ar.quickExport.pdf : 'PDF'}
         </button>
         <button type="button" className={btn} disabled={exporting} onClick={() => exportAs('png')}>
           <ImageDown className="size-4" />
@@ -571,7 +596,8 @@ function Preview({doc}: {doc: ExamDocument}) {
   const paper = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const measure = () => {
-      if (box.current) setFit(Math.min(1, box.current.clientWidth / 794));
+      // Rounded down to a whole percent so a sub-pixel change cannot start a resize loop.
+      if (box.current) setFit(Math.min(1, Math.floor((box.current.clientWidth / 794) * 100) / 100));
       if (paper.current) setHeight(paper.current.scrollHeight);
     };
     measure();
@@ -611,12 +637,15 @@ function Preview({doc}: {doc: ExamDocument}) {
       <div
         ref={box}
         dir="ltr"
+        // The scrollbar space is always reserved: otherwise it appears and disappears with the paper height, the
+        // width changes, the scale follows and the preview flickers (62% ↔ 64%).
+        style={{scrollbarGutter: 'stable'}}
         className="max-h-[78vh] overflow-auto rounded-xl bg-muted p-0"
         role="region"
         aria-label={ar.examPreview}
         tabIndex={0}
       >
-        <div style={{width: 794 * scale, height: height * scale}}>
+        <div style={{width: 794 * scale, height: height * scale, margin: '0 auto'}}>
           <div
             ref={paper}
             style={{transform: `scale(${scale})`, transformOrigin: 'top left', width: 794}}

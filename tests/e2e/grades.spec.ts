@@ -78,7 +78,19 @@ test('the grade sheet prints or exports its class sheet without leaving the page
   const wait = page.waitForEvent('download');
   await page.getByRole('button', {name: 'Excel', exact: true}).click();
   expect((await wait).suggestedFilename()).toMatch(/\.xlsx$/);
-  const pdf = page.waitForEvent('download');
-  await page.getByRole('button', {name: 'طباعة / PDF'}).click();
-  expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
+  if (test.info().project.name === 'mobile') {
+    // iPhone: a PDF for the share sheet.
+    const pdf = page.waitForEvent('download');
+    await page.getByRole('button', {name: 'طباعة / PDF'}).click();
+    expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
+  } else {
+    // Computers and Android: the sheet alone goes to the print dialog.
+    await page.evaluate(() => {
+      window.print = () => {
+        document.body.dataset.printed = document.querySelector('.print-root')?.textContent ?? '';
+      };
+    });
+    await page.getByRole('button', {name: 'طباعة', exact: true}).click();
+    await expect(page.locator('body')).toHaveAttribute('data-printed', /علي حسن/);
+  }
 });

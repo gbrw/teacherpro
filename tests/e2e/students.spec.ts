@@ -181,7 +181,17 @@ test('students are listed alphabetically', async ({page}) => {
 test('students are a numbered list, and the names can be printed', async ({page}) => {
   const list = page.getByRole('list', {name: 'قائمة الطلاب'});
   await expect(list.getByRole('listitem').first()).toContainText('1');
-  const pdf = page.waitForEvent('download');
-  await page.getByRole('button', {name: 'طباعة قائمة الأسماء'}).click();
-  expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
+  if (test.info().project.name === 'mobile') {
+    const pdf = page.waitForEvent('download');
+    await page.getByRole('button', {name: 'طباعة قائمة الأسماء'}).click();
+    expect((await pdf).suggestedFilename()).toMatch(/\.pdf$/);
+  } else {
+    await page.evaluate(() => {
+      window.print = () => {
+        document.body.dataset.printed = document.querySelector('.print-root')?.textContent ?? '';
+      };
+    });
+    await page.getByRole('button', {name: 'طباعة قائمة الأسماء'}).click();
+    await expect(page.locator('body')).toHaveAttribute('data-printed', /قائمة أسماء الطلاب/);
+  }
 });

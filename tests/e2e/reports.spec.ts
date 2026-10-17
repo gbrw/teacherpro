@@ -322,8 +322,13 @@ test('a short report fits one A4 page with its footer: the footer never spills o
   const pages = async (p: string) => ((await readFile(p)).toString('latin1').match(/\/Type \/Page /g) ?? []).length;
   for (const [url, name] of [
     ['/demo/reports', /^(تنزيل PDF|طباعة \/ PDF)$/],
-    ['/demo/grades', 'طباعة / PDF'] as const,
-    ['/demo/attendance', 'طباعة / PDF'] as const,
+    // The quick buttons make a PDF on iPhone only (computers and Android print directly).
+    ...(test.info().project.name === 'mobile'
+      ? ([
+          ['/demo/grades', 'طباعة / PDF'],
+          ['/demo/attendance', 'طباعة / PDF'],
+        ] as const)
+      : []),
   ] as [string, string | RegExp][]) {
     await page.goto(url);
     const download = page.waitForEvent('download');
@@ -342,6 +347,6 @@ test('on iPhone every page has one «طباعة / PDF» button (the share sheet 
   await expect(page.getByRole('button', {name: 'طباعة', exact: true})).toHaveCount(iphone ? 0 : 1);
   for (const url of ['/demo/grades', '/demo/attendance']) {
     await page.goto(url);
-    await expect(page.getByRole('button', {name: 'طباعة / PDF', exact: true})).toBeVisible();
+    await expect(page.getByRole('button', {name: iphone ? 'طباعة / PDF' : 'طباعة', exact: true})).toBeVisible();
   }
 });

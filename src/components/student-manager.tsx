@@ -532,7 +532,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
         {results.length > 0 && (
           <ReportExport
             excel={false}
-            pdfLabel={ar.quickExport.names}
+            printLabel={ar.quickExport.names}
             filename={ar.quickExport.namesTitle}
             source={{kind: 'local', build: namesList}}
           />

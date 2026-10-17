@@ -8,6 +8,8 @@ describe('formatted exam text', () => {
     );
     expect(sanitizeRich('سطر<div>ثانٍ</div><div><br></div>')).toBe('سطر<br>ثانٍ');
     expect(sanitizeRich('<strong>ق</strong><em>م</em>')).toBe('<b>ق</b><i>م</i>');
+    // A colour on an already bold word arrives on the tag itself; it is kept.
+    expect(sanitizeRich('<b style="color: rgb(29, 78, 216);">جميع</b> نص')).toBe('<b><span style="color:rgb(29, 78, 216)">جميع</span></b> نص');
     expect(sanitizeRich('<font color="#0000ff">أزرق</font>')).toBe('<span style="color:#0000ff">أزرق</span>');
     // Bold, italic and underline written as styles (Safari) become the plain tags.
     expect(sanitizeRich('<span style="font-weight: bold; color: #c00">ب</span>')).toBe('<span style="color:#c00"><b>ب</b></span>');

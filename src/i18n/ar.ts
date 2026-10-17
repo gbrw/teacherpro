@@ -693,7 +693,7 @@ export const ar = {
     alignLeft: 'يسار',
     noteAlign: 'محاذاة الملاحظة',
   },
-  quickExport: {pdf: 'طباعة / PDF', excel: 'Excel', names: 'طباعة قائمة الأسماء', namesTitle: 'قائمة أسماء الطلاب', notes: 'الملاحظات'},
+  quickExport: {pdf: 'طباعة / PDF', print: 'طباعة', excel: 'Excel', names: 'طباعة قائمة الأسماء', namesTitle: 'قائمة أسماء الطلاب', notes: 'الملاحظات'},
   studentList: 'قائمة الطلاب',
   support: {
     label: 'الدعم الفني على تيليجرام',

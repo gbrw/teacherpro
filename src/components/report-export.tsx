@@ -7,24 +7,30 @@ import type {ReportDocument, ReportOptions} from '@/domain/reports';
 import {reportXlsx} from '@/lib/report-files';
 import {downloadFile} from '@/lib/student-files';
 import {ReportView, deliverPdf} from './reports-manager';
+import {isApple, useApple} from '@/lib/device';
+import {printElement} from '@/lib/print';
 
 type Source =
   // A report the server builds (with the saved template and the names from settings).
   | {kind: 'server'; workspaceId: string; options: Omit<ReportOptions, 'layout'>}
   // A document made on this page (the demo, the student name list).
   | {kind: 'local'; build: () => ReportDocument};
-// «طباعة / PDF» and «Excel» next to a sheet: the same official report as the reports page, without leaving the page.
+// Print and «Excel» next to a sheet: the same official report as the reports page, without leaving the page.
+// Computers and Android print it directly («طباعة»); iPhone and iPad get «طباعة / PDF» (a PDF in the share sheet,
+// which offers printing).
 export function ReportExport({
   source,
   filename,
-  pdfLabel = ar.quickExport.pdf,
+  printLabel,
   excel = true,
 }: {
   source: Source;
   filename: string;
-  pdfLabel?: string;
+  printLabel?: string;
   excel?: boolean;
 }) {
+  const apple = useApple();
+  const label = printLabel ?? (apple ? ar.quickExport.pdf : ar.quickExport.print);
   const [doc, setDoc] = useState<ReportDocument | null>(null);
   const [busy, setBusy] = useState<'' | 'pdf' | 'xlsx'>('');
   const [error, setError] = useState('');
@@ -55,7 +61,26 @@ export function ReportExport({
       await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
       const element = host.current?.querySelector<HTMLElement>('#report-print');
       if (!element) throw new Error('PDF_RENDER');
-      const {reportToPdf} = await import('@/lib/report-pdf');
+      const {reportToPdf, fitFooterToPage} = await import('@/lib/report-pdf');
+      if (!isApple()) {
+        // A4 within 12 mm margins, as the report's own print style sets; the footer goes to the bottom of the page.
+        const mm = 96 / 25.4,
+          [width, height] = next.orientation === 'portrait' ? [186, 273] : [273, 186];
+        await printElement(element, {
+          width: `${width}mm`,
+          prepare: copy => {
+            copy.classList.add('print-measure');
+            fitFooterToPage(
+              copy,
+              (height - 12) * mm,
+              'tr, h2, h3, p, dl, .report-metadata, .report-signatures',
+              '.report-end'
+            );
+            copy.classList.remove('print-measure');
+          },
+        });
+        return;
+      }
       await deliverPdf(
         new File([await reportToPdf(element, next.orientation)], `${filename}.pdf`, {type: 'application/pdf'})
       );
@@ -72,7 +97,7 @@ export function ReportExport({
     <div className="flex flex-wrap items-center gap-2">
       <button className="btn-secondary gap-1.5" disabled={!!busy} onClick={() => void run('pdf')}>
         {busy === 'pdf' ? <Loader2 className="size-4 animate-spin" /> : <FileDown className="size-4" />}
-        {pdfLabel}
+        {label}
       </button>
       {excel && (
         <button className="btn-secondary gap-1.5" disabled={!!busy} onClick={() => void run('xlsx')}>

@@ -80,7 +80,7 @@ test('teacher designs an exam: header, questions, branches, points, ready types,
   await expect(paper).toContainText('س١:');
   await expect(page.getByText('محفوظ', {exact: true})).toBeVisible({timeout: 8000});
   const download = page.waitForEvent('download');
-  await page.getByRole('button', {name: 'طباعة / PDF'}).click();
+  await page.getByRole('button', {name: /^(PDF|طباعة \/ PDF)$/}).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('امتحان الرياضيات النهائي.pdf');
   const bytes = await readFile((await file.path())!);
@@ -189,4 +189,19 @@ test('text can be bold, coloured and sized, on the whole text or a selected word
   await expect(red).toBeVisible();
   expect(await red.textContent()).toBe('اقرأ');
   await expect(paper.getByText('ملاحظة: أجب عن ثلاثة فقط')).toHaveCSS('text-align', 'center');
+});
+test('computers and Android print the exam paper directly; iPhone gets «طباعة / PDF»', async ({page}) => {
+  await page.getByRole('button', {name: 'امتحان جديد'}).click();
+  if (test.info().project.name === 'mobile') {
+    await expect(page.getByRole('button', {name: 'طباعة / PDF'})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'طباعة', exact: true})).toHaveCount(0);
+    return;
+  }
+  await page.evaluate(() => {
+    window.print = () => {
+      document.body.dataset.printed = document.querySelector('.print-root')?.textContent ?? '';
+    };
+  });
+  await page.getByRole('button', {name: 'طباعة', exact: true}).click();
+  await expect(page.locator('body')).toHaveAttribute('data-printed', /السؤال الأول/);
 });

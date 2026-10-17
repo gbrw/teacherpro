@@ -442,3 +442,16 @@ dialog:modal {
   color: var(--muted-foreground);
   pointer-events: none;
 }
+
+/* printElement (lib/print.ts): only the copied report or paper is printed. */
+.print-root {
+  display: none;
+}
+@media print {
+  body.print-only > *:not(.print-root) {
+    display: none !important;
+  }
+  body.print-only > .print-root {
+    display: block !important;
+  }
+}

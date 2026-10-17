@@ -64,6 +64,13 @@ export function sanitizeRich(input: string): string {
       } else {
         out += `<${tag}>`;
         open.push(tag);
+        // A colour or size the browser put on the tag itself (<b style="color:…">) moves into a span inside it.
+        const style = /style\s*=\s*"([^"]*)"|style\s*=\s*'([^']*)'/i.exec(attrs);
+        const css = style ? cleanStyle(style[1] ?? style[2] ?? '') : '';
+        if (css) {
+          out += `<span style="${css}">`;
+          open.push('span');
+        }
       }
       continue;
     }

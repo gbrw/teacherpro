@@ -18,6 +18,7 @@ import {
   primaryMonths,
   parseScore,
   type GradeColumn,
+  type GradeCommand,
   type GradeSnapshot,
 } from '@/domain/grades';
 
@@ -51,6 +52,7 @@ const errors: Record<string, string> = {
   DUPLICATE_BOOK: ar.duplicateName,
   FORBIDDEN: ar.academicDenied,
   NO_LOCAL_COPY: ar.attendanceSheet.errors.NO_LOCAL_COPY,
+  NEEDS_INTERNET: ar.needsInternet,
 };
 const noSubscribe = () => () => {};
 function demoExemption() {
@@ -61,7 +63,16 @@ function demoExemption() {
   }
 }
 
-export function GradeSheet({initial, demo = false}: {initial: GradeSnapshot; demo?: boolean}) {
+// `saveLocal`: the offline page keeps every grade on the device first (its queue sends it when there is internet).
+export function GradeSheet({
+  initial,
+  demo = false,
+  saveLocal,
+}: {
+  initial: GradeSnapshot;
+  demo?: boolean;
+  saveLocal?: (cmd: GradeCommand) => Promise<void>;
+}) {
   const params = useSearchParams();
   const [s, setS] = useState(initial);
   const ac = s.roster.academic;
@@ -140,6 +151,13 @@ export function GradeSheet({initial, demo = false}: {initial: GradeSnapshot; dem
       ...raw,
     });
     const {applyDemoGrades} = await import('@/demo/grade-reducer');
+    if (saveLocal) {
+      // On the offline page only grades are saved; adding books or columns needs the platform online.
+      if (cmd.action !== 'grades.save') throw new AcademicError('NEEDS_INTERNET');
+      const next = applyDemoGrades(snap, cmd);
+      await saveLocal(cmd);
+      return next;
+    }
     if (demo) return applyDemoGrades(snap, cmd);
     const live = await import('@/offline/live-sync');
     const offline = async () => {

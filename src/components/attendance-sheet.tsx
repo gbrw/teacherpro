@@ -46,7 +46,16 @@ function monthsBetween(start: string, end: string) {
     out.push(iso(d).slice(0, 7));
   return out;
 }
-export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSnapshot; demo?: boolean}) {
+// `saveLocal`: the offline page keeps every mark on the device first (its queue sends it when there is internet).
+export function AttendanceSheet({
+  initial,
+  demo = false,
+  saveLocal,
+}: {
+  initial: AttendanceSnapshot;
+  demo?: boolean;
+  saveLocal?: (cmd: AttendanceCommand) => Promise<void>;
+}) {
   const [s, setS] = useState(initial);
   const ac = s.roster.academic;
   const current = ac.years.find(y => y.isCurrent) ?? ac.years[0];
@@ -114,6 +123,11 @@ export function AttendanceSheet({initial, demo = false}: {initial: AttendanceSna
       workspaceVersion: ws.version,
     }) as AttendanceCommand;
     const {applyDemoAttendance} = await import('@/demo/attendance-reducer');
+    if (saveLocal) {
+      const next = applyDemoAttendance(snap, cmd);
+      await saveLocal(cmd);
+      return next;
+    }
     if (demo) return applyDemoAttendance(snap, cmd);
     const live = await import('@/offline/live-sync');
     // Once something waits on this device, later marks queue behind it so they reach the server in order.

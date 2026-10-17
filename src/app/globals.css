@@ -146,6 +146,12 @@ button {
 .skip-link:focus {
   transform: translateY(0);
 }
+/* Never on paper (with no page margin the browser would print it at the top). */
+@media print {
+  .skip-link {
+    display: none !important;
+  }
+}
 
 /* Unified form control: every input and select in the workspace uses the same height, radius and focus ring. */
 .control {

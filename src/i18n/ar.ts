@@ -698,6 +698,7 @@ export const ar = {
     noteAlign: 'محاذاة الملاحظة',
   },
   printDate: 'التاريخ',
+  needsInternet: 'هذا الإجراء يحتاج فتح المنصة مع الإنترنت.',
   printFooter: 'منصة مسار',
   quickExport: {pdf: 'طباعة / PDF', print: 'طباعة', excel: 'Excel', names: 'طباعة قائمة الأسماء', namesTitle: 'قائمة أسماء الطلاب', notes: 'الملاحظات'},
   studentList: 'قائمة الطلاب',

@@ -261,7 +261,7 @@ export function ReportView({doc, editing}: {doc: ReportDocument; editing?: Sheet
         </div>
       )}
       {/* Signatures and footer stay together at the bottom of the (last) page; see fitFooterToPage. */}
-      <div className="report-end">
+      <div className="report-end flow-root">
         {show('signatures') && (
           <div className="report-signatures mt-8 grid grid-cols-2 gap-8 border-t border-border pt-5 text-sm">
             <p>

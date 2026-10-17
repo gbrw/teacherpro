@@ -430,3 +430,8 @@ dialog:modal {
 .pdf-render #report-print .footer-spacer {
   display: block;
 }
+
+/* Every printout is on A4 unless a page asks for landscape (reports set their own orientation). */
+@page {
+  size: A4;
+}

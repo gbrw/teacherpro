@@ -315,3 +315,19 @@ test('the principal named in settings signs the reports, and the footer sits at 
   await expect(spacer).toHaveCount(1);
   expect(parseFloat((await spacer.getAttribute('style'))!.replace(/[^0-9.]/g, ''))).toBeGreaterThan(50);
 });
+test('a short report fits one A4 page with its footer: the footer never spills onto a second page', async ({page}) => {
+  const pages = async (p: string) => ((await readFile(p)).toString('latin1').match(/\/Type \/Page /g) ?? []).length;
+  for (const [url, name] of [
+    ['/demo/reports', 'تنزيل PDF'],
+    ['/demo/grades', 'طباعة / PDF'],
+    ['/demo/attendance', 'طباعة / PDF'],
+  ]) {
+    await page.goto(url);
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', {name}).click();
+    const file = (await (await download).path())!;
+    expect(await pages(file), url).toBe(1);
+    // A4: 595 × 842 points (portrait) or 842 × 595 (landscape).
+    expect((await readFile(file)).toString('latin1')).toMatch(/MediaBox \[0 0 (595\.50 842\.25|842\.25 595\.50)\]/);
+  }
+});

@@ -36,7 +36,13 @@ export function fitFooterToPage(root: HTMLElement, contentHeight: number, cuts: 
     return el;
   };
   // A few pixels of tolerance: a page that is already exactly full (an exam sheet) must not gain an empty page.
-  if (room + 3 >= footHeight) return [spacer(room - footHeight - 2)];
+  if (room + 3 >= footHeight) {
+    const fill = spacer(room - footHeight - 2);
+    // Margins that merged before the spacer was inserted may separate now; take any overflow back from the spacer.
+    const over = root.scrollHeight - start - contentHeight;
+    if (over > 0) fill.style.height = `${Math.max(0, fill.getBoundingClientRect().height - over - 1)}px`;
+    return [fill];
+  }
   const fill = spacer(room);
   const next = spacer(contentHeight - footHeight - 2);
   next.style.breakBefore = 'page';

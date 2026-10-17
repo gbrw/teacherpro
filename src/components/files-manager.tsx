@@ -1,6 +1,5 @@
 'use client';
-import {useMemo, useRef, useState} from 'react';
-import {createBrowserClient} from '@supabase/ssr';
+import {useRef, useState} from 'react';
 import {
   Copy,
   Eye,
@@ -17,25 +16,22 @@ import {
 } from 'lucide-react';
 import {ar} from '@/i18n/ar';
 import {FilePreview} from './file-preview';
-import {fileBucket, fileTypes, maxFileSize, type AiKind, type FileMime, type TeacherFile} from '@/domain/files';
+import {fileTypes, maxFileSize, type AiKind, type FileMime, type TeacherFile} from '@/domain/files';
 
 const t = ar.filesPage;
 type State = {files: TeacherFile[]; aiLeft: number; aiConfigured: boolean};
-const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+const size = (n: number) =>
+  n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
 // «ملفاتي»: the teacher's own teaching files, with an AI helper that summarizes a file, solves homework in it, or
 // answers a question about it (twenty answers per school per day).
 export function FilesManager({
   workspaceId,
   initial,
   demo = false,
-  supabaseUrl = '',
-  supabaseKey = '',
 }: {
   workspaceId: string;
   initial: State;
   demo?: boolean;
-  supabaseUrl?: string;
-  supabaseKey?: string;
 }) {
   const [state, setState] = useState(initial);
   const [query, setQuery] = useState('');
@@ -48,10 +44,6 @@ export function FilesManager({
   const [viewing, setViewing] = useState<TeacherFile | null>(null);
   // The demo keeps uploaded files in the page so they can still be previewed.
   const demoFiles = useRef(new Map<string, Blob>());
-  const storage = useMemo(
-    () => (demo || !supabaseUrl ? null : createBrowserClient(supabaseUrl, supabaseKey).storage.from(fileBucket)),
-    [demo, supabaseUrl, supabaseKey]
-  );
   const shown = state.files.filter(f => f.name.toLowerCase().includes(query.trim().toLowerCase()));
   const message = (code: string) => (t.errors as Record<string, string>)[code] ?? t.errors.default;
   async function reload() {
@@ -77,22 +69,39 @@ export function FilesManager({
           demoFiles.current.set(id, file);
           setState(s => ({
             ...s,
-            files: [{id, name: file.name, mime: file.type as FileMime, size: file.size, createdAt: new Date().toISOString()}, ...s.files],
+            files: [
+              {id, name: file.name, mime: file.type as FileMime, size: file.size, createdAt: new Date().toISOString()},
+              ...s.files,
+            ],
           }));
           continue;
         }
-        const path = `${workspaceId}/${crypto.randomUUID()}`;
-        const {error: up} = await storage!.upload(path, file, {contentType: file.type, upsert: false});
-        if (up) throw new Error('UPLOAD');
+        const link = await fetch('/api/files', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({action: 'upload-url', workspaceId}),
+        });
+        if (!link.ok) throw new Error((await link.json().catch(() => ({}))).error?.code ?? 'UPLOAD');
+        const {path, url} = (await link.json()) as {path: string; url: string};
+        const put = await fetch(url, {
+          method: 'PUT',
+          headers: {'Content-Type': file.type, 'x-upsert': 'false'},
+          body: file,
+        });
+        if (!put.ok) throw new Error('UPLOAD');
         const r = await fetch('/api/files', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({action: 'register', workspaceId, path, name: file.name, mime: file.type, size: file.size}),
+          body: JSON.stringify({
+            action: 'register',
+            workspaceId,
+            path,
+            name: file.name,
+            mime: file.type,
+            size: file.size,
+          }),
         });
-        if (!r.ok) {
-          await storage!.remove([path]);
-          throw new Error((await r.json()).error?.code ?? 'default');
-        }
+        if (!r.ok) throw new Error((await r.json()).error?.code ?? 'default');
       } catch (e) {
         setError(message(e instanceof Error ? e.message : ''));
       }
@@ -161,7 +170,9 @@ export function FilesManager({
   return (
     <div className="space-y-5">
       {demo && <p className="demo-banner">{ar.demoNotice}</p>}
-      {viewing && <FilePreview key={viewing.id} file={viewing} load={() => load(viewing)} onClose={() => setViewing(null)} />}
+      {viewing && (
+        <FilePreview key={viewing.id} file={viewing} load={() => load(viewing)} onClose={() => setViewing(null)} />
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
@@ -260,11 +271,19 @@ export function FilesManager({
                     <Eye className="size-4" />
                     {t.open}
                   </button>
-                  <button className="btn-secondary gap-1" disabled={!!busy || !aiReady} onClick={() => void ask(f, 'summary')}>
+                  <button
+                    className="btn-secondary gap-1"
+                    disabled={!!busy || !aiReady}
+                    onClick={() => void ask(f, 'summary')}
+                  >
                     <ListChecks className="size-4" />
                     {t.kinds.summary}
                   </button>
-                  <button className="btn-secondary gap-1" disabled={!!busy || !aiReady} onClick={() => void ask(f, 'solve')}>
+                  <button
+                    className="btn-secondary gap-1"
+                    disabled={!!busy || !aiReady}
+                    onClick={() => void ask(f, 'solve')}
+                  >
                     <Sparkles className="size-4" />
                     {t.kinds.solve}
                   </button>

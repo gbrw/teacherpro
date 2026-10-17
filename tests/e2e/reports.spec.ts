@@ -4,9 +4,12 @@ import ExcelJS from 'exceljs';
 type Page = import('@playwright/test').Page;
 // Report kinds are cards; print options and the column customizer are folded away until opened.
 const kind = (page: Page, name: string) => page.getByRole('radio', {name: new RegExp(`^${name}`)}).click();
-const printOptions = (page: Page) => page.getByText('خيارات الطباعة (اختياري)').click();
+// One folded section, «تخصيص متقدم», holds the print options and the customizer.
+const advanced = (page: Page) =>
+  page.locator('details.report-advanced').evaluate(d => ((d as HTMLDetailsElement).open = true));
+const printOptions = advanced;
 const customize = async (page: Page) => {
-  await page.getByText('تخصيص الأعمدة وشكل التقرير (اختياري)').click();
+  await advanced(page);
   await page.getByText('تخصيص التقرير', {exact: true}).click();
 };
 // All text of the downloaded Excel file.

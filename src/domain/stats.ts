@@ -29,6 +29,10 @@ export type ClassStat = {
 export type Stats = {
   students: number;
   passRate: number | null;
+  // What the pass rate is made of: passed students out of completed results, and those still incomplete.
+  passed: number;
+  decided: number;
+  incomplete: number;
   attendanceRate: number | null;
   absences: number;
   classes: ClassStat[];
@@ -109,6 +113,9 @@ export function buildStats(s: ReportSnapshot, yearId: string, classId: string | 
   return {
     students: active.length,
     passRate: percent(passed, passed + failed),
+    passed,
+    decided: passed + failed,
+    incomplete: classStats.reduce((n, c) => n + c.incomplete, 0),
     attendanceRate: all.rate,
     absences: all.absent,
     classes: classStats,

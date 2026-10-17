@@ -30,6 +30,13 @@ export async function listFiles(actor: string, workspaceId: string) {
   }).catch(fail);
 }
 // A ten-minute private link to one file, signed with the teacher's own session.
+// A one-time upload link for a new file in the school's folder; the storage policy checks membership here.
+export async function uploadUrl(workspaceId: string) {
+  const path = `${workspaceId}/${crypto.randomUUID()}`;
+  const {data, error} = await (await supabase()).storage.from(fileBucket).createSignedUploadUrl(path);
+  if (error || !data) throw new AcademicError('FORBIDDEN');
+  return {path, url: data.signedUrl};
+}
 export async function openFile(actor: string, workspaceId: string, fileId: string) {
   const path = await transaction(actor, async c => {
     const row = (

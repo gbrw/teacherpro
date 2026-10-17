@@ -97,7 +97,8 @@ export function DatedSheet({
   const [week, setWeek] = useState(() =>
     Math.max(
       0,
-      weeks.findIndex(w => w.includes(today))
+      // The week holding today; on Friday or Saturday, the week that just ended.
+      weeks.findLastIndex(w => w[0] <= today)
     )
   );
   const days = (weeks[Math.min(week, weeks.length - 1)] ?? []).filter(d => d >= year.startsOn && d <= year.endsOn);

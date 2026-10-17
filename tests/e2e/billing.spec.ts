@@ -16,7 +16,7 @@ test('subscription navigation, usage and plans are available on desktop and phon
   );
   await page.screenshot({path: test.info().outputPath('billing.png'), fullPage: true});
 });
-test('subscribing opens a WhatsApp chat to the owner with the teacher details and chosen plan', async ({page}) => {
+test('subscribing opens a WhatsApp chat with the chosen plan and a request code, without personal details', async ({page}) => {
   const link = page.getByRole('link', {name: 'طلب الاشتراك عبر واتساب'}).first();
   await expect(page.getByRole('link', {name: 'طلب الاشتراك عبر واتساب'})).toHaveCount(3);
   await page.getByRole('radio', {name: /^6 أشهر/}).click();
@@ -26,12 +26,11 @@ test('subscribing opens a WhatsApp chat to the owner with the teacher details an
   for (const part of [
     'الباقة المطلوبة: الباقة الأساسية · 6 أشهر',
     '٢٢٬٠٠٠',
-    'أحمد علي',
-    'teacher@example.com',
-    'مدرسة المستقبل',
-    '10000000-0000-4000-8000-000000000001',
+    'رمز الطلب: 10000000',
   ])
     expect(text).toContain(part);
+  for (const part of ['teacher@example.com', 'مدرسة المستقبل', '10000000-0000-4000-8000-000000000001'])
+    expect(text).not.toContain(part);
   expect(await link.getAttribute('target')).toBe('_blank');
   await expect(page.getByText('الحالة: تجريبي', {exact: true})).toBeVisible();
 });

@@ -452,9 +452,18 @@ function ReportsWorkspace({
     layout,
   };
   const saved = templates[options.kind];
+  const saveable = (t: Pick<ReportTemplate, 'layout' | 'orientation' | 'includeInactive' | 'absenceLimit'>) =>
+    JSON.stringify([t.layout, t.orientation, t.includeInactive, t.absenceLimit ?? null]);
   const dirty =
-    JSON.stringify(current) !==
-    JSON.stringify(saved ?? {...templateOptions(undefined), layout: officialLayoutFor(options.kind)});
+    saveable(current) !==
+    saveable(
+      saved ?? {
+        layout: officialLayoutFor(options.kind),
+        orientation: 'landscape',
+        includeInactive: false,
+        absenceLimit: null,
+      }
+    );
   function changeLayout(next: ReportLayout) {
     setLayout(next);
     setPrintDoc(null);
@@ -861,68 +870,6 @@ function ReportsWorkspace({
           </>
         )}
       </div>
-      <details className="report-controls panel p-5">
-        <summary className="cursor-pointer text-sm font-bold">{ar.reportPrintOptions}</summary>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="field">
-            <span>{ar.reportOrientation}</span>
-            <select
-              className={field}
-              value={options.orientation}
-              onChange={e => update({orientation: e.target.value as ReportOptions['orientation']})}
-            >
-              <option value="portrait">{ar.reportPortrait}</option>
-              <option value="landscape">{ar.reportLandscape}</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>{ar.reportTeacher}</span>
-            <input
-              className={field}
-              maxLength={100}
-              value={options.teacher}
-              onChange={e => update({teacher: e.target.value})}
-            />
-          </label>
-          <label className="field">
-            <span>{ar.reportSignature}</span>
-            <input
-              className={field}
-              maxLength={100}
-              value={options.signature}
-              onChange={e => update({signature: e.target.value})}
-            />
-          </label>
-          {['attendance', 'monthly'].includes(options.kind) && (
-            <label className="field">
-              <span>{ar.reportAbsenceLimit}</span>
-              <input
-                className={field}
-                type="number"
-                min={1}
-                max={100}
-                step={1}
-                placeholder={ar.reportAbsenceLimitOff}
-                value={options.absenceLimit ?? ''}
-                onChange={e =>
-                  update({
-                    absenceLimit:
-                      e.target.value === '' ? null : Math.min(100, Math.max(1, Math.trunc(Number(e.target.value)))),
-                  })
-                }
-              />
-            </label>
-          )}
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={options.includeInactive}
-              onChange={e => update({includeInactive: e.target.checked})}
-            />
-            {ar.reportIncludeInactive}
-          </label>
-        </div>
-      </details>
       <div className="report-controls flex flex-wrap gap-3">
         <button
           className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm text-primary-foreground disabled:opacity-50"
@@ -992,10 +939,71 @@ function ReportsWorkspace({
           {error}
         </p>
       )}
-      {base && (
-        <details className="report-controls">
-          <summary className="cursor-pointer text-sm font-bold text-primary">{ar.reportCustomizeToggle}</summary>
-          <div className="mt-3">
+      {/* Everything optional in one folded section: print options and the column/heading customization. */}
+      <details className="report-controls report-advanced panel p-5">
+        <summary className="cursor-pointer text-sm font-bold">{ar.reportAdvanced}</summary>
+        <h3 className="mt-4 text-sm font-bold">{ar.reportPrintOptions}</h3>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="field">
+            <span>{ar.reportOrientation}</span>
+            <select
+              className={field}
+              value={options.orientation}
+              onChange={e => update({orientation: e.target.value as ReportOptions['orientation']})}
+            >
+              <option value="portrait">{ar.reportPortrait}</option>
+              <option value="landscape">{ar.reportLandscape}</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>{ar.reportTeacher}</span>
+            <input
+              className={field}
+              maxLength={100}
+              value={options.teacher}
+              onChange={e => update({teacher: e.target.value})}
+            />
+          </label>
+          <label className="field">
+            <span>{ar.reportSignature}</span>
+            <input
+              className={field}
+              maxLength={100}
+              value={options.signature}
+              onChange={e => update({signature: e.target.value})}
+            />
+          </label>
+          {['attendance', 'monthly'].includes(options.kind) && (
+            <label className="field">
+              <span>{ar.reportAbsenceLimit}</span>
+              <input
+                className={field}
+                type="number"
+                min={1}
+                max={100}
+                step={1}
+                placeholder={ar.reportAbsenceLimitOff}
+                value={options.absenceLimit ?? ''}
+                onChange={e =>
+                  update({
+                    absenceLimit:
+                      e.target.value === '' ? null : Math.min(100, Math.max(1, Math.trunc(Number(e.target.value)))),
+                  })
+                }
+              />
+            </label>
+          )}
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={options.includeInactive}
+              onChange={e => update({includeInactive: e.target.checked})}
+            />
+            {ar.reportIncludeInactive}
+          </label>
+        </div>
+        {base && (
+          <div className="mt-6 border-t border-border pt-4">
             <ReportCustomizer
               base={base}
               layout={layout}
@@ -1006,8 +1014,8 @@ function ReportsWorkspace({
               canReset={!!saved || JSON.stringify(layout) !== JSON.stringify(officialLayoutFor(options.kind))}
             />
           </div>
-        </details>
-      )}
+        )}
+      </details>
       {!doc ? (
         <p className="report-controls panel p-6 text-sm" role="status">
           {options.kind === 'student' && !options.studentId

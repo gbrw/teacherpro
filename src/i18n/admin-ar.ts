@@ -11,8 +11,8 @@ export const adminAr = {
   search: 'بحث بالاسم',
   searchFor: {
     users: 'بحث باسم المدرس أو البريد',
-    workspaces: 'بحث باسم المدرسة أو المدرس أو البريد',
-    subscriptions: 'بحث باسم المدرس أو البريد أو المدرسة',
+    workspaces: 'بحث باسم المدرسة أو المدرس أو البريد أو رمز الطلب',
+    subscriptions: 'بحث باسم المدرس أو البريد أو المدرسة أو رمز الطلب',
   } as Partial<Record<AdminTab, string>>,
   clearSearch: 'مسح البحث',
   filterLabel: 'تصفية حسب الحالة',

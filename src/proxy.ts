@@ -1,5 +1,21 @@
 import {NextResponse, type NextRequest} from 'next/server';
 import {createServerClient} from '@supabase/ssr';
+import {isAuthRetryableFetchError} from '@supabase/supabase-js';
+const protectedPages = [
+  '/dashboard',
+  '/students',
+  '/grades',
+  '/attendance',
+  '/reports',
+  '/stats',
+  '/exams',
+  '/files',
+  '/academic',
+  '/promotion',
+  '/subscription',
+  '/settings',
+  '/onboarding',
+];
 export async function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const dev = process.env.NODE_ENV !== 'production';
@@ -19,7 +35,7 @@ export async function proxy(request: NextRequest) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (url && key && request.nextUrl.pathname !== '/api/payments/wayl/webhook') {
     const client = createServerClient(url, key, {
-      cookieOptions: {sameSite: 'lax', secure: process.env.APP_URL?.startsWith('https:'), path: '/'},
+      cookieOptions: {sameSite: 'lax', secure: process.env.APP_URL?.startsWith('https:'), path: '/', httpOnly: true},
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: items => {
@@ -30,7 +46,19 @@ export async function proxy(request: NextRequest) {
       },
     });
     try {
-      await client.auth.getClaims();
+      const {data, error} = await client.auth.getClaims();
+      // Signed-out visitors to a teacher page are sent to the login page here, before any page is rendered. A dropped
+      // connection is not a sign-out; the page itself checks again.
+      const path = request.nextUrl.pathname;
+      if (
+        !data?.claims?.sub &&
+        !(error && isAuthRetryableFetchError(error)) &&
+        protectedPages.some(p => path === p || path.startsWith(`${p}/`))
+      ) {
+        const login = NextResponse.redirect(new URL('/login', request.url));
+        login.headers.set('Cache-Control', 'private, no-store');
+        return login;
+      }
     } catch {
       /* Domain routes still verify independently. */
     }

@@ -17,6 +17,9 @@ export type SubscriptionRequest = {
   endsAt: string;
 };
 
+// The message carries no personal details: only a short request code (the start of the school id), which the
+// administrator types into the dashboard search to find the school.
+export const requestCode = (workspaceId: string) => workspaceId.replace(/-/g, '').slice(0, 8).toUpperCase();
 const day = (value: string) => new Date(value).toLocaleDateString('ar-IQ', {timeZone: 'Asia/Baghdad'});
 
 export function subscriptionRequestMessage(r: SubscriptionRequest) {
@@ -27,10 +30,7 @@ export function subscriptionRequestMessage(r: SubscriptionRequest) {
     `مدة الاشتراك: ${periodLabels[r.plan.periodMonths] ?? `${r.plan.periodMonths} أشهر`}`,
     `السعر: ${r.plan.priceIqd.toLocaleString('ar-IQ')} د.ع`,
     '',
-    `الاسم: ${r.teacherName || '—'}`,
-    `البريد الإلكتروني: ${r.email || '—'}`,
-    `المدرسة: ${r.schoolName}`,
-    `رقم الحساب: ${r.workspaceId}`,
+    `رمز الطلب: ${requestCode(r.workspaceId)}`,
     `الاشتراك الحالي: ${r.currentPlan} · ${statusNames[r.status]} · ينتهي ${day(r.endsAt)}`,
   ].join('\n');
 }
@@ -48,10 +48,7 @@ export function deletionRequestMessage(r: {
   return [
     'السلام عليكم، أطلب حذف مدرستي في منصة مسار ومحو بياناتها نهائيًا.',
     '',
-    `الاسم: ${r.teacherName || '—'}`,
-    `البريد الإلكتروني: ${r.email || '—'}`,
-    `المدرسة: ${r.schoolName}`,
-    `رقم الحساب: ${r.workspaceId}`,
+    `رمز الطلب: ${requestCode(r.workspaceId)}`,
     '',
     'أؤكد أنني صدّرت ما أحتاجه من بيانات قبل الحذف.',
   ].join('\n');

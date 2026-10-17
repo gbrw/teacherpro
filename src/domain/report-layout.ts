@@ -119,7 +119,7 @@ export type ReportTemplates = Partial<Record<ReportOptions['kind'], ReportTempla
 // A ready layout shaped like the official Iraqi grade register (سجل درجات المدرسين).
 export const officialSheetPreset: Partial<ReportLayout> = {
   headerRight: 'جمهورية العراق\nوزارة التربية\nالمديرية العامة للتربية\n{المدرسة}\nالصف والشعبة: {الصف} {الشعبة}',
-  headerCenter: 'بسم الله الرحمن الرحيم\nسجل درجات المدرسين\nللسنة الدراسية: {السنة}\nالمحافظة: ',
+  headerCenter: 'بسم الله الرحمن الرحيم\nسجل درجات المدرسين\nللسنة الدراسية: {السنة}',
   headerLeft: '',
   footerRight: '{المعلم}\nمدرس المادة',
   footerCenter: '',
@@ -181,7 +181,16 @@ export function fillPlaceholders(text: string, doc: ReportDocument) {
     الموقّع: doc.signature,
     التاريخ: new Date(doc.generatedAt).toLocaleDateString('ar-IQ', {timeZone: 'Asia/Baghdad'}),
   };
-  return text.replace(/\{([^{}]+)\}/g, (all, key: string) => values[key as keyof typeof values] ?? all);
+  // Templates saved with the grade-register title keep their layout, but other reports show their own title.
+  if (!/كشف/.test(doc.title)) text = text.replaceAll('سجل درجات المدرسين', doc.title);
+  return (
+    text
+      .replace(/\{([^{}]+)\}/g, (all, key: string) => values[key as keyof typeof values] ?? all)
+      // A label left without a value (such as an empty «المحافظة:») is not printed.
+      .split('\n')
+      .filter(line => !/^[^:]+:\s*$/.test(line.trim()))
+      .join('\n')
+  );
 }
 
 // Split tables carry a " · 1/2" suffix; templates refer to the base title.

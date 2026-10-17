@@ -125,6 +125,10 @@ export async function adminSuite(db) {
     assert.equal((await snap('subscriptions', 1, '', 'active')).rows.length, 0);
     assert.equal((await snap('subscriptions', 1, '', 'expired')).rows.length, 0);
     assert.equal((await snap('workspaces', 1, 'teacher@example')).rows.length, 1);
+    // WhatsApp requests carry the first 8 characters of the school id as a request code.
+    const code = subs.rows[0].workspaceId.slice(0, 8).toUpperCase();
+    assert.equal((await snap('subscriptions', 1, code)).rows.length, 1);
+    assert.equal((await snap('workspaces', 1, code)).rows.length, 1);
     const overview = (await snap('overview')).overview;
     assert.equal(overview.newThisWeek, 1);
     assert.equal(overview.recentWorkspaces[0].ownerEmail, 'teacher@example.com');

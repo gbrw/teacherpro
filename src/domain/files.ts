@@ -26,6 +26,7 @@ export const fileCommandSchema = z.discriminatedUnion('action', [
     })
     .strict(),
   z.object({action: z.literal('delete'), workspaceId: uuid, fileId: uuid}).strict(),
+  z.object({action: z.literal('upload-url'), workspaceId: uuid}).strict(),
 ]);
 export const aiRequestSchema = z
   .object({

@@ -85,7 +85,8 @@ test('the teacher can request deleting the school through WhatsApp', async ({pag
   expect(href!.startsWith('https://wa.me/9647730694474?text=')).toBe(true);
   const text = decodeURIComponent(new URL(href!).searchParams.get('text')!);
   expect(text).toContain('أطلب حذف مدرستي');
-  expect(text).toContain('10000000-0000-4000-8000-000000000001');
+  expect(text).toContain('رمز الطلب: 10000000');
+  expect(text).not.toContain('teacher@example.com');
 });
 test('number system setting switches the platform between Hindi and Latin digits', async ({page}) => {
   await page.goto('/demo/settings');
@@ -133,4 +134,15 @@ test('the menu has no separate offline page', async ({page}, info) => {
   await page.goto('/demo');
   if (info.project.name === 'mobile') await page.getByRole('button', {name: 'فتح القائمة', exact: true}).click();
   await expect(page.getByRole('link', {name: 'العمل دون إنترنت'})).toHaveCount(0);
+});
+test('form messages are in Arabic, not the browser English', async ({page}) => {
+  await page.goto('/demo/settings');
+  const name = page.getByLabel('اسمك');
+  await name.fill('');
+  await page.getByRole('button', {name: 'حفظ الاسم'}).click({force: true});
+  await expect.poll(() => name.evaluate(e => (e as HTMLInputElement).validationMessage)).toBe('هذا الحقل مطلوب.');
+  await expect(name).toHaveAttribute('aria-invalid', 'true');
+  await name.fill('أ');
+  await page.getByRole('button', {name: 'حفظ الاسم'}).click({force: true});
+  await expect.poll(() => name.evaluate(e => (e as HTMLInputElement).validationMessage)).toContain('أحرف على الأقل');
 });

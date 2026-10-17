@@ -89,7 +89,11 @@ export function StatsView({initial, demo = false}: {initial: ReportSnapshot; dem
       </div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile label={t.students} value={n(s.students, 0)} />
-        <Tile label={t.passRate} value={pct(s.passRate)} hint={t.passRateHint} />
+        <Tile
+          label={t.passRate}
+          value={pct(s.passRate)}
+          hint={t.passRateOf(n(s.passed, 0), n(s.decided, 0), n(s.incomplete, 0))}
+        />
         <Tile label={t.attendanceRate} value={pct(s.attendanceRate)} />
         <Tile label={t.absences} value={n(s.absences, 0)} />
       </div>

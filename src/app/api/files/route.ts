@@ -5,7 +5,7 @@ import {AcademicError} from '@/domain/academic';
 import {actor} from '@/server/auth';
 import {readiness} from '@/server/config';
 import {apiError, rateLimit, sameOrigin} from '@/server/http';
-import {deleteFile, listFiles, openFile, registerFile} from '@/server/files';
+import {deleteFile, listFiles, openFile, registerFile, uploadUrl} from '@/server/files';
 import {readJson, InvalidBody} from '@/lib/http-body';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -48,6 +48,8 @@ export async function POST(request: Request) {
     if (!(await rateLimit(request, `files:${u.id}`))) return apiError('RATE_LIMITED', 429);
     const cmd = fileCommandSchema.safeParse(await readJson(request, 4096));
     if (!cmd.success) return apiError('INVALID_INPUT', 400);
+    if (cmd.data.action === 'upload-url')
+      return NextResponse.json(await uploadUrl(cmd.data.workspaceId), {headers: {'Cache-Control': 'no-store'}});
     if (cmd.data.action === 'delete') {
       await deleteFile(u.id, cmd.data.workspaceId, cmd.data.fileId);
       return NextResponse.json({ok: true}, {headers: {'Cache-Control': 'no-store'}});

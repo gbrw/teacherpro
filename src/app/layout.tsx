@@ -11,6 +11,7 @@ import {ar} from '@/i18n/ar';
 import {headers} from 'next/headers';
 import {LocalAccountGuard} from '@/components/local-account-guard';
 import {DigitsProvider} from '@/components/digits-provider';
+import {ArabicValidity} from '@/components/arabic-validity';
 import {getDigits} from '@/server/digits';
 import {appearanceScript} from '@/lib/palette';
 export const metadata: Metadata = {
@@ -35,6 +36,7 @@ export default async function RootLayout({children}: {children: React.ReactNode}
       </head>
       <body>
         <LocalAccountGuard />
+        <ArabicValidity />
         <DigitsProvider value={digits}>{children}</DigitsProvider>
       </body>
     </html>

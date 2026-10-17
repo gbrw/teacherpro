@@ -8,7 +8,8 @@ export async function supabase() {
   const env = config();
   const jar = await cookies();
   return createServerClient(env.NEXT_PUBLIC_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, {
-    cookieOptions: {sameSite: 'lax', secure: env.APP_URL.startsWith('https:'), path: '/'},
+    // HttpOnly: page scripts never see the session; the browser talks to Supabase only through signed links.
+    cookieOptions: {sameSite: 'lax', secure: env.APP_URL.startsWith('https:'), path: '/', httpOnly: true},
     cookies: {
       getAll: () => jar.getAll(),
       setAll: items => {

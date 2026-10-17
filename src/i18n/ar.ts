@@ -477,6 +477,7 @@ export const ar = {
   reportEmpty: 'لا توجد بيانات محفوظة لهذه الاختيارات.',
   reportChart: 'مؤشرات النتائج والحضور',
   reportChartHint: 'اختر كشف درجات أو حضور لإظهار النسب.',
+  reportAdvanced: 'تخصيص متقدم (اختياري)',
   reportYear: 'السنة الدراسية',
   reportClass: 'الصف',
   reportSection: 'الشعبة',
@@ -682,7 +683,8 @@ export const ar = {
     allClasses: 'كل الصفوف',
     students: 'عدد الطلاب',
     passRate: 'نسبة النجاح',
-    passRateHint: 'من النتائج المكتملة فقط',
+    passRateOf: (passed: string, decided: string, incomplete: string) =>
+      `${passed} من ${decided} نتيجة مكتملة · ${incomplete} غير مكتمل`,
     attendanceRate: 'نسبة الحضور',
     absences: 'أيام الغياب',
     byClass: 'بحسب الصف',
@@ -947,8 +949,7 @@ export const ar = {
   reportStudentResults: 'نتائج البحث',
   reportStudentNone: 'لا يوجد طالب بهذا الاسم في هذه السنة.',
   reportStudentChange: 'تغيير الطالب',
-  reportPrintOptions: 'خيارات الطباعة (اختياري)',
-  reportCustomizeToggle: 'تخصيص الأعمدة وشكل التقرير (اختياري)',
+  reportPrintOptions: 'خيارات الطباعة',
   gradeSheet: {
     cardHint: 'كارت الدرجات للصفوف الأول والثاني والثالث الابتدائي: الدرجات من 10 لكل شهر ولنصف السنة وللامتحان النهائي.',
     types: 'أنواع الدرجات اليومية',

@@ -184,3 +184,135 @@ button.primary {
     width: 100%;
   }
 }
+/* Simple layout: header, one hint line, pickers, the sheet, a save bar at the bottom. */
+header.top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+header.top h1 {
+  margin: 0;
+}
+a.home {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border: 1px solid #d9dbea;
+  border-radius: 10px;
+  background: white;
+  text-decoration: none;
+  font-weight: bold;
+}
+.hint {
+  color: #5c6275;
+  margin: 12px 0 0;
+}
+.banner {
+  background: #eef4ff;
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+section.card {
+  margin-block: 16px;
+}
+.saved-line {
+  margin: 0 0 8px;
+  font-weight: bold;
+  color: #166534;
+}
+.pickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.pickers label {
+  margin: 0;
+}
+.seg {
+  display: flex;
+  gap: 4px;
+  background: #f0f1f7;
+  border-radius: 12px;
+  padding: 4px;
+  align-self: end;
+}
+.seg button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: #5c6275;
+}
+.seg button[aria-pressed='true'] {
+  background: white;
+  color: #2563eb;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+}
+.note {
+  background: #fff7e6;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-top: 0;
+}
+th small {
+  font-weight: normal;
+  color: #5c6275;
+}
+input.wide {
+  width: 220px;
+}
+.bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: white;
+  border: 1px solid #e6e8f0;
+  border-radius: 16px;
+  padding: 10px 16px;
+  box-shadow: 0 -4px 16px rgb(0 0 0 / 0.06);
+}
+.bar p {
+  margin: 0;
+}
+.bar-actions {
+  display: flex;
+  gap: 8px;
+}
+details.queue {
+  margin-block: 12px;
+  font-size: 14px;
+}
+details.queue summary {
+  cursor: pointer;
+  color: #5c6275;
+}
+footer.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+  color: #5c6275;
+  font-size: 13px;
+}
+footer.more button {
+  min-height: 40px;
+  font-size: 13px;
+  color: #5c6275;
+}
+@media (max-width: 600px) {
+  header.top {
+    display: flex;
+  }
+  .bar-actions,
+  .bar-actions button {
+    width: 100%;
+  }
+}

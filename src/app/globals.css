@@ -454,4 +454,31 @@ dialog:modal {
   body.print-only > .print-root {
     display: block !important;
   }
+  /* Reports print with no page margin, so the browser adds no date, title, link or page number; the page edge is
+     padding repeated on every page. */
+  body.print-only > .print-root.print-padded {
+    padding: 12mm;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+}
+/* «منصة مسار · link», centred at the bottom of every printed report page (PDFs draw it themselves). */
+.print-page-footer {
+  display: none;
+}
+@media print {
+  .print-page-footer {
+    display: block;
+    position: fixed;
+    bottom: 4mm;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 8pt;
+    font-weight: 600;
+    color: #444;
+  }
+}
+.pdf-render .print-page-footer {
+  display: none !important;
 }

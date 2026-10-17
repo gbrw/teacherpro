@@ -3,7 +3,7 @@ import {ClassOptions} from './class-options';
 import {useState, useEffect, useRef} from 'react';
 import Link from 'next/link';
 import {useSearchParams} from 'next/navigation';
-import {ChevronLeft} from 'lucide-react';
+import {ChevronLeft, FileSpreadsheet, Upload} from 'lucide-react';
 import {
   studentCommandSchema,
   nextStudentCode,
@@ -22,6 +22,7 @@ import {
   previewStudents,
   studentsCsv,
   studentsXlsx,
+  studentsTemplateXlsx,
   downloadFile,
   type ImportPreview,
 } from '@/lib/student-files';
@@ -61,6 +62,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
   const [destinationClass, setDestinationClass] = useState('');
   const [destinationSection, setDestinationSection] = useState('');
   const [preview, setPreview] = useState<ImportPreview[]>([]);
+  const [fileName, setFileName] = useState('');
   const [policy, setPolicy] = useState<'reject' | 'skip'>('reject');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -765,29 +767,44 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
             {mode === 'import' && (
               <>
                 <p className="text-sm leading-7">{ar.importHint}</p>
-                <button
-                  type="button"
-                  className={button}
-                  onClick={() =>
-                    downloadFile(
-                      studentsCsv([{code: 'ST-100', name: 'طالب مثال', phone: '', notes: ''}]),
-                      'students-template.csv',
-                      'text/csv;charset=utf-8'
-                    )
-                  }
+                {/* A clear upload button: any Excel or CSV file with the students' names. */}
+                <label
+                  className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-primary/50 bg-primary/5 p-6 text-center hover:bg-primary/10 ${busy ? 'pointer-events-none opacity-60' : ''}`}
                 >
-                  {ar.template}
-                </button>
-                <label className="block space-y-2 text-sm">
-                  {ar.importFile}
+                  <Upload className="size-8 text-primary" />
+                  <span className="text-base font-bold text-primary">{ar.importChoose}</span>
+                  <span className="text-xs text-muted-foreground">{fileName || ar.importFile}</span>
                   <input
                     type="file"
                     disabled={busy}
                     accept=".csv,.xlsx"
-                    className="block w-full min-h-11"
-                    onChange={e => fileChanged(e.target.files?.[0])}
+                    aria-label={ar.importChoose}
+                    className="sr-only"
+                    onChange={e => {
+                      setFileName(e.target.files?.[0]?.name ?? '');
+                      void fileChanged(e.target.files?.[0]);
+                    }}
                   />
                 </label>
+                <button
+                  type="button"
+                  className={`${button} gap-2`}
+                  onClick={async () =>
+                    downloadFile(
+                      (await studentsTemplateXlsx()).buffer as ArrayBuffer,
+                      'قالب أسماء الطلاب.xlsx',
+                      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                    )
+                  }
+                >
+                  <FileSpreadsheet className="size-4" />
+                  {ar.template}
+                </button>
+                {preview.length > 0 && (
+                  <p className="rounded-xl bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+                    {ar.importCount(preview.filter(p => !p.errors.length && !p.duplicate).length)}
+                  </p>
+                )}
                 <label className="block space-y-2 text-sm">
                   {ar.duplicatePolicy}
                   <select
@@ -804,7 +821,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
                   {preview.map(p => (
                     <div key={p.line} className="rounded-lg border border-border p-3 text-sm">
                       <p>
-                        {ar.rowNumber} {p.line}: {p.row?.code} · {p.row?.name}
+                        {ar.rowNumber} {p.line}: {p.row?.name}
                       </p>
                       <p className={p.errors.length ? 'text-red-600' : 'text-muted-foreground'}>
                         {p.errors.length

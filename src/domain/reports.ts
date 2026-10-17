@@ -83,6 +83,8 @@ export type ReportDocument = {
   orientation: 'portrait' | 'landscape';
   generatedAt: string;
   tables: ReportTable[];
+  // The date written on the report (d/m/yyyy), chosen next to the print buttons; added when a file is made.
+  date?: string;
   metrics: {label: string; value: number | null; suffix?: string}[];
   notes: string[];
   passingScore?: number;

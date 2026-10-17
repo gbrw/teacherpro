@@ -10,7 +10,7 @@ import {readJson, InvalidBody} from '@/lib/http-body';
 export const runtime = 'nodejs';
 const envelope = z
   .object({
-    action: z.enum(['login', 'register', 'forgot-password', 'reset-password', 'logout', 'change-email', 'change-password', 'delete-account']),
+    action: z.enum(['login', 'register', 'forgot-password', 'reset-password', 'logout', 'change-password', 'delete-account']),
     email: z.string().optional(),
     password: z.string().optional(),
     currentPassword: z.string().optional(),
@@ -56,20 +56,6 @@ export async function POST(request: Request) {
         redirectTo: `${env.APP_URL}/auth/callback?next=/reset-password`,
       });
       // Do not disclose whether the email exists or whether the provider accepted it.
-      return NextResponse.json({sent: true}, {headers: {'Cache-Control': 'no-store'}});
-    }
-    if (input.data.action === 'change-email') {
-      // The teacher's own sign-in email: the provider sends a confirmation link, and the change applies once confirmed.
-      const email = z.email().max(254).safeParse(input.data.email?.trim().toLowerCase());
-      if (!email.success) return apiError('INVALID_INPUT', 400);
-      const {data, error} = await client.auth.getUser();
-      if (error || !data.user) return apiError('UNAUTHENTICATED', 401);
-      if (data.user.email?.toLowerCase() === email.data) return apiError('NO_CHANGE', 409);
-      const updated = await client.auth.updateUser(
-        {email: email.data},
-        {emailRedirectTo: `${env.APP_URL}/auth/callback?next=/settings`}
-      );
-      if (updated.error) return apiError('AUTH_FAILED', 400);
       return NextResponse.json({sent: true}, {headers: {'Cache-Control': 'no-store'}});
     }
     if (input.data.action === 'delete-account') {

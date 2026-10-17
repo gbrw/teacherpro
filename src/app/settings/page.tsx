@@ -23,7 +23,6 @@ export default async function SettingsPage({searchParams}: {searchParams: Promis
     <SettingsManager
       key={ws.id}
       initial={await getSettings(user.id, ws.id)}
-      email={user.email}
       hasPassword={await hasPassword()}
     />
   );

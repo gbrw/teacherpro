@@ -3,10 +3,15 @@
 // document for the print dialog and removed afterwards. iPhone and iPad use the PDF and share sheet instead.
 export async function printElement(
   element: HTMLElement,
-  {pageCss, prepare, width}: {pageCss?: string; prepare?: (copy: HTMLElement) => void; width?: string} = {}
+  {
+    pageCss,
+    prepare,
+    width,
+    padded = false,
+  }: {pageCss?: string; prepare?: (copy: HTMLElement) => void; width?: string; padded?: boolean} = {}
 ) {
   const root = document.createElement('div');
-  root.className = 'print-root';
+  root.className = padded ? 'print-root print-padded' : 'print-root';
   root.setAttribute('dir', 'rtl');
   const copy = element.cloneNode(true) as HTMLElement;
   root.appendChild(copy);

@@ -32,6 +32,8 @@ import {ReportCustomizer} from './report-customizer';
 import {useApple} from '@/lib/device';
 import {reportCsv, reportXlsx} from '@/lib/report-files';
 import {downloadFile} from '@/lib/student-files';
+import {formatPrintDate, pageFooterText, printDateText, usePrintDate} from '@/lib/print-date';
+import {PrintDateField} from './print-date-field';
 import {ar} from '@/i18n/ar';
 
 const field = 'control';
@@ -86,8 +88,15 @@ function nextCellDown(td: HTMLTableCellElement) {
   const below = row?.nextElementSibling as HTMLTableRowElement | null;
   (below?.cells[index] as HTMLElement | undefined)?.focus();
 }
+const noHost = () => () => {};
 export function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing}) {
   const digits = useDigits();
+  const printDate = usePrintDate();
+  const host = useSyncExternalStore(
+    noHost,
+    () => window.location.host,
+    () => ''
+  );
   const show = (section: ReportSection) => sectionShown(doc, section);
   const style = doc.style
     ? ({'--report-pad': padding[doc.style.density], '--report-font': `${doc.style.fontSize}pt`} as CSSProperties)
@@ -99,7 +108,12 @@ export function ReportView({doc, editing}: {doc: ReportDocument; editing?: Sheet
       style={style}
       aria-label={ar.reportPreview}
     >
-      <style>{`@media print {@page {size:A4 ${doc.orientation};margin:12mm;} .workspace-shell{padding:0!important;} .workspace-shell>aside,.workspace-shell>header,.workspace-shell>nav,.demo-banner,.report-controls,.report-charts{display:none!important;} main{padding:0!important;max-width:none!important;} body{background:white!important;color:black!important;} .report-paper{border:0;border-radius:0;padding:0!important;background:white!important;color:black!important;} .report-table-wrap{overflow:visible!important;} .report-paper table{width:100%;table-layout:fixed;font-size:var(--report-font,8pt)!important;} .report-paper th,.report-paper td{padding:var(--report-pad,3px)!important;overflow-wrap:anywhere;border:1px solid #bbb;} .report-paper thead{display:table-header-group;} .report-paper tr{break-inside:avoid;} .report-paper h2,.report-paper h3{break-after:avoid;} .report-paper .report-table{break-inside:auto;} .report-paper .report-metadata{font-size:9pt;margin:10px 0!important;gap:6px!important;} .report-paper .report-table{margin:12px 0!important;} .report-paper h2{font-size:18pt;} .report-paper h3{margin-bottom:6px!important;} .report-paper .report-metrics{margin:10px 0!important;gap:8px 16px!important;font-size:9pt;} .report-paper .report-notes{font-size:8pt;line-height:1.6;} .report-paper .report-signatures{margin-top:12px!important;padding-top:8px!important;} .report-paper .report-signatures{break-inside:avoid;} .report-paper .text-muted-foreground{color:#333!important;} .report-paper .excel-chrome{display:none!important;} .report-paper .cell-edited{background:none!important;} }`}</style>
+      <style>{`@media print {@page {size:A4 ${doc.orientation};margin:0;} body:not(.print-only){padding:12mm!important;box-decoration-break:clone;-webkit-box-decoration-break:clone;} .workspace-shell{padding:0!important;} .workspace-shell>aside,.workspace-shell>header,.workspace-shell>nav,.demo-banner,.report-controls,.report-charts{display:none!important;} main{padding:0!important;max-width:none!important;} body{background:white!important;color:black!important;} .report-paper{border:0;border-radius:0;padding:0!important;background:white!important;color:black!important;} .report-table-wrap{overflow:visible!important;} .report-paper table{width:100%;table-layout:fixed;font-size:var(--report-font,8pt)!important;} .report-paper th,.report-paper td{padding:var(--report-pad,3px)!important;overflow-wrap:anywhere;border:1px solid #bbb;} .report-paper thead{display:table-header-group;} .report-paper tr{break-inside:avoid;} .report-paper h2,.report-paper h3{break-after:avoid;} .report-paper .report-table{break-inside:auto;} .report-paper .report-metadata{font-size:9pt;margin:10px 0!important;gap:6px!important;} .report-paper .report-table{margin:12px 0!important;} .report-paper h2{font-size:18pt;} .report-paper h3{margin-bottom:6px!important;} .report-paper .report-metrics{margin:10px 0!important;gap:8px 16px!important;font-size:9pt;} .report-paper .report-notes{font-size:8pt;line-height:1.6;} .report-paper .report-signatures{margin-top:12px!important;padding-top:8px!important;} .report-paper .report-signatures{break-inside:avoid;} .report-paper .text-muted-foreground{color:#333!important;} .report-paper .excel-chrome{display:none!important;} .report-paper .cell-edited{background:none!important;} }`}</style>
+      {printDate && (
+        <p className="report-date mb-2 text-left text-sm font-semibold">
+          {ar.printDate}: <bdi dir="ltr">{convertDigits(formatPrintDate(printDate), digits)}</bdi>
+        </p>
+      )}
       {show('header') && (
         <Zones
           zones={doc.style?.headerZones}
@@ -281,6 +295,10 @@ export function ReportView({doc, editing}: {doc: ReportDocument; editing?: Sheet
           />
         )}
       </div>
+      {/* On paper: «منصة مسار» and the platform link, centred at the bottom of every page. */}
+      <p className="print-page-footer" aria-hidden="true">
+        {ar.printFooter} · <bdi dir="ltr">{host}</bdi>
+      </p>
     </section>
   );
 }
@@ -541,6 +559,7 @@ function ReportsWorkspace({
     setError('');
     try {
       let document = applyCellEdits(buildReport(state, {...options, layout}, new Date().toISOString()), edits);
+      document = {...document, date: printDateText()};
       const edited = Object.keys(edits).length > 0;
       if (demo) {
         if (format === 'csv') downloadFile(reportCsv(document), 'masar-report.csv', 'text/csv;charset=utf-8');
@@ -553,7 +572,7 @@ function ReportsWorkspace({
       } else {
         // With typed-over cells the server still builds and authorizes the report; the file is then made here with
         // the edits applied.
-        const serverFormat = format === 'pdf' || edited ? 'print' : format;
+        const serverFormat = format === 'pdf' || format === 'xlsx' || edited ? 'print' : format;
         const r = await fetch('/api/reports', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
@@ -569,7 +588,7 @@ function ReportsWorkspace({
           throw new Error(body.error?.code);
         }
         if (serverFormat === 'print') {
-          document = (await r.json()).document;
+          document = {...(await r.json()).document, date: printDateText()};
           if (format === 'csv')
             downloadFile(reportCsv(applyCellEdits(document, edits)), 'masar-report.csv', 'text/csv;charset=utf-8');
           if (format === 'xlsx')
@@ -592,7 +611,7 @@ function ReportsWorkspace({
         const element = window.document.getElementById('report-print');
         if (!element) throw new Error('PDF_RENDER');
         const {reportToPdf} = await import('@/lib/report-pdf');
-        const file = new File([await reportToPdf(element, document.orientation)], 'masar-report.pdf', {
+        const file = new File([await reportToPdf(element, document.orientation, {pageFooter: pageFooterText()})], 'masar-report.pdf', {
           type: 'application/pdf',
         });
         if (tapStillActive()) await deliverPdf(file);
@@ -881,7 +900,8 @@ function ReportsWorkspace({
           </>
         )}
       </div>
-      <div className="report-controls flex flex-wrap gap-3">
+      <div className="report-controls flex flex-wrap items-center gap-3">
+        <PrintDateField />
         <button
           className="flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm text-primary-foreground disabled:opacity-50"
           disabled={busy || !doc || (!demo && !entitlements?.features.export_pdf)}

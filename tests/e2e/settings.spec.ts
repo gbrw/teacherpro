@@ -26,12 +26,9 @@ test('settings saves the name and the school and persists after reload', async (
   );
   await page.screenshot({path: test.info().outputPath('settings.png'), fullPage: true});
 });
-test('the teacher can start an email change from settings', async ({page}) => {
+test('settings has no email change', async ({page}) => {
   await page.goto('/demo/settings');
-  await page.getByRole('button', {name: 'تغيير البريد', exact: true}).click();
-  await page.getByLabel('البريد الإلكتروني الجديد').fill('new@example.com');
-  await page.getByRole('button', {name: 'إرسال رابط التأكيد', exact: true}).click();
-  await expect(page.getByRole('status')).toContainText('تأكيد');
+  await expect(page.getByRole('button', {name: 'تغيير البريد'})).toHaveCount(0);
   await expect(page.getByLabel('البريد الإلكتروني الجديد')).toHaveCount(0);
 });
 test('the password is changed in a dialog: current password, then the new one twice', async ({page}) => {
@@ -71,7 +68,6 @@ test('actual settings stays protected without configured services', async ({page
   for (const response of [
     await request.get('/api/settings?workspace=bad'),
     await request.post('/api/settings', {data: {action: 'workspace.update'}}),
-    await request.post('/api/auth', {data: {action: 'change-email', email: 'a@b.co'}}),
   ]) {
     expect(response.status()).toBe(503);
     expect((await response.json()).error.code).toBe('SERVICE_NOT_CONFIGURED');

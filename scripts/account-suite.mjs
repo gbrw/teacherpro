@@ -122,6 +122,25 @@ export async function accountSuite(db) {
     assert.equal(schools.rows.some(r => r.id === other), true);
     assert.equal((await snap('subscriptions')).rows.some(r => r.workspaceId === wid), false);
     pass('the admin panel no longer lists the deleted account or its erased school');
+    // Signing up again with the same email: a new sign-in, but no second trial.
+    const again = randomUUID(),
+      fresh = randomUUID();
+    const status = async id =>
+      (
+        await db.query(
+          'SELECT s.status FROM subscriptions s JOIN workspaces w ON w.id=s.workspace_id WHERE w.created_by=$1',
+          [id]
+        )
+      ).rows[0].status;
+    await as(again);
+    await db.query('SELECT private.onboard($1::jsonb)', [JSON.stringify({...input(), signInEmail: ' Leaving@Example.com '})]);
+    await as(fresh);
+    await db.query('SELECT private.onboard($1::jsonb)', [JSON.stringify({...input(), signInEmail: 'new@example.com'})]);
+    await su();
+    assert.equal(await status(again), 'expired');
+    assert.equal(await status(fresh), 'trialing');
+    assert.equal((await db.query("SELECT count(*)::int n FROM trial_history WHERE email_hash ~ '@'")).rows[0].n, 0);
+    pass('a deleted email that signs up again gets no second trial; a new email does; only hashes are kept');
   } finally {
     await db.exec('ROLLBACK');
     await db.exec(`SET SESSION AUTHORIZATION "${original.replaceAll('"', '""')}"`);

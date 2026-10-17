@@ -55,7 +55,7 @@ const CUTS = 'tr, h2, h3, p, dl, .report-metadata, .report-signatures';
 export async function reportToPdf(
   source: HTMLElement,
   orientation: 'portrait' | 'landscape',
-  options: {margin?: number; cuts?: string; footer?: string} = {}
+  options: {margin?: number; cuts?: string; footer?: string; pageFooter?: string} = {}
 ): Promise<Blob> {
   const {toCanvas} = await import('html-to-image');
   const page = PAGE[orientation];
@@ -97,21 +97,35 @@ export async function reportToPdf(
     });
     const pages: Uint8Array[] = [];
     const sizes: [number, number][] = [];
+    // With a page footer, every page image is a full page tall and the footer is written in its bottom margin.
+    const band = options.pageFooter ? Math.min(margin - 8, 28) : 0;
+    const placed: [number, number][] = [];
     for (const [start, end] of slices) {
       const part = document.createElement('canvas');
       part.width = Math.round(width * ratio);
-      part.height = Math.max(1, Math.round((end - start) * ratio));
+      const tall = band ? contentHeight + band : end - start;
+      placed.push([0, tall]);
+      part.height = Math.max(1, Math.round(tall * ratio));
       const ctx = part.getContext('2d')!;
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, part.width, part.height);
-      ctx.drawImage(canvas, 0, Math.round(start * ratio), part.width, part.height, 0, 0, part.width, part.height);
+      const drawn = Math.round((end - start) * ratio);
+      ctx.drawImage(canvas, 0, Math.round(start * ratio), part.width, drawn, 0, 0, part.width, drawn);
+      if (band) {
+        ctx.fillStyle = '#444';
+        ctx.font = `600 ${Math.round(10 * ratio)}px Tajawal, "Noto Sans Arabic", Arial, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.direction = 'rtl';
+        ctx.fillText(options.pageFooter!, part.width / 2, part.height - Math.round(2 * ratio));
+      }
       const blob = await new Promise<Blob>((resolve, reject) =>
         part.toBlob(b => (b ? resolve(b) : reject(new Error('PDF_RENDER'))), 'image/jpeg', 0.9)
       );
       pages.push(new Uint8Array(await blob.arrayBuffer()));
       sizes.push([part.width, part.height]);
     }
-    return writePdf(pages, sizes, slices, page, width, margin);
+    return writePdf(pages, sizes, band ? placed : slices, page, width, margin);
   } finally {
     host.remove();
   }

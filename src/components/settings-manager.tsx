@@ -1,5 +1,5 @@
 'use client';
-import {useEffect, useSyncExternalStore, useRef, useState, type FormEvent} from 'react';
+import {useEffect, useSyncExternalStore, useRef, useState} from 'react';
 import {
   applyAppearance,
   darkPalettes,
@@ -32,7 +32,7 @@ const demoPreferences = z
   })
   .strict();
 const subscribe = () => () => {};
-export function SettingsManager(props: {initial: SettingsSnapshot; email?: string; hasPassword?: boolean; demo?: boolean}) {
+export function SettingsManager(props: {initial: SettingsSnapshot; hasPassword?: boolean; demo?: boolean}) {
   const hydrated = useSyncExternalStore(
     subscribe,
     () => true,
@@ -75,12 +75,10 @@ export function SettingsManager(props: {initial: SettingsSnapshot; email?: strin
 }
 function SettingsContent({
   initial,
-  email,
   hasPassword = true,
   demo = false,
 }: {
   initial: SettingsSnapshot;
-  email?: string;
   hasPassword?: boolean;
   demo?: boolean;
 }) {
@@ -91,8 +89,6 @@ function SettingsContent({
     [principal, setPrincipal] = useState(initial.workspace.principalName ?? ''),
     [exemption, setExemption] = useState(initial.workspace.exemptionEnabled ?? false),
     [score, setScore] = useState(String(initial.workspace.passingScore)),
-    [emailOpen, setEmailOpen] = useState(false),
-    [newEmail, setNewEmail] = useState(''),
     [passwordOpen, setPasswordOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -189,39 +185,6 @@ function SettingsContent({
       setBusy(false);
     }
   }
-  async function changeEmail(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      if (demo) {
-        setNotice(ar.settingsPage.emailSentDemo);
-      } else {
-        const response = await fetch('/api/auth', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({action: 'change-email', email: newEmail.trim()}),
-        });
-        if (!response.ok) throw new Error((await response.json()).error?.code);
-        setNotice(ar.settingsPage.emailSent(newEmail.trim(), currentEmail));
-      }
-      setNewEmail('');
-      setEmailOpen(false);
-    } catch (err) {
-      const code = err instanceof Error ? err.message : '';
-      setError(
-        code === 'NO_CHANGE'
-          ? ar.settingsPage.emailSame
-          : code === 'RATE_LIMITED'
-            ? ar.settingsPage.emailRateLimited
-            : ar.settingsPage.emailFailed
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-  const currentEmail = demo ? 'teacher@example.com' : (email ?? '');
   return (
     <WorkspaceShell
       name={state.workspace.schoolName}
@@ -276,53 +239,6 @@ function SettingsContent({
               {ar.settingsPage.saveName}
             </button>
           </form>
-          <div className="mt-5 border-t border-border pt-5">
-            <p className="text-sm text-muted-foreground">{ar.settingsPage.email}</p>
-            <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-              <bdi dir="ltr" className="font-bold break-all">
-                {currentEmail || '—'}
-              </bdi>
-              {!emailOpen && (
-                <button type="button" className="btn-secondary" disabled={busy} onClick={() => setEmailOpen(true)}>
-                  {ar.settingsPage.changeEmail}
-                </button>
-              )}
-            </div>
-            {emailOpen && (
-              <form className="mt-4 space-y-3 rounded-xl bg-muted p-4" onSubmit={changeEmail}>
-                <label className="field">
-                  <span>{ar.settingsPage.newEmail}</span>
-                  <input
-                    className={inputClass}
-                    type="email"
-                    dir="ltr"
-                    autoComplete="email"
-                    required
-                    maxLength={254}
-                    value={newEmail}
-                    disabled={busy}
-                    onChange={e => setNewEmail(e.target.value)}
-                  />
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  <button className="btn-primary" disabled={busy}>
-                    {ar.settingsPage.sendConfirmation}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={busy}
-                    onClick={() => {
-                      setEmailOpen(false);
-                      setNewEmail('');
-                    }}
-                  >
-                    {ar.cancel}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
             <p className="text-sm text-muted-foreground">{ar.settingsPage.password}</p>
             <button type="button" className="btn-secondary" disabled={busy} onClick={() => setPasswordOpen(true)}>

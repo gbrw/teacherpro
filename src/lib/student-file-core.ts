@@ -86,14 +86,26 @@ export async function readStudentFileDirect(file: File): Promise<string[][]> {
   const workbook = new Excel.Workbook();
   await workbook.xlsx.load(bytes as unknown as import('exceljs').Buffer);
   const sheet = workbook.worksheets[0];
-  if (!sheet || sheet.rowCount > IMPORT_ROWS + 1 || sheet.columnCount > 4) throw new Error('ROW_LIMIT');
+  if (!sheet || sheet.rowCount > IMPORT_ROWS + 1 || sheet.columnCount > 20) throw new Error('ROW_LIMIT');
   const rows: string[][] = [];
   sheet.eachRow({includeEmpty: true}, row => {
     const values: string[] = [];
     for (let i = 1; i <= sheet.columnCount; i++) {
       const v = row.getCell(i).value;
-      if (v !== null && typeof v !== 'string' && typeof v !== 'number') throw new Error('INVALID_FILE');
-      values.push(v === null ? '' : String(v));
+      // Rich text and formula results are read as their text; anything else in a cell is ignored.
+      const text =
+        v === null || v === undefined
+          ? ''
+          : typeof v === 'string' || typeof v === 'number'
+            ? String(v)
+            : typeof v === 'object' && 'richText' in v
+              ? v.richText.map(p => p.text).join('')
+              : typeof v === 'object' && 'result' in v && v.result !== undefined && v.result !== null
+                ? String(v.result)
+                : typeof v === 'object' && 'text' in v
+                  ? String(v.text)
+                  : '';
+      values.push(text);
     }
     rows.push(values);
   });

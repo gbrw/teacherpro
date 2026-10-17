@@ -19,7 +19,8 @@ export async function POST(request: Request) {
     await requireOperationalFlag(user.id, 'allow_trial_onboarding');
     const workspaceId = await transaction(user.id, async client => {
       const {rows} = await client.query<{id: string}>('SELECT private.onboard($1::jsonb) AS id', [
-        JSON.stringify(result.data),
+        // The sign-in email comes from the verified session: one trial per email.
+        JSON.stringify({...result.data, signInEmail: user.email ?? ''}),
       ]);
       return rows[0].id;
     });

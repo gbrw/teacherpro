@@ -9,6 +9,8 @@ import {downloadFile} from '@/lib/student-files';
 import {ReportView, deliverPdf} from './reports-manager';
 import {isApple, useApple} from '@/lib/device';
 import {printElement} from '@/lib/print';
+import {pageFooterText, printDateText} from '@/lib/print-date';
+import {PrintDateField} from './print-date-field';
 
 type Source =
   // A report the server builds (with the saved template and the names from settings).
@@ -36,21 +38,21 @@ export function ReportExport({
   const [error, setError] = useState('');
   const host = useRef<HTMLDivElement>(null);
   async function load(format: 'print' | 'xlsx'): Promise<ReportDocument | Blob> {
-    if (source.kind === 'local') return source.build();
+    if (source.kind === 'local') return {...source.build(), date: printDateText()};
     const r = await fetch('/api/reports', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({workspaceId: source.workspaceId, format, options: source.options, savedLayout: true}),
     });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error?.code ?? '');
-    return format === 'xlsx' ? r.blob() : ((await r.json()).document as ReportDocument);
+    return format === 'xlsx' ? r.blob() : {...((await r.json()).document as ReportDocument), date: printDateText()};
   }
   async function run(format: 'pdf' | 'xlsx') {
     setBusy(format);
     setError('');
     try {
       if (format === 'xlsx') {
-        const out = await load('xlsx');
+        const out = await load('print');
         const blob = out instanceof Blob ? out : new Blob([(await reportXlsx(out)).buffer as ArrayBuffer]);
         downloadFile(blob, `${filename}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         return;
@@ -67,6 +69,8 @@ export function ReportExport({
         const mm = 96 / 25.4,
           [width, height] = next.orientation === 'portrait' ? [186, 273] : [273, 186];
         await printElement(element, {
+          pageCss: `@page { size: A4 ${next.orientation}; margin: 0; }`,
+          padded: true,
           width: `${width}mm`,
           prepare: copy => {
             copy.classList.add('print-measure');
@@ -82,7 +86,9 @@ export function ReportExport({
         return;
       }
       await deliverPdf(
-        new File([await reportToPdf(element, next.orientation)], `${filename}.pdf`, {type: 'application/pdf'})
+        new File([await reportToPdf(element, next.orientation, {pageFooter: pageFooterText()})], `${filename}.pdf`, {
+          type: 'application/pdf',
+        })
       );
     } catch (e) {
       const code = e instanceof Error ? e.message : '';
@@ -95,6 +101,7 @@ export function ReportExport({
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
+      <PrintDateField />
       <button className="btn-secondary gap-1.5" disabled={!!busy} onClick={() => void run('pdf')}>
         {busy === 'pdf' ? <Loader2 className="size-4 animate-spin" /> : <FileDown className="size-4" />}
         {label}

@@ -57,14 +57,14 @@ test('student creation, profile, edit, withdrawal, archive and restore', async (
 test('CSV import previews duplicates and errors and safely exports', async ({page}) => {
   await page.getByRole('button', {name: 'استيراد الطلاب'}).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('ملف CSV أو Excel').setInputFiles({
+  await dialog.getByLabel('اختيار ملف الأسماء').setInputFiles({
     name: 'bad.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from('code,name,phone,notes\nST-001,طالب موجود,,\nNEW-99,x,,'),
   });
   await expect(dialog.getByText(/حقول غير صالحة أو تكرار داخل الملف/)).toBeVisible();
   await expect(dialog.getByRole('button', {name: 'تأكيد الاستيراد'})).toBeDisabled();
-  await dialog.getByLabel('ملف CSV أو Excel').setInputFiles({
+  await dialog.getByLabel('اختيار ملف الأسماء').setInputFiles({
     name: 'good.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from('code,name,phone,notes\nST-001,طالب موجود,,\nNEW-99,طالب مستورد,,=1+1'),
@@ -91,7 +91,7 @@ test('actual Excel import and export work in the browser', async ({page}) => {
   const bytes = await wb.xlsx.writeBuffer();
   await page.getByRole('button', {name: 'استيراد الطلاب'}).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('ملف CSV أو Excel').setInputFiles({
+  await dialog.getByLabel('اختيار ملف الأسماء').setInputFiles({
     name: 'students.xlsx',
     mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     buffer: Buffer.from(bytes),
@@ -109,8 +109,35 @@ test('actual Excel import and export work in the browser', async ({page}) => {
   const file = await download;
   const exported = new Excel.Workbook();
   await exported.xlsx.readFile((await file.path())!);
-  expect(exported.worksheets[0].getCell('A2').text).toBe('EXCEL-1');
-  expect(exported.worksheets[0].getCell('D2').text).toBe("'@TEST");
+  // Arabic headings, a sequence column first.
+  expect(exported.worksheets[0].getCell('A1').text).toBe('ت');
+  expect(exported.worksheets[0].getCell('B1').text).toBe('رمز الطالب');
+  expect(exported.worksheets[0].getCell('C1').text).toBe('اسم الطالب');
+  expect(exported.worksheets[0].getCell('B2').text).toBe('EXCEL-1');
+  expect(exported.worksheets[0].getCell('E2').text).toBe("'@TEST");
+});
+test('any file of names imports, with or without a sequence column; the template is Arabic names only', async ({page}) => {
+  await page.getByRole('button', {name: 'استيراد الطلاب'}).click();
+  const dialog = page.getByRole('dialog');
+  const template = page.waitForEvent('download');
+  await dialog.getByRole('button', {name: 'تنزيل قالب الأسماء (Excel)'}).click();
+  const file = await template;
+  expect(file.suggestedFilename()).toBe('قالب أسماء الطلاب.xlsx');
+  const wb = new Excel.Workbook();
+  await wb.xlsx.readFile((await file.path())!);
+  expect(wb.worksheets[0].getCell('A1').text).toBe('اسم الطالب');
+  expect(wb.worksheets[0].getCell('B1').text).toBe('');
+  await dialog.getByLabel('اختيار ملف الأسماء').setInputFiles({
+    name: 'names.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('1,سجاد كاظم\n2,نور الهدى علي\n3,مصطفى حيدر'),
+  });
+  await expect(dialog.getByText('سيُضاف 3 طالب إلى الصف والشعبة المختارين.')).toBeVisible();
+  await dialog.getByLabel('الصفوف', {exact: true}).selectOption({label: 'الأول'});
+  await dialog.getByLabel('الشعب', {exact: true}).selectOption({label: 'أ'});
+  await dialog.getByRole('button', {name: 'تأكيد الاستيراد'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', {name: 'نور الهدى علي', exact: true})).toBeVisible();
 });
 test('historical year and historical identity are read-only', async ({page}) => {
   const first = page.locator('article').filter({has: page.getByRole('heading', {name: 'علي حسن', exact: true})});

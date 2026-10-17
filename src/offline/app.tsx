@@ -356,9 +356,26 @@ function App() {
     setDraft({});
     setNotes({});
   }
+  const unsaved = Object.keys(draft).length > 0;
+  const switchTab = (next: 'grades' | 'attendance') => {
+    if (next === tab || (unsaved && !confirm(ar.offlineDraftConfirm))) return;
+    setEntity('');
+    setDraft({});
+    setNotes({});
+    setRemote(null);
+    setTab(next);
+  };
+  const savedLine = busy
+    ? ar.offlineSaving
+    : caches.length
+      ? `${ar.offlineSavedOn} ${new Date((current ?? caches[0]).savedAt).toLocaleString('ar-IQ', {dateStyle: 'medium', timeStyle: 'short'})}`
+      : online
+        ? ar.offlineSaving
+        : ar.offlineNothingSaved;
   return (
     <main>
-      <header>
+      {/* One simple page: where you are, what is saved, pick a sheet, type, save. */}
+      <header className="top">
         <div>
           <h1>
             {ar.brand} · {ar.offlineTitle}
@@ -368,325 +385,288 @@ function App() {
             {queue.length > 0 && ` · ${queue.length} ${ar.offlinePending}`}
           </p>
         </div>
-        <a href={current?.mode === 'demo' ? '/demo' : '/dashboard'}>{ar.home}</a>
+        <a className="home" href={current?.mode === 'demo' ? '/demo' : '/dashboard'}>
+          {ar.home}
+        </a>
       </header>
-      <section className="how">
-        <p>{ar.offlineAuto}</p>
-        <p className="muted">{ar.offlinePrivacy}</p>
-      </section>
+      <p className="hint">{ar.offlineSimpleHint}</p>
+      {update && (
+        <p className="banner">
+          {ar.offlineUpdateHint}{' '}
+          <button
+            disabled={busy || isSyncing || unsaved}
+            onClick={() => {
+              navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {once: true});
+              registration?.waiting?.postMessage('ACTIVATE');
+            }}
+          >
+            {ar.offlineUpdate}
+          </button>
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
       {!loaded ? (
         <p>{ar.pending}</p>
       ) : (
         <>
-          <section>
-            <p className="saved-line">
-              {busy
-                ? ar.offlineSaving
-                : caches.length
-                  ? `${ar.offlineSavedOn} ${new Date(caches[0].savedAt).toLocaleString('ar-IQ', {dateStyle: 'medium', timeStyle: 'short'})}`
-                  : online
-                    ? ar.offlineSaving
-                    : ar.offlineNothingSaved}
-            </p>
-            <p className="muted">{ar.offlineIos}</p>
-            <div className="actions secondary">
-              <span className="muted">{ar.offlineMoreOptions}:</span>
-              <button disabled={!online || busy} onClick={() => connect(true)}>
-                {ar.offlineDemo}
-              </button>
-              <button
-                onClick={async () => {
-                  if (confirm(ar.offlineClearConfirm)) {
-                    await clearLocal();
-                    setCaches([]);
-                    setInfo(null);
-                    setId('');
-                  }
-                }}
-              >
-                {ar.offlineClear}
-              </button>
-              {install && (
-                <button
-                  onClick={() => {
-                    void (install as Event & {prompt: () => Promise<void>}).prompt();
-                    setInstall(null);
+          <section className="card">
+            <p className="saved-line">{savedLine}</p>
+            <div className="pickers">
+              <label>
+                {ar.offlineWorkspace}
+                <select
+                  aria-label={ar.offlineWorkspace}
+                  value={id}
+                  onChange={e => {
+                    if (!unsaved || confirm(ar.offlineDraftConfirm)) {
+                      setEntity('');
+                      setDraft({});
+                      setNotes({});
+                      setRemote(null);
+                      setId(e.target.value);
+                    }
                   }}
                 >
-                  {ar.offlineInstall}
-                </button>
+                  <option value="">{ar.offlineChoose}</option>
+                  {caches.map(c => (
+                    <option key={c.id} value={c.id}>
+                      {c.state.grades.roster.academic.workspace.name}
+                      {c.mode === 'demo' ? ` · ${ar.offlineDemo}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {current && (
+                <>
+                  <div className="seg" role="group" aria-label={ar.offlineWhat}>
+                    <button aria-pressed={tab === 'grades'} onClick={() => switchTab('grades')}>
+                      {ar.grades}
+                    </button>
+                    <button aria-pressed={tab === 'attendance'} onClick={() => switchTab('attendance')}>
+                      {ar.attendance}
+                    </button>
+                  </div>
+                  <label>
+                    {tab === 'grades' ? ar.offlineBook : ar.offlineSession}
+                    <select
+                      aria-label={tab === 'grades' ? ar.offlineBook : ar.offlineSession}
+                      value={entity}
+                      onChange={e => choose(e.target.value)}
+                    >
+                      <option value="">{ar.offlineChoose}</option>
+                      {tab === 'grades'
+                        ? books.map(b => (
+                            <option key={b.id} value={b.id}>
+                              {a?.classes.find(c => c.id === b.classId)?.name} ·{' '}
+                              {a?.subjects.find(s => s.id === b.subjectId)?.name} ·{' '}
+                              {bidiName(a?.years.find(y => y.id === b.yearId)?.name ?? '')}
+                            </option>
+                          ))
+                        : sessions
+                            .filter(r => !r.archived)
+                            .map(r => (
+                              <option key={r.id} value={r.id}>
+                                {r.date} · {a?.classes.find(c => c.id === r.classId)?.name}
+                                {a?.sections.find(s => s.id === r.sectionId)?.name
+                                  ? ` · ${a?.sections.find(s => s.id === r.sectionId)?.name}`
+                                  : ''}
+                              </option>
+                            ))}
+                    </select>
+                  </label>
+                </>
               )}
             </div>
           </section>
-          {update && (
-            <section>
-              <p>{ar.offlineUpdateHint}</p>
-              <button
-                disabled={busy || isSyncing || Object.keys(draft).length > 0}
-                onClick={() => {
-                  navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {once: true});
-                  registration?.waiting?.postMessage('ACTIVATE');
-                }}
-              >
-                {ar.offlineUpdate}
-              </button>
+          {current && entity && (
+            <section className="card sheet">
+              {!allowed && <p className="note">{ar.offlineReadOnly}</p>}
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{ar.offlineStudent}</th>
+                      {tab === 'grades' ? (
+                        columns.map(c => (
+                          <th key={c.id}>
+                            {c.name === c.kind ? ar.gradeKinds[c.kind] : c.name}
+                            <small> /{c.maxScore}</small>
+                          </th>
+                        ))
+                      ) : (
+                        <>
+                          <th>{ar.offlineStatus}</th>
+                          <th>{ar.offlineNote}</th>
+                        </>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {roster.map(e => {
+                      const st = s!.grades.roster.students.find(st => st.id === e.studentId)!;
+                      const locked = !allowed || busy || e.status !== 'active' || st.archived;
+                      const record = s!.attendance.records.find(r => r.sessionId === entity && r.enrollmentId === e.id);
+                      return (
+                        <tr key={e.id}>
+                          <th>{st.name}</th>
+                          {tab === 'grades' ? (
+                            columns.map(c => {
+                              const key = `${e.id}:${c.id}`,
+                                cell = s!.grades.cells.find(r => r.enrollmentId === e.id && r.columnId === c.id);
+                              return (
+                                <td key={c.id}>
+                                  <input
+                                    aria-label={`${st.name} ${c.name === c.kind ? ar.gradeKinds[c.kind] : c.name}`}
+                                    disabled={locked}
+                                    inputMode="decimal"
+                                    value={
+                                      draft[key] ??
+                                      (cell?.score === null || cell?.score === undefined ? '' : String(cell.score))
+                                    }
+                                    onChange={event => setDraft(d => ({...d, [key]: event.target.value}))}
+                                  />
+                                </td>
+                              );
+                            })
+                          ) : (
+                            <>
+                              <td>
+                                <select
+                                  aria-label={`${ar.offlineStatus} ${st.name}`}
+                                  disabled={locked}
+                                  value={draft[e.id] ?? record?.status ?? 'unmarked'}
+                                  onChange={event => setDraft(d => ({...d, [e.id]: event.target.value}))}
+                                >
+                                  {Object.entries(labels).map(([k, v]) => (
+                                    <option key={k} value={k}>
+                                      {v}
+                                    </option>
+                                  ))}
+                                </select>
+                              </td>
+                              <td>
+                                <input
+                                  className="wide"
+                                  aria-label={`${ar.offlineNote} ${st.name}`}
+                                  maxLength={500}
+                                  disabled={locked}
+                                  value={notes[e.id] ?? record?.notes ?? ''}
+                                  onChange={event => {
+                                    setNotes(n => ({...n, [e.id]: event.target.value}));
+                                    setDraft(d => ({...d, [e.id]: d[e.id] ?? record?.status ?? 'unmarked'}));
+                                  }}
+                                />
+                              </td>
+                            </>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </section>
           )}
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
-          <section>
-            <label>
-              {ar.offlineWorkspace}
-              <select
-                aria-label={ar.offlineWorkspace}
-                value={id}
-                onChange={e => {
-                  if (!Object.keys(draft).length || confirm(ar.offlineDraftConfirm)) {
-                    setEntity('');
-                    setDraft({});
-                    setNotes({});
-                    setRemote(null);
-                    setId(e.target.value);
-                  }
-                }}
-              >
-                <option value="">{ar.offlineChoose}</option>
-                {caches.map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.state.grades.roster.academic.workspace.name} ·{' '}
-                    {c.mode === 'demo' ? ar.offlineDemo : ar.offlineLive}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {current && (
-              <p>
-                {ar.offlineSnapshotDate}:{' '}
-                {new Date(current.savedAt).toLocaleString('ar-IQ', {timeZone: 'Asia/Baghdad'})}
-              </p>
-            )}
-            {current && (
-              <>
-                <div className="actions">
-                  <button
-                    onClick={() => {
-                      if (!Object.keys(draft).length || confirm(ar.offlineDraftConfirm)) {
-                        setEntity('');
-                        setDraft({});
-                        setNotes({});
-                        setRemote(null);
-                        setTab('grades');
-                      }
-                    }}
-                  >
-                    {ar.grades}
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (!Object.keys(draft).length || confirm(ar.offlineDraftConfirm)) {
-                        setEntity('');
-                        setDraft({});
-                        setNotes({});
-                        setRemote(null);
-                        setTab('attendance');
-                      }
-                    }}
-                  >
-                    {ar.attendance}
-                  </button>
+          {current && (
+            <div className="bar">
+              <p>{unsaved ? ar.offlineUnsaved : queue.length ? ar.offlineSavedLocal : ar.offlineSynced}</p>
+              <div className="bar-actions">
+                <button className="primary" disabled={!unsaved || busy || !allowed} onClick={save}>
+                  {ar.offlineSaveLocal}
+                </button>
+                {queue.length > 0 && (
                   <button disabled={!online || busy} onClick={() => sync()}>
                     {ar.offlineSync}
                   </button>
-                </div>
-                <label>
-                  {tab === 'grades' ? ar.offlineBook : ar.offlineSession}
-                  <select
-                    aria-label={tab === 'grades' ? ar.offlineBook : ar.offlineSession}
-                    value={entity}
-                    onChange={e => choose(e.target.value)}
-                  >
-                    <option value="">{ar.offlineChoose}</option>
-                    {tab === 'grades'
-                      ? books.map(b => (
-                          <option key={b.id} value={b.id}>
-                            {bidiName(a?.years.find(y => y.id === b.yearId)?.name ?? '')} ·{' '}
-                            {a?.classes.find(c => c.id === b.classId)?.name} ·{' '}
-                            {a?.subjects.find(s => s.id === b.subjectId)?.name}
-                          </option>
-                        ))
-                      : sessions
-                          .filter(r => !r.archived)
-                          .map(r => (
-                            <option key={r.id} value={r.id}>
-                              {r.date} · {a?.classes.find(c => c.id === r.classId)?.name} ·{' '}
-                              {a?.sections.find(s => s.id === r.sectionId)?.name} ·{' '}
-                              {r.subjectId ? a?.subjects.find(s => s.id === r.subjectId)?.name : 'حضور عام'}
-                            </option>
-                          ))}
-                  </select>
-                </label>
-                {entity && !allowed && <p>{ar.offlineReadOnly}</p>}
-                <div className="table-wrap">
-                  <table>
+                )}
+              </div>
+            </div>
+          )}
+          {queue.some(q => q.syncStatus !== 'pending') && (
+            <section className="card">
+              <button disabled={!online || busy} onClick={review}>
+                {ar.offlineReview}
+              </button>
+              {remote && (
+                <div>
+                  <h2>{ar.offlineConflict}</h2>
+                  <p>{ar.offlineConflictHint}</p>
+                  <table className="conflict-table">
                     <thead>
                       <tr>
                         <th>{ar.offlineStudent}</th>
-                        {tab === 'grades' ? (
-                          columns.map(c => (
-                            <th key={c.id}>
-                              {c.name === c.kind ? ar.gradeKinds[c.kind] : c.name} / {c.maxScore}
-                            </th>
-                          ))
-                        ) : (
-                          <>
-                            <th>{ar.offlineStatus}</th>
-                            <th>{ar.offlineNote}</th>
-                          </>
-                        )}
+                        <th>{ar.offlineMine}</th>
+                        <th>{ar.offlineServer}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {roster.map(e => {
-                        const st = s!.grades.roster.students.find(st => st.id === e.studentId)!;
-                        return (
-                          <tr key={e.id}>
-                            <th>
-                              {st.name} · {st.code}
-                            </th>
-                            {tab === 'grades' ? (
-                              columns.map(c => {
-                                const key = `${e.id}:${c.id}`,
-                                  cell = s!.grades.cells.find(r => r.enrollmentId === e.id && r.columnId === c.id);
-                                return (
-                                  <td key={c.id}>
-                                    <input
-                                      aria-label={`${st.name} ${c.name === c.kind ? ar.gradeKinds[c.kind] : c.name}`}
-                                      disabled={!allowed || busy || e.status !== 'active' || st.archived}
-                                      inputMode="decimal"
-                                      value={
-                                        draft[key] ??
-                                        (cell?.score === null || cell?.score === undefined ? '' : String(cell.score))
-                                      }
-                                      onChange={event => setDraft(d => ({...d, [key]: event.target.value}))}
-                                    />
-                                  </td>
-                                );
-                              })
-                            ) : (
-                              <>
-                                <td>
-                                  <select
-                                    aria-label={`${ar.offlineStatus} ${st.name}`}
-                                    disabled={!allowed || busy || e.status !== 'active' || st.archived}
-                                    value={
-                                      draft[e.id] ??
-                                      s!.attendance.records.find(r => r.sessionId === entity && r.enrollmentId === e.id)
-                                        ?.status ??
-                                      'unmarked'
-                                    }
-                                    onChange={event => setDraft(d => ({...d, [e.id]: event.target.value}))}
-                                  >
-                                    {Object.entries(labels).map(([k, v]) => (
-                                      <option key={k} value={k}>
-                                        {v}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </td>
-                                <td>
-                                  <input
-                                    aria-label={`${ar.offlineNote} ${st.name}`}
-                                    maxLength={500}
-                                    disabled={!allowed || busy || e.status !== 'active' || st.archived}
-                                    value={
-                                      notes[e.id] ??
-                                      s!.attendance.records.find(r => r.sessionId === entity && r.enrollmentId === e.id)
-                                        ?.notes ??
-                                      ''
-                                    }
-                                    onChange={event => {
-                                      setNotes(n => ({...n, [e.id]: event.target.value}));
-                                      setDraft(d => ({
-                                        ...d,
-                                        [e.id]:
-                                          d[e.id] ??
-                                          s!.attendance.records.find(
-                                            r => r.sessionId === entity && r.enrollmentId === e.id
-                                          )?.status ??
-                                          'unmarked',
-                                      }));
-                                    }}
-                                  />
-                                </td>
-                              </>
-                            )}
-                          </tr>
-                        );
-                      })}
+                      {conflicts(queue, remote).map((r, i) => (
+                        <tr key={i}>
+                          <td>{r.label}</td>
+                          <td>{String(r.mine ?? '—')}</td>
+                          <td>{String(r.server ?? '—')}</td>
+                        </tr>
+                      ))}
                     </tbody>
                   </table>
+                  <button onClick={discard}>{ar.offlineAcceptServer}</button>
+                  <p>{ar.offlineReenter}</p>
                 </div>
-                <button disabled={!Object.keys(draft).length || busy || !allowed} onClick={save}>
-                  {ar.offlineSaveLocal}
-                </button>
-                <p>
-                  {Object.keys(draft).length
-                    ? ar.offlineUnsaved
-                    : queue.length
-                      ? ar.offlineSavedLocal
-                      : ar.offlineSynced}
-                </p>
-                <ul>
-                  {queue.map(q => (
-                    <li key={q.operationId}>
-                      {q.entity === 'grades' ? ar.grades : ar.attendance} ·{' '}
-                      {q.syncStatus === 'pending'
-                        ? ar.offlinePending
-                        : q.syncStatus === 'conflict'
-                          ? ar.offlineConflict
-                          : ar.offlineReadOnly}{' '}
-                      · {ar.offlineRetries}: {q.retryCount}
-                    </li>
-                  ))}
-                </ul>
-                {queue.some(q => q.syncStatus !== 'pending') && (
-                  <button disabled={!online || busy} onClick={review}>
-                    {ar.offlineReview}
-                  </button>
-                )}
-                {remote && (
-                  <div>
-                    <h2>{ar.offlineConflict}</h2>
-                    <p>{ar.offlineConflictHint}</p>
-                    <table className="conflict-table">
-                      <thead>
-                        <tr>
-                          <th>{ar.offlineStudent}</th>
-                          <th>{ar.offlineMine}</th>
-                          <th>{ar.offlineServer}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {conflicts(queue, remote).map((r, i) => (
-                          <tr key={i}>
-                            <td>{r.label}</td>
-                            <td>{String(r.mine ?? '—')}</td>
-                            <td>{String(r.server ?? '—')}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    <button onClick={discard}>{ar.offlineAcceptServer}</button>
-                    <p>{ar.offlineReenter}</p>
-                  </div>
-                )}
-              </>
+              )}
+            </section>
+          )}
+          {queue.length > 0 && (
+            <details className="queue">
+              <summary>
+                {queue.length} {ar.offlinePending}
+              </summary>
+              <ul>
+                {queue.map(q => (
+                  <li key={q.operationId}>
+                    {q.entity === 'grades' ? ar.grades : ar.attendance} ·{' '}
+                    {q.syncStatus === 'pending'
+                      ? ar.offlinePending
+                      : q.syncStatus === 'conflict'
+                        ? ar.offlineConflict
+                        : ar.offlineReadOnly}
+                    {q.retryCount > 0 && ` · ${ar.offlineRetries}: ${q.retryCount}`}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <footer className="more">
+            <span>{ar.offlineMoreOptions}:</span>
+            <button disabled={!online || busy} onClick={() => connect(true)}>
+              {ar.offlineDemo}
+            </button>
+            <button
+              onClick={async () => {
+                if (confirm(ar.offlineClearConfirm)) {
+                  await clearLocal();
+                  setCaches([]);
+                  setInfo(null);
+                  setId('');
+                }
+              }}
+            >
+              {ar.offlineClear}
+            </button>
+            {install && (
+              <button
+                onClick={() => {
+                  void (install as Event & {prompt: () => Promise<void>}).prompt();
+                  setInstall(null);
+                }}
+              >
+                {ar.offlineInstall}
+              </button>
             )}
-          </section>
-          <p>{ar.offlineSensitive}</p>
+          </footer>
         </>
       )}
     </main>

@@ -123,9 +123,21 @@ export function DatedSheet({
   const fullWeek = sunday ? [0, 1, 2, 3, 4, 5, 6].map(i => iso(new Date(day(sunday).getTime() + i * 86400000))) : [];
   const column = mode === 'daily' ? type : monthly;
   const groups = useMemo(() => termSlots(months), [months]);
-  const [third, setThird] = useState([false, false]);
+  // The third month of a term: shown when the teacher adds it or when it has grades; removing it clears its grades,
+  // so the term average goes back to the two months.
+  const [third, setThird] = useState<(boolean | null)[]>([null, null]);
   const hasThird = (i: number) =>
-    third[i] || !!scores?.some(r => r.columnId === monthly?.id && r.day === groups[i][2]);
+    third[i] ?? !!scores?.some(r => r.columnId === monthly?.id && r.day === groups[i][2]);
+  const toggleThird = (i: number, on: boolean) => setThird(x => x.map((v, j) => (j === i ? on : v)));
+  function removeThird(i: number) {
+    if (!monthly) return;
+    const d = groups[i][2];
+    const filled = roster.filter(({e}) => valueOf(e.id, d) !== '');
+    if (filled.length && !window.confirm(t.removeThirdConfirm(t.termNames[i]))) return;
+    if (filled.length)
+      setDrafts(x => ({...x, ...Object.fromEntries(filled.map(({e}) => [datedKey(e.id, monthly.id, d), '']))}));
+    toggleThird(i, false);
+  }
   const termMonths = groups.map((g, i) => g.slice(0, hasThird(i) ? 3 : 2));
   const slots = mode === 'daily' ? fullWeek : termMonths.flat();
   const open = (d: string) => (mode === 'daily' ? days.includes(d) : true);
@@ -397,7 +409,7 @@ export function DatedSheet({
                               type="button"
                               className="inline-flex min-h-7 items-center gap-0.5 rounded-full border border-border bg-card px-2 text-[11px] font-bold text-primary hover:bg-primary/10"
                               aria-label={t.addThird(t.termNames[i])}
-                              onClick={() => setThird(x => x.map((v, j) => (j === i ? true : v)))}
+                              onClick={() => toggleThird(i, true)}
                             >
                               <Plus className="size-3" />
                               {t.thirdMonth}
@@ -436,6 +448,17 @@ export function DatedSheet({
                           <th key={d} scope="col" className="border border-border px-0.5 py-1.5 text-[11px] sm:text-xs">
                             <span className="block leading-4 break-words">{t.monthNames[j]}</span>
                             <span className="block font-normal text-muted-foreground">/{column.maxScore}</span>
+                            {j === 2 && editable && (
+                              <button
+                                type="button"
+                                className="mx-auto mt-0.5 grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-red-500/10 hover:text-red-600"
+                                aria-label={t.removeThird(t.termNames[i])}
+                                title={t.removeThird(t.termNames[i])}
+                                onClick={() => removeThird(i)}
+                              >
+                                <X className="size-3.5" />
+                              </button>
+                            )}
                           </th>
                         )),
                         <th

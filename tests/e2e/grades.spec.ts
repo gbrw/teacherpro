@@ -54,6 +54,15 @@ test('daily grades go under their date without an average; each term has two mon
   await page.getByRole('button', {name: 'إضافة شهر ثالث إلى الفصل الأول'}).click();
   await page.getByLabel('علي حسن · الفصل الأول · الشهر الثالث', {exact: true}).fill('90');
   await expect(row.getByTestId(/^term-average-0-/)).toHaveText('80', {timeout: 5000});
+  // Removing the third month takes its grade out of the average again.
+  page.once('dialog', d => d.accept());
+  await page.getByRole('button', {name: 'حذف الشهر الثالث من الفصل الأول'}).click();
+  await expect(head).not.toContainText('الشهر الثالث');
+  await expect(row.getByTestId(/^term-average-0-/)).toHaveText('75', {timeout: 5000});
+  await page.getByRole('button', {name: 'إضافة شهر ثالث إلى الفصل الأول'}).click();
+  await expect(page.getByLabel('علي حسن · الفصل الأول · الشهر الثالث', {exact: true})).toHaveValue('', {timeout: 5000});
+  await page.getByLabel('علي حسن · الفصل الأول · الشهر الثالث', {exact: true}).fill('90');
+  await expect(row.getByTestId(/^term-average-0-/)).toHaveText('80', {timeout: 5000});
   // The term average is written into «الفصل الأول» on the term sheet.
   await tab(page, 'الفصلي والنتيجة');
   await expect(page.getByLabel('علي حسن · الفصل الأول', {exact: true})).toHaveValue('80');

@@ -1015,6 +1015,8 @@ export const ar = {
     termAverage: (term: string) => `معدل ${term}`,
     addThird: (term: string) => `إضافة شهر ثالث إلى ${term}`,
     thirdMonth: 'شهر ثالث',
+    removeThird: (term: string) => `حذف الشهر الثالث من ${term}`,
+    removeThirdConfirm: (term: string) => `حذف الشهر الثالث من ${term} مع درجاته؟ يُحسب المعدل من الشهرين فقط.`,
     printDaily: (kind: string, month: string) => `${kind} · ${month}`,
     printMonthly: 'الدرجات الشهرية ومعدل الفصلين',
     holidayError: 'لا تُسجّل درجات يوم الجمعة أو السبت.',

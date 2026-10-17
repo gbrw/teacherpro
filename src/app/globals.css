@@ -435,3 +435,10 @@ dialog:modal {
 @page {
   size: A4;
 }
+
+/* An empty formatted text box shows its hint. */
+.rich-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted-foreground);
+  pointer-events: none;
+}

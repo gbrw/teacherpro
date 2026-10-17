@@ -1,4 +1,7 @@
 'use client';
+import {RichEditor} from './rich-editor';
+import {appendPlain, plainText} from '@/lib/rich-text';
+import {AlignCenter, AlignLeft, AlignRight} from 'lucide-react';
 import Link from 'next/link';
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {
@@ -484,7 +487,7 @@ function ExamEditor({
         </button>
         <button type="button" className={btn} disabled={exporting} onClick={() => exportAs('pdf')}>
           <FileDown className="size-4" />
-          PDF
+          {ar.quickExport.pdf}
         </button>
         <button type="button" className={btn} disabled={exporting} onClick={() => exportAs('png')}>
           <ImageDown className="size-4" />
@@ -684,7 +687,7 @@ function NodeCard({
   const level = path.length; // 1 question, 2 branch, 3 point
   const i = path.at(-1)!;
   const children = 'children' in node ? (node.children as ExamNode[]) : [];
-  const name = `${label} ${node.text.slice(0, 30)}`.trim();
+  const name = `${label} ${plainText(node.text).slice(0, 30)}`.trim();
   return (
     <article
       data-digits="keep"
@@ -954,7 +957,7 @@ function DictatedText({
     r.onresult = e => {
       let text = '';
       for (let k = e.resultIndex; k < e.results.length; k++) text += e.results[k][0].transcript;
-      onChange(`${valueRef.current}${valueRef.current && !valueRef.current.endsWith(' ') ? ' ' : ''}${text.trim()}`);
+      onChange(appendPlain(valueRef.current, text.trim()));
     };
     r.onend = () => setListening(false);
     rec.current = r;
@@ -963,19 +966,15 @@ function DictatedText({
   }
   return (
     <div className="relative">
-      <textarea
-        className="control min-h-20 py-2 pe-12 text-sm leading-7"
-        aria-label={label}
+      <RichEditor
+        label={label}
         placeholder={placeholder}
-        maxLength={4000}
         dir={dir}
         value={value}
-        onChange={e => onChange(e.target.value)}
+        onChange={onChange}
         // A picture pasted into the text box is attached to the question.
-        onPaste={async e => {
-          const file = [...e.clipboardData.files].find(f => f.type.startsWith('image/'));
-          if (!file || !onImage) return;
-          e.preventDefault();
+        onImage={async file => {
+          if (!onImage) return;
           try {
             onImage(await shrinkPicture(file));
           } catch {
@@ -986,7 +985,7 @@ function DictatedText({
       {supported && (
         <button
           type="button"
-          className={`absolute end-2 top-2 grid size-8 place-items-center rounded-lg ${listening ? 'bg-red-600 text-white' : 'border border-border bg-card'}`}
+          className={`absolute end-2 bottom-2 grid size-8 place-items-center rounded-lg ${listening ? 'bg-red-600 text-white' : 'border border-border bg-card'}`}
           aria-label={listening ? ar.examDictationStop : ar.examDictation}
           aria-pressed={listening}
           onClick={toggle}
@@ -1056,13 +1055,30 @@ function HeaderPanel({
       </div>
       <label className="field">
         <span className="text-xs">{ar.examNote}</span>
-        <textarea
-          className="control min-h-16 py-2 text-sm"
-          maxLength={600}
-          value={h.note}
-          onChange={e => setHeader({note: e.target.value})}
-        />
+        <RichEditor label={ar.examNote} className="min-h-14" value={h.note} onChange={note => setHeader({note})} />
       </label>
+      <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={ar.richText.noteAlign}>
+        <span className="text-xs">{ar.richText.noteAlign}</span>
+        {(
+          [
+            ['right', ar.richText.alignRight, AlignRight],
+            ['center', ar.richText.alignCenter, AlignCenter],
+            ['left', ar.richText.alignLeft, AlignLeft],
+          ] as const
+        ).map(([value, name, Icon]) => (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={(h.noteAlign ?? 'right') === value}
+            className={`flex min-h-9 items-center gap-1 rounded-lg border px-3 text-sm ${(h.noteAlign ?? 'right') === value ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-card'}`}
+            onClick={() => setHeader({noteAlign: value})}
+          >
+            <Icon className="size-4" />
+            {name}
+          </button>
+        ))}
+      </div>
       <label className="field">
         <span className="text-xs">{ar.examClosing}</span>
         <input

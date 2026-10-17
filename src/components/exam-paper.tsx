@@ -1,6 +1,7 @@
-import type {CSSProperties, ReactNode} from 'react';
+import {richHtml} from '@/lib/rich-text';
+import type {CSSProperties} from 'react';
 import {
-  blankParts,
+  blankMarks,
   branchLabel,
   examNumber,
   paperDigits,
@@ -33,24 +34,17 @@ function Lines({count, style}: {count: number; style: ExamStyle}) {
   );
 }
 
+// The blank of a fill-in question, drawn where the teacher typed «...» or «___».
+const blankLine = '<span style="display:inline-block;min-width:7em;border-bottom:1px solid #333">&nbsp;</span>';
 function Body({n}: {n: ExamNode}) {
   const textStyle: CSSProperties = {whiteSpace: 'pre-wrap', flex: 1};
-  let text: ReactNode = n.text;
-  if (n.kind === 'blank')
-    text = blankParts(n.text).flatMap((part, i) =>
-      i === 0
-        ? [part]
-        : [
-            <span key={i} style={{display: 'inline-block', minWidth: '7em', borderBottom: '1px solid #333'}}>
-              &nbsp;
-            </span>,
-            part,
-          ]
-    );
+  // Formatted text is cleaned in richHtml (only bold, italic, underline, colour and size survive).
+  let html = richHtml(n.text);
+  if (n.kind === 'blank') html = html.replace(blankMarks, blankLine);
   return (
     <>
       <span style={textStyle}>
-        {text}
+        <span dangerouslySetInnerHTML={{__html: html}} />
         {n.kind === 'truefalse' && (
           <span style={{whiteSpace: 'nowrap'}}>&nbsp;&nbsp;(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</span>
         )}
@@ -190,15 +184,25 @@ export function ExamPaper({doc, id, digits = 'arab'}: {doc: ExamDocument; id?: s
             className="exam-cut"
             style={{
               display: 'flex',
+              flexWrap: (h.noteAlign ?? 'right') === 'right' ? 'nowrap' : 'wrap',
               justifyContent: 'space-between',
               gap: 12,
               marginTop: 10,
               fontSize: s.fontSize * 0.92,
             }}
           >
-            <span style={{whiteSpace: 'pre-line'}}>{h.note}</span>
+            <span
+              style={{
+                whiteSpace: 'pre-line',
+                // Centred or left: the note takes its own line, aligned as chosen.
+                ...((h.noteAlign ?? 'right') !== 'right' && {flexBasis: '100%', textAlign: h.noteAlign}),
+              }}
+              dangerouslySetInnerHTML={{__html: richHtml(h.note)}}
+            />
             {s.showTotal && total > 0 && (
-              <b>{s.language === 'en' ? `Total: ${total} marks` : `الدرجة الكلية: ${examNumber(total, s)}`}</b>
+              <b style={{marginInlineStart: 'auto'}}>
+                {s.language === 'en' ? `Total: ${total} marks` : `الدرجة الكلية: ${examNumber(total, s)}`}
+              </b>
             )}
           </div>
         )}

@@ -80,7 +80,7 @@ test('teacher designs an exam: header, questions, branches, points, ready types,
   await expect(paper).toContainText('س١:');
   await expect(page.getByText('محفوظ', {exact: true})).toBeVisible({timeout: 8000});
   const download = page.waitForEvent('download');
-  await page.getByRole('button', {name: 'PDF'}).click();
+  await page.getByRole('button', {name: 'طباعة / PDF'}).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('امتحان الرياضيات النهائي.pdf');
   const bytes = await readFile((await file.path())!);
@@ -158,4 +158,35 @@ test('the closing line of the exam paper sits at the bottom of the page', async 
     e = (await end.boundingBox())!;
   // Within the bottom padding of the page (the paper may be scaled down on phones).
   expect((p.y + p.height - (e.y + e.height)) / p.height).toBeLessThan(0.12);
+});
+test('text can be bold, coloured and sized, on the whole text or a selected word, and the note can be centred', async ({
+  page,
+}) => {
+  await page.getByRole('button', {name: 'امتحان جديد'}).click();
+  const q1 = page.getByRole('article', {name: 'السؤال الأول'});
+  const box = q1.getByRole('textbox', {name: 'نص: السؤال الأول'});
+  await box.fill('اقرأ النص الآتي ثم أجب');
+  // Nothing selected: the whole text.
+  await q1.getByRole('button', {name: 'عريض'}).first().click();
+  // One word selected: only that word turns red.
+  await box.evaluate(el => {
+    const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!;
+    const range = document.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, 4);
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+  });
+  await q1.getByRole('button', {name: 'لون النص #c00000'}).first().click();
+  const note = page.getByRole('textbox', {name: 'ملاحظة تحت الترويسة'});
+  await note.fill('ملاحظة: أجب عن ثلاثة فقط');
+  await page.getByRole('radio', {name: 'وسط'}).click();
+  await showPreview(page);
+  const paper = page.getByRole('region', {name: 'معاينة الورقة'}).locator('.exam-paper');
+  await expect(paper.locator('b').filter({hasText: 'اقرأ النص'})).toBeVisible();
+  const red = paper.locator('span[style*="color"]').filter({hasText: 'اقرأ'}).first();
+  await expect(red).toBeVisible();
+  expect(await red.textContent()).toBe('اقرأ');
+  await expect(paper.getByText('ملاحظة: أجب عن ثلاثة فقط')).toHaveCSS('text-align', 'center');
 });

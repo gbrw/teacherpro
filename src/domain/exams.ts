@@ -16,7 +16,8 @@ export const kindNames: Record<QuestionKind, string> = {
 const id = z.string().regex(/^[a-z0-9]{4,24}$/);
 const node = {
   id,
-  text: z.string().max(4000),
+  // Plain text, or formatted text cleaned by lib/rich-text (bold, italic, underline, colour, size).
+  text: z.string().max(12000),
   marks: z.number().min(0).max(1000).nullable(),
   kind: z.enum(questionKinds),
   lines: z.int().min(0).max(30),
@@ -80,7 +81,8 @@ export const examHeaderSchema = z
     right: z.string().max(400),
     center: z.string().max(400),
     left: z.string().max(400),
-    note: z.string().max(600),
+    note: z.string().max(3000),
+    noteAlign: z.enum(['right', 'center', 'left']).default('right'),
     closing: z.string().max(300),
     logo: z
       .string()
@@ -171,6 +173,7 @@ export function newExam(info: {school: string; className: string; subject: strin
       center: `امتحان نهاية الفصل الدراسي الأول\nللسنة الدراسية ${info.year}`,
       left: 'الوقت: ساعتان\nالتاريخ:     /     /',
       note: 'ملاحظة: أجب عن جميع الأسئلة',
+      noteAlign: 'right',
       closing: 'مع أطيب التمنيات بالتوفيق والنجاح',
       logo: '',
       logoPosition: 'left',
@@ -244,5 +247,6 @@ export const marksText = (m: number, style: ExamStyle) =>
 
 // Turns «...» or «___» in fill-in text into a long blank line.
 export const blankParts = (text: string) => text.split(/(?:\.{3,}|…+|_{3,})/);
+export const blankMarks = /(?:\.{3,}|…+|_{3,})/g;
 
 export const examNumber = numberIn;

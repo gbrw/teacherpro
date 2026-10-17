@@ -90,6 +90,7 @@ test('only the fields a report needs are shown', async ({page}) => {
   await expect(page.getByText('لا يوجد طالب بهذا الاسم في هذه السنة.')).toBeVisible();
 });
 test('Arabic A4 print hides controls and retains custom metadata and signatures', async ({page}, info) => {
+  test.skip(test.info().project.name === 'mobile', 'iPhone prints from the PDF share sheet; no separate print button.');
   await printOptions(page);
   // No free header or footer texts: the official heading and footer carry the details.
   await expect(page.getByLabel('ترويسة مخصصة')).toHaveCount(0);
@@ -122,6 +123,7 @@ test('real reports routes fail closed without configured services', async ({page
   }
 });
 test('on phones where the tap expired, printing asks for one more tap instead of failing silently', async ({page}) => {
+  test.skip(test.info().project.name === 'mobile', 'iPhone prints from the PDF share sheet; no separate print button.');
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'userActivation', {configurable: true, get: () => ({isActive: false})});
     window.print = () => {
@@ -139,7 +141,7 @@ test('PDF download builds a real A4 file that works without the print dialog (in
   page,
 }) => {
   const download = page.waitForEvent('download', {timeout: 30000});
-  await page.getByRole('button', {name: 'تنزيل PDF', exact: true}).click();
+  await page.getByRole('button', {name: /^(تنزيل PDF|طباعة \/ PDF)$/}).click();
   // If preparing outlasted the tap, the page offers one more tap instead of failing.
   const ready = page.getByRole('button', {name: 'فتح / مشاركة الملف'});
   await Promise.race([download, ready.waitFor({timeout: 30000}).then(() => ready.click())]);
@@ -295,6 +297,7 @@ test('report sheet: cells and headings can be typed over, with no spreadsheet le
 test('the principal named in settings signs the reports, and the footer sits at the bottom of the page', async ({
   page,
 }) => {
+  test.skip(test.info().project.name === 'mobile', 'iPhone prints from the PDF share sheet; no separate print button.');
   await page.goto('/demo/settings');
   await page.getByLabel('اسم مدير المدرسة').fill('أ. علي حسين');
   await page.getByRole('button', {name: 'حفظ بيانات المدرسة'}).click();
@@ -318,16 +321,27 @@ test('the principal named in settings signs the reports, and the footer sits at 
 test('a short report fits one A4 page with its footer: the footer never spills onto a second page', async ({page}) => {
   const pages = async (p: string) => ((await readFile(p)).toString('latin1').match(/\/Type \/Page /g) ?? []).length;
   for (const [url, name] of [
-    ['/demo/reports', 'تنزيل PDF'],
-    ['/demo/grades', 'طباعة / PDF'],
-    ['/demo/attendance', 'طباعة / PDF'],
-  ]) {
+    ['/demo/reports', /^(تنزيل PDF|طباعة \/ PDF)$/],
+    ['/demo/grades', 'طباعة / PDF'] as const,
+    ['/demo/attendance', 'طباعة / PDF'] as const,
+  ] as [string, string | RegExp][]) {
     await page.goto(url);
     const download = page.waitForEvent('download');
     await page.getByRole('button', {name}).click();
     const file = (await (await download).path())!;
-    expect(await pages(file), url).toBe(1);
+    expect(await pages(file), String(url)).toBe(1);
     // A4: 595 × 842 points (portrait) or 842 × 595 (landscape).
     expect((await readFile(file)).toString('latin1')).toMatch(/MediaBox \[0 0 (595\.50 842\.25|842\.25 595\.50)\]/);
+  }
+});
+test('on iPhone every page has one «طباعة / PDF» button (the share sheet prints); computers also get «طباعة»', async ({
+  page,
+}) => {
+  const iphone = test.info().project.name === 'mobile';
+  await expect(page.getByRole('button', {name: iphone ? 'طباعة / PDF' : 'تنزيل PDF', exact: true})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'طباعة', exact: true})).toHaveCount(iphone ? 0 : 1);
+  for (const url of ['/demo/grades', '/demo/attendance']) {
+    await page.goto(url);
+    await expect(page.getByRole('button', {name: 'طباعة / PDF', exact: true})).toBeVisible();
   }
 });

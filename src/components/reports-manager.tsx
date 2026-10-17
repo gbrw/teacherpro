@@ -29,6 +29,7 @@ import {
   type ReportTemplates,
 } from '@/domain/report-layout';
 import {ReportCustomizer} from './report-customizer';
+import {useApple} from '@/lib/device';
 import {reportCsv, reportXlsx} from '@/lib/report-files';
 import {downloadFile} from '@/lib/student-files';
 import {ar} from '@/i18n/ar';
@@ -341,6 +342,7 @@ function ReportsWorkspace({
   initialTemplates?: ReportTemplates;
 }) {
   const [entitlements] = useState(initialEntitlements);
+  const apple = useApple();
   const [state] = useState(initial);
   const a = state.grades.roster.academic,
     ws = a.workspace;
@@ -886,16 +888,19 @@ function ReportsWorkspace({
           onClick={() => exportReport('pdf')}
         >
           <FileDown className="size-4" />
-          {busy ? ar.reportPdfBuilding : ar.reportPdf}
+          {busy ? ar.reportPdfBuilding : apple ? ar.quickExport.pdf : ar.reportPdf}
         </button>
-        <button
-          className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm disabled:opacity-50"
-          disabled={busy || !doc || (!demo && !entitlements?.features.export_pdf)}
-          onClick={() => exportReport('print')}
-        >
-          <Printer className="size-4" />
-          {ar.reportPrint}
-        </button>
+        {/* iPhone and iPad print from the PDF's share sheet; a separate print button is for computers. */}
+        {!apple && (
+          <button
+            className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm disabled:opacity-50"
+            disabled={busy || !doc || (!demo && !entitlements?.features.export_pdf)}
+            onClick={() => exportReport('print')}
+          >
+            <Printer className="size-4" />
+            {ar.reportPrint}
+          </button>
+        )}
         <button
           className="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm disabled:opacity-50"
           disabled={busy || !doc || (!demo && !entitlements?.features.export_excel)}

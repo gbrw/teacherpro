@@ -4,7 +4,14 @@ import {Plus, X} from 'lucide-react';
 import {ar} from '@/i18n/ar';
 import type {AcademicYear} from '@/domain/academic';
 import {parseScore, type GradeBook, type GradeColumn} from '@/domain/grades';
-import {applyDated, datedKey, isDatedColumn, type DatedSave, type DatedScore} from '@/domain/dated';
+import {
+  applyDated,
+  datedKey,
+  isDatedColumn,
+  type DatedOfflineCommand,
+  type DatedSave,
+  type DatedScore,
+} from '@/domain/dated';
 import {monthWeeks} from './attendance-sheet';
 import {ReportExport} from './report-export';
 import type {ReportDocument} from '@/domain/reports';
@@ -63,6 +70,7 @@ export function DatedSheet({
   meta,
   filename,
   onTermAverages,
+  local,
 }: {
   mode: 'daily' | 'monthly';
   book: GradeBook;
@@ -77,24 +85,39 @@ export function DatedSheet({
   meta: [string, string][];
   filename: string;
   onTermAverages: (items: TermAverage[]) => Promise<unknown>;
+  // The offline page: grades come from the device copy and are saved there first.
+  local?: {scores: DatedScore[]; save: (cmd: DatedOfflineCommand) => Promise<void>};
 }) {
-  const [scores, setScores] = useState<DatedScore[] | null>(() => (demo ? (demoScores.get(book.id) ?? []) : null));
+  const [scores, setScores] = useState<DatedScore[] | null>(() =>
+    local ? local.scores : demo ? (demoScores.get(book.id) ?? []) : null
+  );
+  const [notice, setNotice] = useState('');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const loaded = useRef('');
   useEffect(() => {
-    if (demo || loaded.current === book.id) return;
+    if (demo || local || loaded.current === book.id) return;
     loaded.current = book.id;
     let alive = true;
-    fetch(`/api/grades/dated?workspace=${workspaceId}&book=${book.id}`, {cache: 'no-store'})
-      .then(r => (r.ok ? r.json() : Promise.reject(new Error())))
-      .then(d => alive && setScores(d.scores))
-      .catch(() => alive && (setScores([]), setError(ar.servicesUnavailable)));
+    // Without internet the grades come from the copy saved on this device.
+    const fromDevice = async () => {
+      const live = await import('@/offline/live-sync');
+      const saved = await live.deviceDated(workspaceId).catch(() => undefined);
+      if (!alive) return;
+      setScores(saved ?? []);
+      if (!saved) setError(navigator.onLine ? ar.servicesUnavailable : t.needsInternet);
+    };
+    if (!navigator.onLine) void fromDevice();
+    else
+      fetch(`/api/grades/dated?workspace=${workspaceId}&book=${book.id}`, {cache: 'no-store'})
+        .then(r => (r.ok ? r.json() : Promise.reject(new Error())))
+        .then(d => alive && setScores(d.scores))
+        .catch(() => void fromDevice());
     return () => {
       alive = false;
     };
-  }, [book.id, demo, workspaceId]);
+  }, [book.id, demo, local, workspaceId]);
 
   const types = columns.filter(c => isDatedColumn(c) && c.kind !== 'monthly' && c.enabled);
   const monthly = columns.find(c => c.kind === 'monthly' && c.enabled);
@@ -147,10 +170,10 @@ export function DatedSheet({
   // The monthly sheet needs one monthly column; it is added the first time the sheet opens.
   const creating = useRef(false);
   useEffect(() => {
-    if (mode !== 'monthly' || monthly || !editable || creating.current) return;
+    if (mode !== 'monthly' || monthly || !editable || local || creating.current) return;
     creating.current = true;
     void onColumn({action: 'column.create', bookId: book.id, name: t.monthlyColumn, kind: 'monthly', maxScore: scale});
-  }, [mode, monthly, editable, book.id, scale, onColumn]);
+  }, [mode, monthly, editable, local, book.id, scale, onColumn]);
 
   const valueOf = (eid: string, d: string) => {
     if (!column) return '';
@@ -180,18 +203,48 @@ export function DatedSheet({
       setError('');
       try {
         let next: DatedScore[];
-        if (demo) {
+        const queued = (): DatedOfflineCommand => ({
+          action: 'dated.save',
+          operationId: crypto.randomUUID(),
+          workspaceId,
+          workspaceVersion: 0,
+          bookId: book.id,
+          cells,
+        });
+        if (local) {
+          next = applyDated(scores ?? [], cells);
+          await local.save(queued());
+        } else if (demo) {
           next = applyDated(scores ?? [], cells);
           demoScores.set(book.id, next);
         } else {
-          const r = await fetch('/api/grades/dated', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({workspaceId, bookId: book.id, cells}),
-          });
-          const data = await r.json();
-          if (!r.ok) throw new Error(data.error?.code ?? '');
-          next = data.scores;
+          const live = await import('@/offline/live-sync');
+          // No internet, or changes already waiting: kept on this device and sent later, in order.
+          const offline = async () => {
+            await live.queueOffline(workspaceId, queued());
+            setNotice(ar.gradesSavedOnDevice);
+            return applyDated(scores ?? [], cells);
+          };
+          if (!navigator.onLine || (await live.pendingFor(workspaceId).catch(() => 0))) next = await offline();
+          else {
+            let r: Response;
+            try {
+              r = await fetch('/api/grades/dated', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({workspaceId, bookId: book.id, cells}),
+              });
+            } catch (e) {
+              if (!live.isNetworkFailure(e)) throw e;
+              r = undefined as unknown as Response;
+            }
+            if (!r) next = await offline();
+            else {
+              const data = await r.json();
+              if (!r.ok) throw new Error(data.error?.code ?? '');
+              next = data.scores;
+            }
+          }
         }
         setScores(next);
         setDrafts(d => Object.fromEntries(Object.entries(d).filter(([k, v]) => captured[k] !== v)));
@@ -211,7 +264,7 @@ export function DatedSheet({
     }, 800);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drafts, saving, demo, scores, book.id, columns, workspaceId]);
+  }, [drafts, saving, demo, local, scores, book.id, columns, workspaceId]);
 
   async function addType() {
     const typed = window.prompt(t.newColumnName, t.newColumnDefault)?.trim();
@@ -360,6 +413,11 @@ export function DatedSheet({
       {error && (
         <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
           {error}
+        </p>
+      )}
+      {notice && !error && (
+        <p role="status" className="rounded-xl bg-sky-500/10 p-3 text-sm text-sky-800 dark:text-sky-200">
+          {notice}
         </p>
       )}
       {!column ? (

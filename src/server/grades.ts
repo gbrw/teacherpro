@@ -31,6 +31,16 @@ export const listDated = (actor: string, workspaceId: string, bookId: string) =>
     );
     return rows;
   });
+// Every dated grade of a school, for the copy kept on the device (the offline page).
+export const listWorkspaceDated = (actor: string, workspaceId: string) =>
+  transaction(actor, async c => {
+    const {rows} = await c.query<DatedScore>(
+      `SELECT column_id AS "columnId", enrollment_id AS "enrollmentId", day::text AS day, score::float AS score
+       FROM dated_scores WHERE workspace_id=$1 ORDER BY day`,
+      [workspaceId]
+    );
+    return rows;
+  });
 export const saveDated = (actor: string, cmd: DatedSave) =>
   transaction(actor, async c => {
     await c.query('SELECT private.dated_save($1::jsonb)', [JSON.stringify(cmd)]);

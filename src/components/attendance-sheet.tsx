@@ -245,17 +245,16 @@ export function AttendanceSheet({
                 signature: '',
                 orientation: 'landscape' as const,
               };
+              const build = () =>
+                buildReport(
+                  {grades: {roster: s.roster, books: [], columns: [], cells: []}, attendance: s},
+                  {...options, layout: officialLayoutFor('attendance')},
+                  new Date().toISOString()
+                );
+              // Without internet the sheet is printed from what this page holds.
               return demo
-                ? {
-                    kind: 'local' as const,
-                    build: () =>
-                      buildReport(
-                        {grades: {roster: s.roster, books: [], columns: [], cells: []}, attendance: s},
-                        {...options, layout: officialLayoutFor('attendance')},
-                        new Date().toISOString()
-                      ),
-                  }
-                : {kind: 'server' as const, workspaceId: ac.workspace.id, options};
+                ? {kind: 'local' as const, build}
+                : {kind: 'server' as const, workspaceId: ac.workspace.id, options, fallback: build};
             })()}
           />
         )}

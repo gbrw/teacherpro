@@ -10,7 +10,14 @@ const result = await build({
   bundle: true,
   write: false,
   minify: true,
-  format: 'iife',
+  // ES modules split into parts: the page starts with what it shows; Excel, PDF and other heavy parts load when
+  // used. Every part is still cached by the service worker for use without internet.
+  format: 'esm',
+  splitting: true,
+  outdir: 'public/offline-assets',
+  entryNames: 'app-[hash]',
+  chunkNames: 'part-[hash]',
+  metafile: true,
   platform: 'browser',
   target: ['es2022'],
   define: {'process.env.NODE_ENV': '"production"'},
@@ -21,15 +28,23 @@ const result = await build({
       name: 'next-navigation',
       setup(b) {
         b.onResolve({filter: /^next\/navigation$/}, () => ({path: resolve('src/offline/next-navigation.ts')}));
+        b.onResolve({filter: /^next\/link$/}, () => ({path: resolve('src/offline/next-link.tsx')}));
       },
     },
   ],
   logLevel: 'error',
 });
-const js = result.outputFiles[0].contents,
-  hash = createHash('sha256').update(js).digest('hex').slice(0, 12),
-  jsPath = `/offline-assets/app-${hash}.js`;
-await writeFile(`public${jsPath}`, js);
+const scripts = [];
+let jsPath = '';
+const js = createHash('sha256');
+for (const file of result.outputFiles) {
+  await writeFile(file.path, file.contents);
+  const path = '/offline-assets/' + file.path.split(/[\\/]/).pop();
+  scripts.push(path);
+  if (/[\\/]app-[^\\/]+\.js$/.test(file.path)) jsPath = path;
+  js.update(file.contents);
+}
+if (!jsPath) throw new Error('Offline entry not built');
 // The platform's font, in the weights the sheets use.
 const fonts = [];
 for (const script of ['arabic', 'latin'])
@@ -57,18 +72,18 @@ const css = fontCss + compiled.css,
   cssHash = createHash('sha256').update(css).digest('hex').slice(0, 12),
   cssPath = `/offline-assets/style-${cssHash}.css`;
 await writeFile(`public${cssPath}`, css);
-const shell = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#2563eb"><title>مسار · العمل دون إنترنت</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/icon-192.png"><link rel="stylesheet" href="${cssPath}"></head><body><div id="app">جارٍ فتح مساحة العمل المحلية…</div><script src="${jsPath}" defer></script></body></html>`;
+const shell = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#2563eb"><title>مسار · العمل دون إنترنت</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/icon-192.png"><link rel="stylesheet" href="${cssPath}"></head><body><div id="app">جارٍ فتح مساحة العمل المحلية…</div><script type="module" src="${jsPath}"></script></body></html>`;
 await writeFile('public/offline-shell.html', shell);
 const resources = [
   '/offline-shell.html',
-  jsPath,
+  ...scripts,
   cssPath,
   ...fonts.map(f => `/offline-assets/${f.name}`),
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
 ];
-const version = createHash('sha256').update(shell).update(css).update(js).digest('hex').slice(0, 16);
+const version = createHash('sha256').update(shell).update(css).update(js.digest('hex')).digest('hex').slice(0, 16);
 await writeFile(
   'public/sw.js',
   `const CACHE='teacherpro-shell-${version}';const ASSETS=${JSON.stringify(resources)};self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('teacherpro-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('message',e=>{if(e.data==='ACTIVATE')self.skipWaiting()});self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin)return;if(ASSETS.includes(u.pathname)&&!u.search){e.respondWith(caches.open(CACHE).then(async c=>(await c.match(u.pathname))||fetch(e.request)));return;}if(e.request.mode==='navigate')e.respondWith(fetch(e.request).catch(()=>caches.open(CACHE).then(c=>c.match('/offline-shell.html'))));});`

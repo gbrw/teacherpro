@@ -19,6 +19,13 @@ export const datedSaveSchema = z
   })
   .strict();
 export type DatedSave = z.infer<typeof datedSaveSchema>;
+// A dated save waiting on the device (no internet): sent to /api/grades/dated as a DatedSave when back online.
+export const datedOfflineSchema = datedSaveSchema.extend({
+  action: z.literal('dated.save'),
+  operationId: z.uuid(),
+  workspaceVersion: z.number().int().nonnegative(),
+});
+export type DatedOfflineCommand = z.infer<typeof datedOfflineSchema>;
 // Applies a save to a local list (the demo, and the screen right after a save).
 export function applyDated(list: DatedScore[], cells: DatedSave['cells']) {
   const next = new Map(list.map(r => [datedKey(r.enrollmentId, r.columnId, r.day), r]));

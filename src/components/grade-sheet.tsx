@@ -3,6 +3,7 @@ import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore}
 import {useSearchParams} from 'next/navigation';
 import {ClipboardList} from 'lucide-react';
 import {DatedSheet} from './dated-sheet';
+import type {DatedOfflineCommand, DatedScore} from '@/domain/dated';
 import {ReportExport} from './report-export';
 import {buildReport} from '@/domain/reports';
 import {officialLayoutFor} from '@/domain/report-layout';
@@ -68,10 +69,12 @@ export function GradeSheet({
   initial,
   demo = false,
   saveLocal,
+  dated,
 }: {
   initial: GradeSnapshot;
   demo?: boolean;
-  saveLocal?: (cmd: GradeCommand) => Promise<void>;
+  saveLocal?: (cmd: GradeCommand | DatedOfflineCommand) => Promise<void>;
+  dated?: DatedScore[];
 }) {
   const params = useSearchParams();
   const [s, setS] = useState(initial);
@@ -153,7 +156,10 @@ export function GradeSheet({
     const {applyDemoGrades} = await import('@/demo/grade-reducer');
     if (saveLocal) {
       // On the offline page only grades are saved; adding books or columns needs the platform online.
-      if (cmd.action !== 'grades.save') throw new AcademicError('NEEDS_INTERNET');
+      if (cmd.action !== 'grades.save') {
+        if (demo) return applyDemoGrades(snap, cmd);
+        throw new AcademicError('NEEDS_INTERNET');
+      }
       const next = applyDemoGrades(snap, cmd);
       await saveLocal(cmd);
       return next;
@@ -399,17 +405,16 @@ export function GradeSheet({
                 signature: '',
                 orientation: 'landscape' as const,
               };
+              const build = () =>
+                buildReport(
+                  {grades: s, attendance: {roster: s.roster, sessions: [], records: []}},
+                  {...options, layout: officialLayoutFor('grades')},
+                  new Date().toISOString()
+                );
+              // Without internet the sheet is printed from what this page holds.
               return demo
-                ? {
-                    kind: 'local' as const,
-                    build: () =>
-                      buildReport(
-                        {grades: s, attendance: {roster: s.roster, sessions: [], records: []}},
-                        {...options, layout: officialLayoutFor('grades')},
-                        new Date().toISOString()
-                      ),
-                  }
-                : {kind: 'server' as const, workspaceId: ws.id, options};
+                ? {kind: 'local' as const, build}
+                : {kind: 'server' as const, workspaceId: ws.id, options, fallback: build};
             })()}
           />
         )}
@@ -549,6 +554,7 @@ export function GradeSheet({
                 ]}
                 filename={`درجات ${cls?.name ?? ''} ${ac.subjects.find(x => x.id === subjectId)?.name ?? ''}`.trim()}
                 onTermAverages={syncTerms}
+                local={saveLocal && !demo ? {scores: dated ?? [], save: saveLocal} : undefined}
               />
             )
           ) : (

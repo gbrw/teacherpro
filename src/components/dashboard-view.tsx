@@ -213,11 +213,16 @@ export async function DashboardView({
                       </p>
                     </div>
                     <div className="flex gap-2">
-                      <Link href={href('/grades', {class: c.id})} className="btn-secondary min-h-10! px-3! text-xs!">
+                      <Link
+                        href={href('/grades', {class: c.id})}
+                        prefetch={false}
+                        className="btn-secondary min-h-10! px-3! text-xs!"
+                      >
                         {ar.grades}
                       </Link>
                       <Link
                         href={href('/attendance', {class: c.id})}
+                        prefetch={false}
                         className="btn-secondary min-h-10! px-3! text-xs!"
                       >
                         {ar.attendance}
@@ -251,14 +256,18 @@ export async function DashboardView({
               [ar.savedExams, data.examCount, FilePen, 'text-violet-600 dark:text-violet-400', ar.examsHint],
             ] as const
           ).map(([label, value, Icon, tone, hint]) => (
-            <div key={label} className="panel p-4">
-              <Icon className={`size-5 ${tone}`} />
-              <dd className="mt-2 text-2xl font-bold">{typeof value === 'number' ? num.format(value) : value}</dd>
-              <dt className="text-sm">{label}</dt>
+            <div key={label} className="panel flex flex-col p-4">
+              <dt className="order-2 text-sm">{label}</dt>
+              <dd className="order-1">
+                <Icon className={`size-5 ${tone}`} aria-hidden="true" />
+                <span className="mt-2 block text-2xl font-bold">
+                  {typeof value === 'number' ? num.format(value) : value}
+                </span>
+              </dd>
               {hint && (
-                <p className="mt-1 text-xs text-muted-foreground">
+                <dd className="order-3 mt-1 text-xs text-muted-foreground">
                   <bdi>{hint}</bdi>
-                </p>
+                </dd>
               )}
             </div>
           ))}

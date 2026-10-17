@@ -1,6 +1,6 @@
 'use client';
 import type {ReportSnapshot} from '@/domain/reports';
-import {cacheSnapshot, drain, enqueue, localStore, markTransportFailure} from './store';
+import {cacheSnapshot, drain, enqueue, localStore, markTransportFailure, sendTarget} from './store';
 import {refreshOfflineCopies} from './auto-save';
 
 // The main screens keep working without internet: an edit that cannot reach the server is saved on this device
@@ -14,6 +14,10 @@ export const isNetworkFailure = (e: unknown) => !navigator.onLine || e instanceo
 
 async function liveCopy(workspaceId: string) {
   return (await localStore.snapshots.where('workspaceId').equals(workspaceId).toArray()).find(c => c.mode === 'live');
+}
+// The daily and monthly grades in the device copy (the copy includes waiting changes).
+export async function deviceDated(workspaceId: string) {
+  return (await liveCopy(workspaceId))?.state.dated;
 }
 export async function pendingFor(workspaceId: string) {
   const copy = await liveCopy(workspaceId);
@@ -52,11 +56,12 @@ export async function flushPending() {
         const before = await localStore.queue.where('partition').equals(copy.id).count();
         if (!before) break;
         await drain(copy.id, async q => {
-          const r = await fetch(q.entity === 'grades' ? '/api/grades' : '/api/attendance', {
+          const target = sendTarget(q);
+          const r = await fetch(target.url, {
             method: 'POST',
             credentials: 'same-origin',
             headers: {'Content-Type': 'application/json', 'X-TeacherPro-Actor': copy.actor},
-            body: JSON.stringify(q.payload),
+            body: JSON.stringify(target.body),
           });
           const body = await r.json().catch(() => ({}));
           return {ok: r.ok, status: r.status, code: body.error?.code};

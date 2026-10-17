@@ -230,3 +230,30 @@ it('removes a revoked workspace without deleting another allowed partition', asy
   expect(await db.queue.count()).toBe(0);
   expect(await db.snapshots.get(other.id)).toEqual(other);
 });
+it('daily and monthly grades wait on the device and are sent as a plain dated save', async () => {
+  await cacheSnapshot(cached, db);
+  const g = cached.state.grades,
+    book = g.books[0],
+    enrollment = g.roster.enrollments.find(e => e.yearId === book.yearId && e.classId === book.classId)!,
+    column = g.columns.find(c => c.bookId === book.id)!;
+  const cmd = {
+    action: 'dated.save',
+    operationId: crypto.randomUUID(),
+    workspaceId: cached.workspaceId,
+    workspaceVersion: 0,
+    bookId: book.id,
+    cells: [{enrollmentId: enrollment.id, columnId: column.id, day: '2026-10-12', score: 9}],
+  };
+  expect(parseOfflineCommand(cmd).action).toBe('dated.save');
+  expect(() => parseOfflineCommand({...cmd, cells: []})).toThrow('OFFLINE_ACTION_DENIED');
+  await enqueue(cached.id, cmd, db);
+  const copy = await db.snapshots.get(cached.id);
+  expect(copy!.state.dated).toEqual([{enrollmentId: enrollment.id, columnId: column.id, day: '2026-10-12', score: 9}]);
+  const [q] = await db.queue.toArray();
+  expect(q.entity).toBe('dated');
+  const {sendTarget} = await import('@/offline/store');
+  expect(sendTarget(q)).toEqual({
+    url: '/api/grades/dated',
+    body: {workspaceId: cached.workspaceId, bookId: book.id, cells: cmd.cells},
+  });
+});

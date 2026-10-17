@@ -52,6 +52,7 @@ import {
 import {ExamPaper} from './exam-paper';
 import {useDigits} from './digits-provider';
 import {ar} from '@/i18n/ar';
+import {draftsFor, dropDraft, findDraft, isOffline, keepDraft, uploadDrafts} from '@/lib/exam-drafts';
 
 type Defaults = {school: string; year: string; classes: string[]; subjects: string[]};
 type Props = {workspaceId: string; demo?: boolean; enabled: boolean; initialExams: ExamSummary[]; defaults: Defaults};
@@ -99,6 +100,30 @@ const errorText = (code: string) =>
 
 export function ExamDesigner({workspaceId, demo = false, enabled, initialExams, defaults}: Props) {
   const [exams, setExams] = useState<ExamSummary[]>(initialExams);
+  // Exams written without internet, kept on this device until they are uploaded.
+  const [drafts, setDrafts] = useState<string[]>([]);
+  useEffect(() => {
+    if (demo) return;
+    const refresh = async () => {
+      if (navigator.onLine && draftsFor(workspaceId).length) {
+        const uploaded = await uploadDrafts(workspaceId, api, ar.examDeviceCopy);
+        if (uploaded) {
+          const r = await fetch(`/api/exams?workspace=${workspaceId}`, {cache: 'no-store'}).catch(() => null);
+          const list = r?.ok ? ((await r.json()).exams as ExamSummary[] | undefined) : undefined;
+          if (list) setExams(list);
+        }
+      }
+      const local = draftsFor(workspaceId);
+      setDrafts(local.map(d => d.id));
+      setExams(list => [
+        ...local.map(d => ({id: d.id, title: d.title, version: d.version, updatedAt: d.updatedAt})),
+        ...list.filter(e => !local.some(d => d.id === e.id)),
+      ]);
+    };
+    void refresh();
+    window.addEventListener('online', refresh);
+    return () => window.removeEventListener('online', refresh);
+  }, [demo, workspaceId]);
   const [open, setOpen] = useState<ExamRecord | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -142,6 +167,20 @@ export function ExamDesigner({workspaceId, demo = false, enabled, initialExams, 
       const r = await api({action: 'create', workspaceId, title, document});
       setOpen({id: r.id, title, document, version: r.version, updatedAt: r.updatedAt});
     } catch (e) {
+      if (isOffline(e)) {
+        // No internet: the new exam is written on this device and uploaded later.
+        const record: ExamRecord = {
+          id: crypto.randomUUID(),
+          title,
+          document,
+          version: 1,
+          updatedAt: new Date().toISOString(),
+        };
+        keepDraft({...record, workspaceId, baseVersion: null});
+        setDrafts(list => [record.id, ...list]);
+        setOpen(record);
+        return;
+      }
       setError(errorText(e instanceof Error ? e.message : ''));
     } finally {
       setBusy(false);
@@ -155,6 +194,11 @@ export function ExamDesigner({workspaceId, demo = false, enabled, initialExams, 
         const record = readDemo().find(r => r.id === id);
         if (!record) throw new Error('NOT_FOUND');
         setOpen(record);
+        return;
+      }
+      const draft = findDraft(workspaceId, id);
+      if (draft) {
+        setOpen(draft);
         return;
       }
       const r = await fetch(`/api/exams?workspace=${workspaceId}&id=${id}`, {cache: 'no-store'});
@@ -180,7 +224,11 @@ export function ExamDesigner({workspaceId, demo = false, enabled, initialExams, 
     setError('');
     try {
       if (demo) writeDemo(readDemo().filter(r => r.id !== e.id));
-      else await api({action: 'delete', workspaceId, examId: e.id, version: e.version});
+      else if (findDraft(workspaceId, e.id)?.baseVersion === null) dropDraft(e.id);
+      else {
+        await api({action: 'delete', workspaceId, examId: e.id, version: e.version});
+        dropDraft(e.id);
+      }
       setExams(list => list.filter(x => x.id !== e.id));
     } catch (err) {
       setError(errorText(err instanceof Error ? err.message : ''));
@@ -196,6 +244,7 @@ export function ExamDesigner({workspaceId, demo = false, enabled, initialExams, 
         defaults={defaults}
         onClose={summary => {
           setExams(list => [summary, ...list.filter(x => x.id !== summary.id)]);
+          if (!demo) setDrafts(draftsFor(workspaceId).map(d => d.id));
           setOpen(null);
         }}
       />
@@ -240,6 +289,11 @@ export function ExamDesigner({workspaceId, demo = false, enabled, initialExams, 
                 <p className="mt-1 text-xs text-muted-foreground">
                   {ar.examUpdated} {day(e.updatedAt)}
                 </p>
+                {drafts.includes(e.id) && (
+                  <p className="mt-2 inline-block rounded-full bg-amber-500/10 px-2 py-0.5 text-xs text-amber-800 dark:text-amber-200">
+                    {ar.examOnDevice}
+                  </p>
+                )}
               </button>
               <div className="mt-auto flex flex-wrap gap-2">
                 <button type="button" className={btn} onClick={() => load(e.id)} disabled={busy}>
@@ -316,6 +370,7 @@ function ExamEditor({
   const [past, setPast] = useState<ExamDocument[]>([]);
   const [future, setFuture] = useState<ExamDocument[]>([]);
   const [status, setStatus] = useState<'saved' | 'pending' | 'saving' | 'error'>('saved');
+  const [onDevice, setOnDevice] = useState(() => !demo && !!findDraft(workspaceId, record.id));
   const [error, setError] = useState('');
   const [view, setView] = useState<'edit' | 'preview'>('edit');
   const [exporting, setExporting] = useState(false);
@@ -364,9 +419,31 @@ function ExamEditor({
           );
           setUpdatedAt(now);
         } else {
-          const r = await api({action: 'update', workspaceId, examId: record.id, version, title: name, document: doc});
-          setVersion(r.version);
-          setUpdatedAt(r.updatedAt);
+          const draft = findDraft(workspaceId, record.id);
+          const keep = () => {
+            const now = new Date().toISOString();
+            keepDraft({
+              id: record.id,
+              workspaceId,
+              title: name,
+              document: doc,
+              version,
+              updatedAt: now,
+              baseVersion: draft ? draft.baseVersion : version,
+            });
+            setUpdatedAt(now);
+            setOnDevice(true);
+          };
+          if (draft || !navigator.onLine) keep();
+          else
+            try {
+              const r = await api({action: 'update', workspaceId, examId: record.id, version, title: name, document: doc});
+              setVersion(r.version);
+              setUpdatedAt(r.updatedAt);
+            } catch (e) {
+              if (!isOffline(e)) throw e;
+              keep();
+            }
         }
         saved.current = {doc, title: name};
         setStatus('saved');
@@ -495,7 +572,7 @@ function ExamEditor({
           role="status"
           className={`rounded-full px-3 py-1 text-xs ${status === 'error' ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-100' : status === 'saved' ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100' : 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100'}`}
         >
-          {status === 'saved' ? ar.examSaved : status === 'error' ? ar.examNotSaved : ar.examSaving}
+          {status === 'saved' ? (onDevice ? ar.examSavedOnDevice : ar.examSaved) : status === 'error' ? ar.examNotSaved : ar.examSaving}
         </span>
         <button type="button" className={iconBtn} aria-label={ar.examUndo} disabled={!past.length} onClick={undo}>
           <Undo2 className="size-4" />

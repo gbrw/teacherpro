@@ -4,11 +4,13 @@ import {attendanceCommandSchema, type AttendanceCommand} from '@/domain/attendan
 import type {ReportSnapshot} from '@/domain/reports';
 import {applyDemoGrades} from '@/demo/grade-reducer';
 import {applyDemoAttendance} from '@/demo/attendance-reducer';
+import {applyDated, datedOfflineSchema, type DatedOfflineCommand} from '@/domain/dated';
 import {ar} from '@/i18n/ar';
 export type SaveCommand =
   | Extract<GradeCommand, {action: 'grades.save'}>
   | Extract<AttendanceCommand, {action: 'attendance.save'}>
-  | (Extract<AttendanceCommand, {action: 'session.create'}> & {sessionId: string});
+  | (Extract<AttendanceCommand, {action: 'session.create'}> & {sessionId: string})
+  | DatedOfflineCommand;
 export type Cached = {
   id: string;
   actor: string;
@@ -21,7 +23,7 @@ export type Pending = {
   sequence?: number;
   partition: string;
   operationId: string;
-  entity: 'grades' | 'attendance';
+  entity: 'grades' | 'attendance' | 'dated';
   entityId: string;
   action: string;
   payload: SaveCommand;
@@ -48,6 +50,11 @@ export class OfflineStore extends Dexie {
 export const localStore = new OfflineStore();
 export const partition = (actor: string, mode: string, workspace: string) => `${actor}:${mode}:${workspace}`;
 export function parseOfflineCommand(value: unknown): SaveCommand {
+  if ((value as {action?: unknown} | null)?.action === 'dated.save') {
+    const d = datedOfflineSchema.safeParse(value);
+    if (d.success) return d.data;
+    throw new Error('OFFLINE_ACTION_DENIED');
+  }
   const g = gradeCommandSchema.safeParse(value);
   if (g.success && g.data.action === 'grades.save') return g.data;
   const a = attendanceCommandSchema.safeParse(value);
@@ -60,7 +67,9 @@ export function parseOfflineCommand(value: unknown): SaveCommand {
 export function project(state: ReportSnapshot, value: unknown): ReportSnapshot {
   const cmd = parseOfflineCommand(value),
     next = structuredClone(state);
-  if (cmd.action === 'grades.save') {
+  if (cmd.action === 'dated.save') {
+    next.dated = applyDated(next.dated ?? [], cmd.cells);
+  } else if (cmd.action === 'grades.save') {
     next.grades = applyDemoGrades(next.grades, cmd);
     next.attendance.roster = next.grades.roster;
   } else {
@@ -157,8 +166,8 @@ export async function enqueue(id: string, value: unknown, db = localStore) {
     await db.queue.add({
       partition: id,
       operationId: cmd.operationId,
-      entity: cmd.action === 'grades.save' ? 'grades' : 'attendance',
-      entityId: cmd.action === 'grades.save' ? cmd.bookId : cmd.sessionId,
+      entity: cmd.action === 'grades.save' ? 'grades' : cmd.action === 'dated.save' ? 'dated' : 'attendance',
+      entityId: cmd.action === 'grades.save' || cmd.action === 'dated.save' ? cmd.bookId : cmd.sessionId,
       action: cmd.action,
       payload: cmd,
       localTimestamp: new Date().toISOString(),
@@ -169,6 +178,15 @@ export async function enqueue(id: string, value: unknown, db = localStore) {
     });
     await db.snapshots.put({...cached, state});
   });
+}
+// Where a waiting change is sent, and what is sent (a dated save goes without its queue fields).
+export function sendTarget(q: Pending, demo = false): {url: string; body: unknown} {
+  if (demo) return {url: '/api/offline/demo', body: q.payload};
+  if (q.payload.action === 'dated.save') {
+    const {workspaceId, bookId, cells} = q.payload;
+    return {url: '/api/grades/dated', body: {workspaceId, bookId, cells}};
+  }
+  return {url: q.entity === 'grades' ? '/api/grades' : '/api/attendance', body: q.payload};
 }
 // The first operation is immutable until acknowledged. A lost response retries the same UUID and payload.
 export async function drain(
@@ -213,6 +231,15 @@ export function conflicts(pending: Pending[], remote: ReportSnapshot) {
     server: string | number | null;
   }>(q => {
     const cmd = q.payload;
+    if (cmd.action === 'dated.save')
+      return cmd.cells.map(c => ({
+        operationId: q.operationId,
+        label: `${c.day} · ${remote.grades.roster.students.find(st => st.id === remote.grades.roster.enrollments.find(e => e.id === c.enrollmentId)?.studentId)?.name ?? ''}`,
+        mine: c.score,
+        server:
+          remote.dated?.find(r => r.enrollmentId === c.enrollmentId && r.columnId === c.columnId && r.day === c.day)
+            ?.score ?? null,
+      }));
     const source =
       cmd.action === 'grades.save'
         ? remote.grades.books.find(b => b.id === cmd.bookId)

@@ -14,7 +14,7 @@ import {PrintDateField} from './print-date-field';
 
 type Source =
   // A report the server builds (with the saved template and the names from settings).
-  | {kind: 'server'; workspaceId: string; options: Omit<ReportOptions, 'layout'>}
+  | {kind: 'server'; workspaceId: string; options: Omit<ReportOptions, 'layout'>; fallback?: () => ReportDocument}
   // A document made on this page (the demo, the student name list).
   | {kind: 'local'; build: () => ReportDocument};
 // Print and «Excel» next to a sheet: the same official report as the reports page, without leaving the page.
@@ -39,11 +39,20 @@ export function ReportExport({
   const host = useRef<HTMLDivElement>(null);
   async function load(format: 'print' | 'xlsx'): Promise<ReportDocument | Blob> {
     if (source.kind === 'local') return {...source.build(), date: printDateText()};
-    const r = await fetch('/api/reports', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({workspaceId: source.workspaceId, format, options: source.options, savedLayout: true}),
-    });
+    // No internet: the report is made here from the page's own data (the copy saved on the device).
+    const offline = () => ({...source.fallback!(), date: printDateText()});
+    if (source.fallback && !navigator.onLine) return offline();
+    let r: Response;
+    try {
+      r = await fetch('/api/reports', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({workspaceId: source.workspaceId, format, options: source.options, savedLayout: true}),
+      });
+    } catch (e) {
+      if (source.fallback && e instanceof TypeError) return offline();
+      throw e;
+    }
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error?.code ?? '');
     return format === 'xlsx' ? r.blob() : {...((await r.json()).document as ReportDocument), date: printDateText()};
   }

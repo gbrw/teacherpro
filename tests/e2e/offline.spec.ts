@@ -126,3 +126,43 @@ test('explicit local cleanup removes stored students and pending edits', async (
   await expect(page.getByLabel('المدرسة المحفوظة')).toHaveValue('');
   await expect(page.getByRole('heading', {name: 'مسار · العمل دون إنترنت'})).toBeVisible();
 });
+test('without internet: the student list prints, statistics show, exams open, and a stale copy is flagged', async ({
+  page,
+  context,
+}) => {
+  await context.setOffline(true);
+  await page.getByRole('button', {name: 'الطلاب', exact: true}).click();
+  const list = page.getByRole('list', {name: 'قائمة الطلاب'});
+  await expect(list).toContainText('علي حسن');
+  if (test.info().project.name !== 'mobile') {
+    await page.evaluate(() => {
+      window.print = () => {
+        document.body.dataset.printed = document.querySelector('.print-root')?.textContent ?? '';
+        window.dispatchEvent(new Event('afterprint'));
+      };
+    });
+    await page.getByRole('button', {name: 'طباعة', exact: true}).click();
+    await expect(page.locator('body')).toHaveAttribute('data-printed', /علي حسن/);
+  }
+  await page.getByRole('button', {name: 'الإحصائيات', exact: true}).click();
+  await expect(page.getByRole('main').getByRole('heading', {level: 1})).toBeVisible();
+  await page.getByRole('button', {name: 'الامتحانات', exact: true}).click();
+  await expect(page.getByRole('button', {name: 'امتحان جديد'})).toBeVisible();
+  // A copy saved more than three days ago asks for a refresh while there is internet.
+  await page.evaluate(async () => {
+    const open = indexedDB.open('teacherpro-offline-v1');
+    await new Promise<void>(done => {
+      open.onsuccess = () => {
+        const tx = open.result.transaction('snapshots', 'readwrite');
+        const store = tx.objectStore('snapshots');
+        store.getAll().onsuccess = e => {
+          for (const row of (e.target as IDBRequest).result)
+            store.put({...row, savedAt: new Date(Date.now() - 5 * 86400000).toISOString()});
+        };
+        tx.oncomplete = () => done();
+      };
+    });
+  });
+  await page.reload();
+  await expect(page.getByText(/آخر حفظ على جهازك قبل 5 أيام/)).toBeVisible();
+});

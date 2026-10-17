@@ -6,6 +6,7 @@ import {readiness} from '@/server/config';
 import {apiError} from '@/server/http';
 import {listWorkspaces} from '@/server/workspaces';
 import {getReports} from '@/server/reports';
+import {listWorkspaceDated} from '@/server/grades';
 import {AcademicError} from '@/domain/academic';
 import {getEntitlements} from '@/server/billing';
 import {requireFeature} from '@/domain/billing';
@@ -36,7 +37,8 @@ export async function GET(request: Request) {
       {
         actor: u.id,
         spaces: eligible.map(s => ({id: s.id, name: s.name})),
-        ...(id ? {state: await getReports(u.id, id)} : {}),
+        // The school's data, with its daily and monthly grades, for the copy kept on the device.
+        ...(id ? {state: {...(await getReports(u.id, id)), dated: await listWorkspaceDated(u.id, id)}} : {}),
       },
       {headers: {'Cache-Control': 'no-store'}}
     );

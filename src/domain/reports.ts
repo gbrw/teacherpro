@@ -11,6 +11,7 @@ import {
   type SubjectResult,
 } from './grades';
 import {attendanceStats, type AttendanceSnapshot} from './attendance';
+import type {DatedScore} from './dated';
 import {ar} from '@/i18n/ar';
 import {formatNumber, type Digits} from '@/lib/digits';
 import {applyReportLayout, reportLayoutSchema, type ReportSection} from './report-layout';
@@ -58,7 +59,8 @@ export const reportOptionsSchema = z
   .strict()
   .refine(o => o.from <= o.to, {message: 'INVALID_PERIOD'});
 export type ReportOptions = z.infer<typeof reportOptionsSchema>;
-export type ReportSnapshot = {grades: GradeSnapshot; attendance: AttendanceSnapshot};
+// `dated`: daily and monthly grades, present in the copy kept on the device for the offline page.
+export type ReportSnapshot = {grades: GradeSnapshot; attendance: AttendanceSnapshot; dated?: DatedScore[]};
 export type ReportCell = string | number | null;
 // widths: characters per column (0 = automatic), set by a saved template.
 // passRates: share of passing values per column (null where not a grade column), shown as a «نسبة النجاح» row.

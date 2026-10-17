@@ -1,6 +1,6 @@
 import {useEffect, useState, useRef} from 'react';
 import {createRoot} from 'react-dom/client';
-import {ClipboardList, CalendarCheck, Wifi, WifiOff} from 'lucide-react';
+import {BarChart3, CalendarCheck, ClipboardList, FilePenLine, TriangleAlert, Users, Wifi, WifiOff} from 'lucide-react';
 import {
   localStore,
   bindActor,
@@ -12,6 +12,7 @@ import {
   clearLocal,
   discardQueue,
   conflicts,
+  sendTarget,
   type Cached,
   type Pending,
 } from './store';
@@ -24,11 +25,25 @@ import {DigitsProvider} from '@/components/digits-provider';
 import type {Digits} from '@/lib/digits';
 import {applyAppearance} from '@/lib/palette';
 import {refreshOfflineCopies, OfflineAccessError} from './auto-save';
+import {OfflineStudents} from './students';
+import {StatsView} from '@/components/stats-view';
+import {ExamDesigner} from '@/components/exam-designer';
+import {examDefaults} from '@/domain/exam-defaults';
 
 // The page that opens when there is no internet. It shows the same grade and attendance sheets as the platform,
 // from the copy saved on this device; every change is kept on the device first and sent, in order, when the
 // connection returns.
 type Info = {actor: string; spaces: {id: string; name: string}[]; state?: ReportSnapshot};
+type Tab = 'grades' | 'attendance' | 'students' | 'stats' | 'exams';
+const tabs: [Tab, typeof Users][] = [
+  ['grades', ClipboardList],
+  ['attendance', CalendarCheck],
+  ['students', Users],
+  ['stats', BarChart3],
+  ['exams', FilePenLine],
+];
+// A device copy older than this is flagged so the teacher refreshes it while there is internet.
+const staleDays = 3;
 // Same look as the platform: the remembered light or dark mode and colour theme.
 try {
   applyAppearance(localStorage.getItem('teacherpro-theme') === 'dark');
@@ -44,7 +59,7 @@ function App() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [queue, setQueue] = useState<Pending[]>([]),
-    [tab, setTab] = useState<'grades' | 'attendance'>('grades'),
+    [tab, setTab] = useState<Tab>('grades'),
     [remote, setRemote] = useState<ReportSnapshot | null>(null),
     [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null),
     [update, setUpdate] = useState(false),
@@ -52,6 +67,8 @@ function App() {
     // Bumped when the sheets must start again from the device copy (after sending or a conflict).
     [epoch, setEpoch] = useState(0);
   const syncing = useRef(false);
+  // When the page opened; enough to tell how old the device copy is.
+  const [now] = useState(() => Date.now());
   const current = caches.find(c => c.id === id) ?? caches[0];
   async function reload(selected = current?.id) {
     const list = await localStore.snapshots.toArray();
@@ -194,15 +211,13 @@ function App() {
       }
       const run = async () => {
         await drain(current.id, async q => {
-          const r = await fetch(
-            current.mode === 'demo' ? '/api/offline/demo' : q.entity === 'grades' ? '/api/grades' : '/api/attendance',
-            {
-              method: 'POST',
-              credentials: 'same-origin',
-              headers: {'Content-Type': 'application/json', 'X-TeacherPro-Actor': current.actor},
-              body: JSON.stringify(q.payload),
-            }
-          );
+          const target = sendTarget(q, current.mode === 'demo');
+          const r = await fetch(target.url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'Content-Type': 'application/json', 'X-TeacherPro-Actor': current.actor},
+            body: JSON.stringify(target.body),
+          });
           if (r.status === 401) {
             await clearLocal();
             setCaches([]);
@@ -291,6 +306,12 @@ function App() {
       </header>
       <main className="mx-auto max-w-7xl space-y-4 px-4 py-5 sm:px-6">
         <p className="text-sm text-muted-foreground">{ar.offlineSimpleHint}</p>
+        {current && now - Date.parse(current.savedAt) > staleDays * 86400000 && (
+          <p role="status" className="flex items-center gap-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-100">
+            <TriangleAlert className="size-4 shrink-0" />
+            {ar.offlineStale(Math.floor((now - Date.parse(current.savedAt)) / 86400000))}
+          </p>
+        )}
         {update && (
           <p className="flex flex-wrap items-center gap-3 rounded-xl bg-sky-500/10 p-3 text-sm">
             {ar.offlineUpdateHint}
@@ -331,23 +352,13 @@ function App() {
                 </select>
               </label>
               {current && (
-                <div className="flex gap-1 rounded-xl bg-muted p-1" role="group" aria-label={ar.offlineWhat}>
-                  <button
-                    aria-pressed={tab === 'grades'}
-                    className={tabClass(tab === 'grades')}
-                    onClick={() => setTab('grades')}
-                  >
-                    <ClipboardList className="size-4" />
-                    {ar.grades}
-                  </button>
-                  <button
-                    aria-pressed={tab === 'attendance'}
-                    className={tabClass(tab === 'attendance')}
-                    onClick={() => setTab('attendance')}
-                  >
-                    <CalendarCheck className="size-4" />
-                    {ar.attendance}
-                  </button>
+                <div className="flex flex-wrap gap-1 rounded-xl bg-muted p-1" role="group" aria-label={ar.offlineWhat}>
+                  {tabs.map(([key, Icon]) => (
+                    <button key={key} aria-pressed={tab === key} className={tabClass(tab === key)} onClick={() => setTab(key)}>
+                      <Icon className="size-4" />
+                      {ar.offlineTabs[key]}
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
@@ -391,19 +402,33 @@ function App() {
                     )}
                   </section>
                 )}
-                {tab === 'grades' ? (
+                {tab === 'grades' && (
                   <GradeSheet
                     key={`${current.id}:${epoch}`}
                     initial={current.state.grades}
                     demo={current.mode === 'demo'}
                     saveLocal={keep}
+                    dated={current.state.dated}
                   />
-                ) : (
+                )}
+                {tab === 'attendance' && (
                   <AttendanceSheet
                     key={`${current.id}:${epoch}`}
                     initial={current.state.attendance}
                     demo={current.mode === 'demo'}
                     saveLocal={keep}
+                  />
+                )}
+                {tab === 'students' && <OfflineStudents key={`${current.id}:${epoch}`} roster={current.state.grades.roster} />}
+                {tab === 'stats' && <StatsView key={`${current.id}:${epoch}`} initial={current.state} demo={current.mode === 'demo'} />}
+                {tab === 'exams' && (
+                  <ExamDesigner
+                    key={current.id}
+                    workspaceId={current.workspaceId}
+                    demo={current.mode === 'demo'}
+                    enabled
+                    initialExams={[]}
+                    defaults={examDefaults(current.state.grades.roster.academic)}
                   />
                 )}
               </>

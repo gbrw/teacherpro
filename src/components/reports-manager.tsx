@@ -2,7 +2,7 @@
 import {ClassOptions} from './class-options';
 import {convertDigits, useDigits} from './digits-provider';
 import {requireReportFeatures, type Entitlements} from '@/domain/billing';
-import {useEffect, useState, useSyncExternalStore, type ComponentProps, type CSSProperties} from 'react';
+import {useEffect, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode} from 'react';
 import {Download, FileDown, Printer} from 'lucide-react';
 import {
   buildReport,
@@ -47,14 +47,17 @@ function Zones({
   position,
   className,
   label,
+  date,
 }: {
+  // The date line, at the top of the left part of the header.
+  date?: ReactNode;
   zones?: [string, string, string];
   logo?: string;
   position?: 'right' | 'center' | 'left';
   className: string;
   label: string;
 }) {
-  if (!zones?.some(Boolean) && !logo) return null;
+  if (!zones?.some(Boolean) && !logo && !date) return null;
   const sides = ['right', 'center', 'left'] as const;
   return (
     <div className={`grid grid-cols-3 items-start gap-4 text-sm leading-6 ${className}`} aria-label={label}>
@@ -70,6 +73,7 @@ function Zones({
               <img src={logo} alt="" className="mb-1 inline-block max-h-20 max-w-28 object-contain" />
             </div>
           )}
+          {side === 'left' && date}
           {zones?.[i]}
         </div>
       ))}
@@ -92,6 +96,11 @@ const noHost = () => () => {};
 export function ReportView({doc, editing}: {doc: ReportDocument; editing?: SheetEditing}) {
   const digits = useDigits();
   const printDate = usePrintDate();
+  const dateLine = (
+    <p className="report-date mb-1 text-left text-sm font-semibold">
+      {ar.printDate}: <bdi dir="ltr">{convertDigits(formatPrintDate(printDate), digits)}</bdi>
+    </p>
+  );
   const host = useSyncExternalStore(
     noHost,
     () => window.location.host,
@@ -109,13 +118,10 @@ export function ReportView({doc, editing}: {doc: ReportDocument; editing?: Sheet
       aria-label={ar.reportPreview}
     >
       <style>{`@media print {@page {size:A4 ${doc.orientation};margin:0;} body:not(.print-only){padding:12mm!important;box-decoration-break:clone;-webkit-box-decoration-break:clone;} .workspace-shell,main{min-height:0!important;height:auto!important;} .workspace-shell{padding:0!important;} .workspace-shell>aside,.workspace-shell>header,.workspace-shell>nav,.demo-banner,.report-controls,.report-charts{display:none!important;} main{padding:0!important;max-width:none!important;} body{background:white!important;color:black!important;} .report-paper{border:0;border-radius:0;padding:0!important;background:white!important;color:black!important;} .report-table-wrap{overflow:visible!important;} .report-paper table{width:100%;table-layout:fixed;font-size:var(--report-font,8pt)!important;} .report-paper th,.report-paper td{padding:var(--report-pad,3px)!important;overflow-wrap:anywhere;border:1px solid #bbb;} .report-paper thead{display:table-header-group;} .report-paper tr{break-inside:avoid;} .report-paper h2,.report-paper h3{break-after:avoid;} .report-paper .report-table{break-inside:auto;} .report-paper .report-metadata{font-size:9pt;margin:10px 0!important;gap:6px!important;} .report-paper .report-table{margin:12px 0!important;} .report-paper h2{font-size:18pt;} .report-paper h3{margin-bottom:6px!important;} .report-paper .report-metrics{margin:10px 0!important;gap:8px 16px!important;font-size:9pt;} .report-paper .report-notes{font-size:8pt;line-height:1.6;} .report-paper .report-signatures{margin-top:12px!important;padding-top:8px!important;} .report-paper .report-signatures{break-inside:avoid;} .report-paper .text-muted-foreground{color:#333!important;} .report-paper .excel-chrome{display:none!important;} .report-paper .cell-edited{background:none!important;} }`}</style>
-      {printDate && (
-        <p className="report-date mb-2 text-left text-sm font-semibold">
-          {ar.printDate}: <bdi dir="ltr">{convertDigits(formatPrintDate(printDate), digits)}</bdi>
-        </p>
-      )}
+      {printDate && !show('header') && dateLine}
       {show('header') && (
         <Zones
+          date={printDate ? dateLine : undefined}
           zones={doc.style?.headerZones}
           logo={doc.style?.logo}
           position={doc.style?.logoPosition}
@@ -163,6 +169,16 @@ export function ReportView({doc, editing}: {doc: ReportDocument; editing?: Sheet
       )}
       {doc.tables.map((t, i) => (
         <div className="report-table my-7" key={i} style={t.breakBefore ? {breakBefore: 'page'} : undefined}>
+          {t.breakBefore && show('header') && (
+            <Zones
+              date={printDate ? dateLine : undefined}
+              zones={doc.style?.headerZones}
+              logo={doc.style?.logo}
+              position={doc.style?.logoPosition}
+              className="report-head mb-6 border-b border-border pb-4"
+              label={ar.reportHeaderZones}
+            />
+          )}
           {show('tableTitles') && <h3 className="mb-3 text-base font-bold">{t.title}</h3>}
           {!t.rows.length ? (
             <p className="py-4 text-sm text-muted-foreground">{ar.reportEmpty}</p>
@@ -745,7 +761,7 @@ function ReportsWorkspace({
             })}
         </div>
       </section>
-      <div className="report-controls panel grid grid-cols-2 gap-3 p-4 lg:grid-cols-4">
+      <div className="report-controls panel grid grid-cols-2 items-start gap-3 p-4 lg:grid-cols-4">
         <label className="field">
           <span>{ar.reportYear}</span>
           <select className={field} value={options.yearId} onChange={e => setYear(e.target.value)}>
@@ -1107,7 +1123,7 @@ async function footerForPrint(orientation: 'portrait' | 'landscape') {
   const previous = el.style.width;
   el.classList.add('print-measure');
   el.style.width = `${width}mm`;
-  fitFooterToPage(el, (height - 12) * mm, 'tr, h2, h3, p, dl, .report-metadata, .report-signatures', '.report-end');
+  fitFooterToPage(el, (height - 12) * mm, 'tr, .report-table, p, dl, .report-metadata, .report-signatures', '.report-end');
   el.style.width = previous;
   el.classList.remove('print-measure');
   window.addEventListener('afterprint', () => el.querySelectorAll('.footer-spacer').forEach(e => e.remove()), {

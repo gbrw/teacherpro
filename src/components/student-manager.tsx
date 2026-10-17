@@ -15,6 +15,7 @@ import {AcademicError, classSections, type AcademicSnapshot} from '@/domain/acad
 import {ar} from '@/i18n/ar';
 const byName = new Intl.Collator('ar', {sensitivity: 'base', ignorePunctuation: true});
 import {DeleteDialog} from './delete-dialog';
+import {ParentMessage} from './parent-message';
 import {ReportExport} from './report-export';
 import type {ReportDocument} from '@/domain/reports';
 import {
@@ -668,6 +669,15 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
                     ))}
                 </div>
                 <p className="text-xs leading-6 text-muted-foreground">{ar.profileHint}</p>
+                {enrollment && (
+                  <ParentMessage
+                    key={enrollment.id}
+                    workspaceId={s.academic.workspace.id}
+                    enrollmentId={enrollment.id}
+                    phone={selected.phone}
+                    demo={demo}
+                  />
+                )}
                 {enrollment && (
                   <Link
                     className={`${button} inline-flex items-center`}

@@ -5,6 +5,28 @@ const PAGE = {portrait: {w: 794, h: 1123}, landscape: {w: 1123, h: 794}}; // A4 
 const MARGIN = 40; // ≈ 10.5 mm
 const MAX_PIXELS = 14_000_000; // stay below the iOS canvas limit
 
+// Where a new page must start: every element marked break-before: page (each student of a whole-class report, and
+// the spacer that moves the signatures to a new page). Printing honours these; the PDF slicing below does too.
+function forcedBreaks(root: HTMLElement, top: number) {
+  return [...root.querySelectorAll<HTMLElement>('*')]
+    .filter(el => el.style.breakBefore === 'page')
+    .map(el => Math.floor(el.getBoundingClientRect().top - top))
+    .filter(y => y > 0)
+    .sort((a, b) => a - b);
+}
+// The page breaks of a layout: forced breaks first, otherwise the last clean break (below a row or block) that fits.
+function slicesOf(height: number, contentHeight: number, cuts: number[], forced: number[]) {
+  const slices: [number, number][] = [];
+  for (let start = 0; start < height; ) {
+    const limit = start + contentHeight;
+    const hard = forced.find(y => y > start + 1 && y <= limit);
+    const end =
+      hard ?? (limit >= height ? height : (cuts.filter(y => y > start + 40 && y <= limit).at(-1) ?? limit));
+    slices.push([start, end]);
+    start = end;
+  }
+  return slices;
+}
 // Puts a footer (signatures, the exam's closing line) at the bottom of the last page, even when the page is mostly
 // empty: blank space is inserted before it. When the footer no longer fits on the last page, it moves to the bottom of
 // a new one. Returns the inserted spacers so a caller can remove them again.
@@ -20,12 +42,9 @@ export function fitFooterToPage(root: HTMLElement, contentHeight: number, cuts: 
     .map(el => Math.ceil(el.getBoundingClientRect().bottom - top))
     .filter(y => y > 0 && y <= footStart)
     .sort((a, b) => a - b);
-  // Where the last page starts, using the same rule as the page slicing below.
-  let start = 0;
-  while (footStart - start > contentHeight) {
-    const limit = start + contentHeight;
-    start = breaks.filter(y => y > start + 40 && y <= limit).at(-1) ?? limit;
-  }
+  // Where the last page starts, using the same rule as the page slicing below (forced breaks included).
+  const pages = slicesOf(footStart, contentHeight, breaks, forcedBreaks(root, top).filter(y => y <= footStart));
+  const start = pages.length ? pages.at(-1)![0] : 0;
   const room = contentHeight - (footStart - start);
   const spacer = (height: number) => {
     const el = document.createElement('div');
@@ -49,7 +68,7 @@ export function fitFooterToPage(root: HTMLElement, contentHeight: number, cuts: 
   return [fill, next];
 }
 
-const CUTS = 'tr, h2, h3, p, dl, .report-metadata, .report-signatures';
+const CUTS = 'tr, .report-table, p, dl, .report-metadata, .report-signatures';
 // Reports use the default margin and break below rows and blocks. A source that already draws its own page (an exam
 // paper) passes margin 0 and its own break points.
 export async function reportToPdf(
@@ -79,13 +98,7 @@ export async function reportToPdf(
       .map(el => Math.ceil(el.getBoundingClientRect().bottom - top))
       .filter(y => y > 0 && y <= height)
       .sort((a, b) => a - b);
-    const slices: [number, number][] = [];
-    for (let start = 0; start < height; ) {
-      const limit = start + contentHeight;
-      const end = limit >= height ? height : (cuts.filter(y => y > start + 40 && y <= limit).at(-1) ?? limit);
-      slices.push([start, end]);
-      start = end;
-    }
+    const slices = slicesOf(height, contentHeight, cuts, forcedBreaks(host, top));
     const ratio = Math.max(1, Math.min(2, Math.sqrt(MAX_PIXELS / (width * height))));
     // The copy sits off screen; the captured clone must be placed at the origin or the image is blank.
     const canvas = await toCanvas(host, {

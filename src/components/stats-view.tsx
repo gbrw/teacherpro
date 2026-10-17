@@ -6,6 +6,7 @@ import {buildStats} from '@/domain/stats';
 import type {ReportSnapshot} from '@/domain/reports';
 import {formatNumber} from '@/lib/digits';
 import {useDigits} from './digits-provider';
+import {FollowUpList} from './follow-up-list';
 
 const t = ar.statsPage;
 // A share shown as a number with a thin bar beside it (one hue; the number is always written, so the bar is never
@@ -36,7 +37,15 @@ function Tile({label, value, hint}: {label: string; value: string; hint?: string
     </div>
   );
 }
-export function StatsView({initial, demo = false}: {initial: ReportSnapshot; demo?: boolean}) {
+export function StatsView({
+  initial,
+  demo = false,
+  teacher = '',
+}: {
+  initial: ReportSnapshot;
+  demo?: boolean;
+  teacher?: string;
+}) {
   const digits = useDigits();
   const a = initial.grades.roster.academic;
   const [yearId, setYearId] = useState(a.years.find(y => y.isCurrent)?.id ?? a.years[0]?.id ?? '');
@@ -97,6 +106,7 @@ export function StatsView({initial, demo = false}: {initial: ReportSnapshot; dem
         <Tile label={t.attendanceRate} value={pct(s.attendanceRate)} />
         <Tile label={t.absences} value={n(s.absences, 0)} />
       </div>
+      <FollowUpList snapshot={initial} yearId={yearId} classId={classId || null} teacher={teacher} />
       <section className="panel overflow-hidden" aria-labelledby="stats-classes">
         <h2 id="stats-classes" className="border-b border-border px-4 py-3 font-bold">
           {t.byClass}

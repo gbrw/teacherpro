@@ -86,7 +86,7 @@ export function ReportExport({
             fitFooterToPage(
               copy,
               (height - 12) * mm,
-              'tr, h2, h3, p, dl, .report-metadata, .report-signatures',
+              'tr, .report-table, p, dl, .report-metadata, .report-signatures',
               '.report-end'
             );
             copy.classList.remove('print-measure');

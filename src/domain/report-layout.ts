@@ -281,6 +281,7 @@ export function applyReportLayout(doc: ReportDocument, layout: ReportLayout): Re
         rows,
         widths: order.map(i => settings.get(t.columns[i])?.width || 0),
         ...(rates && rates.some(r => r !== null) ? {passRates: rates} : {}),
+        ...(t.breakBefore ? {breakBefore: true} : {}),
       };
     })
     .filter(t => t.columns.length);

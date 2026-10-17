@@ -453,25 +453,8 @@ function App() {
                 )}
               </>
             )}
-            <footer className="flex flex-wrap items-center gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
-              <span>{ar.offlineMoreOptions}:</span>
-              <button className="btn-secondary min-h-9 text-xs" disabled={!online || busy} onClick={() => connect(true)}>
-                {ar.offlineDemo}
-              </button>
-              <button
-                className="btn-secondary min-h-9 text-xs"
-                onClick={async () => {
-                  if (confirm(ar.offlineClearConfirm)) {
-                    await clearLocal();
-                    setCaches([]);
-                    setQueue([]);
-                    setId('');
-                  }
-                }}
-              >
-                {ar.offlineClear}
-              </button>
-              {install && (
+            {install && (
+              <footer className="border-t border-border pt-4">
                 <button
                   className="btn-secondary min-h-9 text-xs"
                   onClick={() => {
@@ -481,8 +464,8 @@ function App() {
                 >
                   {ar.offlineInstall}
                 </button>
-              )}
-            </footer>
+              </footer>
+            )}
           </>
         )}
       </main>

@@ -2,8 +2,35 @@ import {test, expect, type Page} from '@playwright/test';
 // The offline page shows the platform's own grade and attendance sheets from the copy saved on the device.
 test.beforeEach(async ({page}) => {
   test.skip(process.env.ENABLE_LOCAL_DEMO === 'false', 'Local demo is opt-in.');
+  await page.goto('/demo/grades');
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            new Promise<number>(done => {
+              const open = indexedDB.open('teacherpro-offline-v1');
+              open.onsuccess = () => {
+                // Closed at once so the page can upgrade and write to the database.
+                const db = open.result;
+                try {
+                  const req = db.transaction('snapshots').objectStore('snapshots').count();
+                  req.onsuccess = () => {
+                    db.close();
+                    done(req.result);
+                  };
+                } catch {
+                  db.close();
+                  done(0);
+                }
+              };
+              open.onerror = () => done(0);
+            })
+        ),
+      {timeout: 20000}
+    )
+    .toBeGreaterThan(0);
   await page.goto('/offline-shell.html');
-  await page.getByRole('button', {name: 'تجربة وهمية محلية', exact: true}).click();
   await expect(page.getByLabel('المدرسة المحفوظة')).not.toHaveValue('');
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -29,7 +56,9 @@ test('the offline page uses the same sheets as the platform', async ({page}) => 
   await expect(page.getByRole('note', {name: 'مهم: لا تخرج من هذه الصفحة'})).toBeVisible();
   // The platform's font and colours.
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain('IBM Plex Sans Arabic');
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim())).not.toBe('');
+  expect(
+    await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary').trim())
+  ).not.toBe('');
 });
 test('offline edits survive reload and sync both grades and attendance after reconnection', async ({page, context}) => {
   const before = await (await context.request.get('/api/offline/demo')).json();
@@ -43,7 +72,12 @@ test('offline edits survive reload and sync both grades and attendance after rec
   await termSheet(page);
   await expect(score(page)).toHaveValue('43');
   await page.getByRole('button', {name: 'الحضور', exact: true}).click();
-  const cell = page.getByRole('table', {name: 'الحضور والغياب'}).locator('tbody tr').first().locator('td button:not([disabled])').first();
+  const cell = page
+    .getByRole('table', {name: 'الحضور والغياب'})
+    .locator('tbody tr')
+    .first()
+    .locator('td button:not([disabled])')
+    .first();
   await cell.click();
   await cell.click();
   await expect(cell).toHaveText('✗');
@@ -115,18 +149,9 @@ test('service worker caches only public shell assets and navigates offline witho
   await expect(page.getByRole('heading', {name: 'مسار · العمل دون إنترنت'})).toBeVisible();
   await expect(page.getByText('لا يوجد إنترنت', {exact: false})).toBeVisible();
 });
-test('explicit local cleanup removes stored students and pending edits', async ({page, context}) => {
-  await context.setOffline(true);
-  await termSheet(page);
-  await score(page).fill('35');
-  await expect(page.getByRole('status').filter({hasText: 'تعديل بانتظار الإرسال'})).toBeVisible({timeout: 5000});
-  page.once('dialog', d => d.accept());
-  await page.getByRole('button', {name: 'مسح بيانات هذا الجهاز'}).click();
-  await expect(page.getByLabel('المدرسة المحفوظة')).toHaveValue('');
-  await expect(score(page)).toHaveCount(0);
-  await page.reload();
-  await expect(page.getByLabel('المدرسة المحفوظة')).toHaveValue('');
-  await expect(page.getByRole('heading', {name: 'مسار · العمل دون إنترنت'})).toBeVisible();
+test('the offline page has no demo or clear-device buttons', async ({page}) => {
+  await expect(page.getByRole('button', {name: 'تجربة وهمية محلية'})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'مسح بيانات هذا الجهاز'})).toHaveCount(0);
 });
 test('without internet: the student list prints, statistics show, exams open, and a stale copy is flagged', async ({
   page,

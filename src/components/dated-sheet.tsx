@@ -40,6 +40,7 @@ const errors: Record<string, string> = {
   YEAR_CLOSED: ar.yearGradeReadonly,
   SUBSCRIPTION_READ_ONLY: ar.readOnly,
   FORBIDDEN: ar.academicDenied,
+  NO_LOCAL_COPY: ar.attendanceSheet.errors.NO_LOCAL_COPY,
 };
 type Row = {e: {id: string}; student: {name: string}};
 export type TermAverage = {enrollmentId: string; kind: 'first_term' | 'second_term'; score: number | null};
@@ -103,10 +104,12 @@ export function DatedSheet({
     // Without internet the grades come from the copy saved on this device.
     const fromDevice = async () => {
       const live = await import('@/offline/live-sync');
-      const saved = await live.deviceDated(workspaceId).catch(() => undefined);
+      const saved = await live.deviceDated(workspaceId).catch(() => null);
       if (!alive) return;
-      setScores(saved ?? []);
-      if (!saved) setError(navigator.onLine ? ar.servicesUnavailable : t.needsInternet);
+      setScores(saved?.scores ?? []);
+      if (!saved) setError(navigator.onLine ? ar.servicesUnavailable : ar.attendanceSheet.errors.NO_LOCAL_COPY);
+      // An older device copy has no daily or monthly grades yet: writing still works and is sent later.
+      else if (saved.stale) setNotice(t.oldDeviceCopy);
     };
     if (!navigator.onLine) void fromDevice();
     else
@@ -256,7 +259,8 @@ export function DatedSheet({
         }
       } catch (e) {
         setError(
-          errors[e instanceof Error ? e.message : ''] ?? (navigator.onLine ? ar.servicesUnavailable : t.needsInternet)
+          errors[e instanceof Error ? (e.name !== 'Error' ? e.name : e.message) : ''] ??
+            (navigator.onLine ? ar.servicesUnavailable : t.needsInternet)
         );
       } finally {
         setSaving(false);

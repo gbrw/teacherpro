@@ -15,9 +15,12 @@ export const isNetworkFailure = (e: unknown) => !navigator.onLine || e instanceo
 async function liveCopy(workspaceId: string) {
   return (await localStore.snapshots.where('workspaceId').equals(workspaceId).toArray()).find(c => c.mode === 'live');
 }
-// The daily and monthly grades in the device copy (the copy includes waiting changes).
+// The daily and monthly grades in the device copy (the copy includes waiting changes). `null`: there is no copy;
+// `stale`: a copy saved before daily and monthly grades were kept on the device.
 export async function deviceDated(workspaceId: string) {
-  return (await liveCopy(workspaceId))?.state.dated;
+  const copy = await liveCopy(workspaceId);
+  if (!copy) return null;
+  return {scores: copy.state.dated ?? [], stale: !copy.state.dated};
 }
 export async function pendingFor(workspaceId: string) {
   const copy = await liveCopy(workspaceId);

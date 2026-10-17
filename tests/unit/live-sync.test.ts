@@ -85,3 +85,33 @@ it('without a saved copy on this device the teacher is told so', async () => {
   await clearLocal();
   await expect(queueOffline(wid, {})).rejects.toBeInstanceOf(NoLocalCopy);
 });
+it('an older device copy without daily and monthly grades still accepts them and sends them as a dated save', async () => {
+  const {deviceDated} = await import('@/offline/live-sync');
+  expect(await deviceDated(wid)).toEqual({scores: [], stale: true});
+  expect(await deviceDated(crypto.randomUUID())).toBeNull();
+  const g = state.grades,
+    book = g.books[0],
+    enrollment = g.roster.enrollments.find(e => e.yearId === book.yearId && e.classId === book.classId)!,
+    column = g.columns.find(c => c.bookId === book.id)!;
+  const cell = {enrollmentId: enrollment.id, columnId: column.id, day: '2026-10-12', score: 7};
+  await queueOffline(wid, {
+    action: 'dated.save',
+    operationId: crypto.randomUUID(),
+    workspaceId: wid,
+    workspaceVersion: 0,
+    bookId: book.id,
+    cells: [cell],
+  });
+  expect(await deviceDated(wid)).toEqual({scores: [cell], stale: false});
+  const sent: {url: string; body: unknown}[] = [];
+  online(true);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit) => {
+      sent.push({url, body: JSON.parse(String(init.body))});
+      return new Response(JSON.stringify({scores: [cell]}), {status: 200});
+    })
+  );
+  expect(await flushPending()).toBe(1);
+  expect(sent).toEqual([{url: '/api/grades/dated', body: {workspaceId: wid, bookId: book.id, cells: [cell]}}]);
+});

@@ -55,9 +55,13 @@ const lastRunKey = 'teacherpro-offline-autosave';
 // Called by the main app on every page; refreshes at most every 20 minutes and never blocks the page.
 export async function backgroundOfflineSave(mode: 'live' | 'demo') {
   if (!navigator.onLine || typeof indexedDB === 'undefined') return;
+  const outdated = await localStore.snapshots
+    .toArray()
+    .then(list => list.some(c => c.mode === 'live' && !c.state.dated))
+    .catch(() => false);
   try {
     const last = Number(localStorage.getItem(lastRunKey) ?? 0);
-    if (Date.now() - last < 20 * 60 * 1000) return;
+    if (!outdated && Date.now() - last < 20 * 60 * 1000) return;
     localStorage.setItem(lastRunKey, String(Date.now()));
   } catch {
     /* Without storage access the throttle is skipped. */

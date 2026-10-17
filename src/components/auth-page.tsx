@@ -2,6 +2,7 @@ import {ShieldCheck, BookOpen, Layers3} from 'lucide-react';
 import {Brand} from './brand';
 import {SupportButton} from './support-button';
 import {ThemeToggle} from './theme-toggle';
+import {InstallGuide} from './install-guide';
 import {AuthForm} from './auth-form';
 import {ar} from '@/i18n/ar';
 import Link from 'next/link';
@@ -66,7 +67,10 @@ export async function AuthPage({
           <div className="lg:invisible">
             <Brand />
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-2">
+            <InstallGuide />
+            <ThemeToggle />
+          </div>
         </div>
         <div className="mx-auto my-auto w-full max-w-md py-12">
           <p className="mb-3 text-xs font-semibold text-primary">{ar.brandArabic}</p>

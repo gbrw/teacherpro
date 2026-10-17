@@ -24,6 +24,7 @@ import {
 import {Brand} from './brand';
 import {SupportButton, TelegramIcon, supportTelegram} from './support-button';
 import {ThemeToggle} from './theme-toggle';
+import {InstallGuide} from './install-guide';
 import {ar} from '@/i18n/ar';
 import {adminAr} from '@/i18n/admin-ar';
 
@@ -372,6 +373,7 @@ export function WorkspaceShell({
           >
             <TelegramIcon />
           </a>
+          <InstallGuide />
           <ThemeToggle />
         </div>
       </header>

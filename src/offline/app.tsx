@@ -29,6 +29,8 @@ import {OfflineStudents} from './students';
 import {StatsView} from '@/components/stats-view';
 import {ExamDesigner} from '@/components/exam-designer';
 import {examDefaults} from '@/domain/exam-defaults';
+import {InstallGuide} from '@/components/install-guide';
+import {startPwa} from '@/lib/pwa';
 
 // The page that opens when there is no internet. It shows the same grade and attendance sheets as the platform,
 // from the copy saved on this device; every change is kept on the device first and sent, in order, when the
@@ -50,6 +52,7 @@ try {
 } catch {
   /* Browser storage is optional. */
 }
+startPwa();
 const digits: Digits = /(?:^|;\s*)masar-digits=latn/.test(document.cookie) ? 'latn' : 'arab';
 function App() {
   const [caches, setCaches] = useState<Cached[]>([]),
@@ -63,7 +66,6 @@ function App() {
     [remote, setRemote] = useState<ReportSnapshot | null>(null),
     [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null),
     [update, setUpdate] = useState(false),
-    [install, setInstall] = useState<Event | null>(null),
     // Bumped when the sheets must start again from the device copy (after sending or a conflict).
     [epoch, setEpoch] = useState(0);
   const syncing = useRef(false);
@@ -142,11 +144,6 @@ function App() {
       setId(c => (list.some(x => x.id === c) ? c : ''));
       if (event.data !== 'refresh') setQueue([]);
     };
-    const prompt = (e: Event) => {
-      e.preventDefault();
-      setInstall(e);
-    };
-    window.addEventListener('beforeinstallprompt', prompt);
     if ('serviceWorker' in navigator)
       navigator.serviceWorker
         .register('/sw.js', {updateViaCache: 'none'})
@@ -163,7 +160,6 @@ function App() {
       channel.close();
       window.removeEventListener('online', on);
       window.removeEventListener('offline', on);
-      window.removeEventListener('beforeinstallprompt', prompt);
     };
   }, []);
   const currentId = current?.id;
@@ -453,19 +449,9 @@ function App() {
                 )}
               </>
             )}
-            {install && (
-              <footer className="border-t border-border pt-4">
-                <button
-                  className="btn-secondary min-h-9 text-xs"
-                  onClick={() => {
-                    void (install as Event & {prompt: () => Promise<void>}).prompt();
-                    setInstall(null);
-                  }}
-                >
-                  {ar.offlineInstall}
-                </button>
-              </footer>
-            )}
+            <footer className="border-t border-border pt-4">
+              <InstallGuide variant="text" />
+            </footer>
           </>
         )}
       </main>

@@ -82,39 +82,6 @@ export function AuthForm({
           </Link>
         </div>
       )}
-      {(mode === 'login' || mode === 'register') && (google || apple) && (
-        <>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {google &&
-              (enabled ? (
-                <Button asChild variant="outline">
-                  <a href="/auth/oauth?provider=google" className="gap-2">
-                    <GoogleIcon />
-                    {ar.googleLogin}
-                  </a>
-                </Button>
-              ) : (
-                <Button disabled variant="outline">
-                  {ar.googleLogin}
-                </Button>
-              ))}
-            {apple &&
-              (enabled ? (
-                <Button asChild variant="outline">
-                  <a href="/auth/oauth?provider=apple" className="gap-2">
-                    <AppleIcon />
-                    {ar.appleLogin}
-                  </a>
-                </Button>
-              ) : (
-                <Button disabled variant="outline">
-                  {ar.appleLogin}
-                </Button>
-              ))}
-          </div>
-          <p className="my-6 text-center text-xs text-muted-foreground">{ar.or}</p>
-        </>
-      )}
       <form onSubmit={handleSubmit(submit)} className="space-y-5">
         {mode !== 'reset-password' && (
           <label className="field">
@@ -160,6 +127,43 @@ export function AuthForm({
           {busy ? ar.pending : text}
         </Button>
       </form>
+      {(mode === 'login' || mode === 'register') && (google || apple) && (
+        <>
+          <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
+            <span className="h-px flex-1 bg-border" />
+            {ar.or}
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <div className={`grid gap-3 ${google && apple ? 'sm:grid-cols-2' : ''}`}>
+            {google &&
+              (enabled ? (
+                <Button asChild variant="outline" className="h-12 w-full text-base">
+                  <a href="/auth/oauth?provider=google" className="gap-3">
+                    <GoogleIcon />
+                    {ar.googleLogin}
+                  </a>
+                </Button>
+              ) : (
+                <Button disabled variant="outline" className="h-12 w-full text-base">
+                  {ar.googleLogin}
+                </Button>
+              ))}
+            {apple &&
+              (enabled ? (
+                <Button asChild variant="outline" className="h-12 w-full text-base">
+                  <a href="/auth/oauth?provider=apple" className="gap-3">
+                    <AppleIcon />
+                    {ar.appleLogin}
+                  </a>
+                </Button>
+              ) : (
+                <Button disabled variant="outline" className="h-12 w-full text-base">
+                  {ar.appleLogin}
+                </Button>
+              ))}
+          </div>
+        </>
+      )}
       <p className="mt-7 text-center text-sm text-muted-foreground">
         {mode === 'login' ? ar.noAccount : mode === 'register' ? ar.haveAccount : ''}{' '}
         <Link className="font-semibold text-primary" href={mode === 'login' ? '/register' : '/login'}>

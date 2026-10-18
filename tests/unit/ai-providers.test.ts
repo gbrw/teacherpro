@@ -82,3 +82,38 @@ describe('several AI keys and providers', () => {
     expect(JSON.stringify(aiProviders())).not.toContain('secret');
   });
 });
+describe('the owner’s own service (for example Agent Router)', () => {
+  const ok = (content = '{"kind":"help","answer":"ok"}') =>
+    new Response(JSON.stringify({choices: [{message: {content}}]}), {status: 200});
+  beforeEach(() => {
+    process.env.AI_EXTRA_URL = 'https://router.example.com/v1';
+    process.env.AI_EXTRA_API_KEY = 'e1';
+    process.env.AI_EXTRA_MODEL = 'model-a, model-b';
+  });
+  it('is asked before the free providers, and an unknown model passes to the next model', async () => {
+    process.env.GEMINI_API_KEY = 'g1';
+    const models: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        const model = JSON.parse(String(init.body)).model;
+        models.push(model ?? 'gemini');
+        return model === 'model-a' ? new Response('{}', {status: 404}) : ok();
+      })
+    );
+    expect(await generateText('s', 'q', true)).toContain('help');
+    expect(models).toEqual(['model-a', 'model-b']);
+  });
+  it('a web page instead of JSON (a server block) counts as a failure; the next provider answers', async () => {
+    process.env.OPENROUTER_API_KEY = 'o1';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.includes('router.example.com')
+          ? new Response('<html>captcha</html>', {status: 200, headers: {'Content-Type': 'text/html'}})
+          : ok()
+      )
+    );
+    expect(await generateText('s', 'q', true)).toContain('help');
+  });
+});

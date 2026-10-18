@@ -6,8 +6,8 @@ import {AcademicError} from '@/domain/academic';
 //   GEMINI_API_KEY      Google Gemini (documents, images and the assistant).        GEMINI_MODEL optional.
 //   OPENROUTER_API_KEY  OpenRouter's free models (documents, images and the assistant). OPENROUTER_MODEL optional.
 //   GROQ_API_KEY        Groq (very fast; text only: the assistant and Word files).   GROQ_MODEL optional.
-//   AI_EXTRA_URL + AI_EXTRA_API_KEY + AI_EXTRA_MODEL   any OpenAI-compatible service (DeepSeek, Mistral, Together…),
-//                       text only. AI_EXTRA_URL is the base address, for example https://api.deepseek.com/v1.
+//   AI_EXTRA_URL + AI_EXTRA_API_KEY + AI_EXTRA_MODEL   any OpenAI-compatible service (Agent Router, DeepSeek…),
+//                       asked first; text and images. AI_EXTRA_MODEL may list several models, tried in order.
 export class AiUnavailable extends Error {}
 const keys = (name: string) =>
   (process.env[name] ?? '')
@@ -135,67 +135,85 @@ export async function openRouter(messages: ChatMessage[], timeout = 55_000) {
       continue;
     }
     const answer = await chatAnswer(response);
+    if (answer === null) {
+      attempt.fail('openrouter', 'not-json');
+      continue;
+    }
     if (answer) return answer;
     throw new AcademicError('AI_REFUSED');
   }
   throw attempt.error();
 }
-const chatAnswer = async (response: Response) =>
-  (
-    (await response.json()) as {choices?: {message?: {content?: string | null}}[]}
-  ).choices?.[0]?.message?.content?.trim();
+// null when the reply is not JSON at all (a captcha or error page from a service that blocks servers).
+const chatAnswer = async (response: Response) => {
+  try {
+    const body = (await response.json()) as {choices?: {message?: {content?: string | null}}[]};
+    return body.choices?.[0]?.message?.content?.trim() ?? '';
+  } catch {
+    return null;
+  }
+};
 
 // ---- OpenAI-compatible text services (Groq, and one extra of the owner's choice) -------------------------------------
+type TextMessage = {
+  role: 'system' | 'user';
+  content: string | ({type: 'text'; text: string} | {type: 'image_url'; image_url: {url: string}})[];
+};
+// Several models may be listed (comma-separated): an unknown or refused model passes to the next model; a busy,
+// refused or failing key passes to the next key.
 async function openAiText(
   name: string,
   url: string,
   keyList: string[],
-  model: string,
-  messages: {role: 'system' | 'user'; content: string}[],
+  models: string[],
+  messages: TextMessage[],
   options: {json?: boolean; timeout: number}
 ) {
   const attempt = new Attempt();
-  for (const key of keyList) {
-    const response = await post(
-      `${url.replace(/\/$/, '')}/chat/completions`,
-      {Authorization: `Bearer ${key}`},
-      {
-        model,
-        messages,
-        temperature: 0,
-        max_tokens: options.json ? 1200 : 4000,
-        ...(options.json ? {response_format: {type: 'json_object'}} : {}),
-      },
-      options.timeout
-    );
-    if (!response?.ok) {
-      attempt.fail(name, response?.status ?? 'network');
-      continue;
+  for (const key of keyList)
+    for (const model of models) {
+      const response = await post(
+        `${url.replace(/\/$/, '')}/chat/completions`,
+        {Authorization: `Bearer ${key}`},
+        {
+          model,
+          messages,
+          temperature: 0,
+          max_tokens: options.json ? 1200 : 4000,
+          ...(options.json ? {response_format: {type: 'json_object'}} : {}),
+        },
+        options.timeout
+      );
+      if (response && [400, 404, 422].includes(response.status)) {
+        attempt.fail(`${name}:${model}`, response.status);
+        continue;
+      }
+      if (!response?.ok) {
+        attempt.fail(name, response?.status ?? 'network');
+        break;
+      }
+      const answer = await chatAnswer(response);
+      if (answer === null) {
+        attempt.fail(name, 'not-json');
+        break;
+      }
+      if (answer) return answer;
+      throw new AcademicError('AI_REFUSED');
     }
-    const answer = await chatAnswer(response);
-    if (answer) return answer;
-    throw new AcademicError('AI_REFUSED');
-  }
   throw attempt.error();
 }
-const groq = (messages: {role: 'system' | 'user'; content: string}[], options: {json?: boolean; timeout: number}) =>
+const groq = (messages: TextMessage[], options: {json?: boolean; timeout: number}) =>
   openAiText(
     'groq',
     'https://api.groq.com/openai/v1',
     keys('GROQ_API_KEY'),
-    process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile',
+    [process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile'],
     messages,
     options
   );
-const extra = (messages: {role: 'system' | 'user'; content: string}[], options: {json?: boolean; timeout: number}) =>
-  openAiText(
-    'extra',
-    process.env.AI_EXTRA_URL!,
-    keys('AI_EXTRA_API_KEY'),
-    process.env.AI_EXTRA_MODEL!,
-    messages,
-    options
-  );
+// The owner's own service (for example Agent Router): its models in the order listed in AI_EXTRA_MODEL.
+const extra = (messages: TextMessage[], options: {json?: boolean; timeout: number}) =>
+  openAiText('extra', process.env.AI_EXTRA_URL!, keys('AI_EXTRA_API_KEY'), keys('AI_EXTRA_MODEL'), messages, options);
 
 // Tries each configured provider in order and returns the first answer.
 async function firstAnswer(steps: [boolean, () => Promise<string>][]) {
@@ -219,10 +237,11 @@ export function generateText(system: string, prompt: string, json = false) {
     {role: 'system' as const, content: system},
     {role: 'user' as const, content: prompt},
   ];
+  // The owner's own (paid) service first, then the fast free ones.
   return firstAnswer([
+    [extraReady(), () => extra(messages, {json, timeout: 20_000})],
     [keys('GROQ_API_KEY').length > 0, () => groq(messages, {json, timeout: 15_000})],
     [keys('GEMINI_API_KEY').length > 0, () => gemini(null, prompt, {system, json, quick: true})],
-    [extraReady(), () => extra(messages, {json, timeout: 20_000})],
     [keys('OPENROUTER_API_KEY').length > 0, () => openRouter(messages, 25_000)],
   ]);
 }
@@ -239,7 +258,28 @@ export function answerDocument(input: {text: string; mime: string; data64: strin
     {role: 'system' as const, content: systemPrompt},
     {role: 'user' as const, content: `${text}\n\n${prompt}`},
   ];
+  // The owner's own service reads Word text and images (OpenAI image format); PDF goes to Gemini or OpenRouter.
+  const image = mime.startsWith('image/');
   return firstAnswer([
+    [
+      extraReady() && (!!text || image),
+      () =>
+        extra(
+          text
+            ? textMessages
+            : [
+                {role: 'system', content: systemPrompt},
+                {
+                  role: 'user',
+                  content: [
+                    {type: 'image_url', image_url: {url: `data:${mime};base64,${data64}`}},
+                    {type: 'text', text: prompt},
+                  ],
+                },
+              ],
+          {timeout: 50_000}
+        ),
+    ],
     [
       keys('GEMINI_API_KEY').length > 0,
       () => gemini(text ? {text} : {inline_data: {mime_type: mime, data: data64}}, prompt),
@@ -253,6 +293,5 @@ export function answerDocument(input: {text: string; mime: string; data64: strin
         ]),
     ],
     [!!text && keys('GROQ_API_KEY').length > 0, () => groq(textMessages, {timeout: 45_000})],
-    [!!text && extraReady(), () => extra(textMessages, {timeout: 45_000})],
   ]);
 }

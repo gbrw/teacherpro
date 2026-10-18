@@ -144,6 +144,30 @@ export async function reportToPdf(
   }
 }
 
+// A source already laid out as A4 pages (an exam paper, see exam-paper.tsx): one image per page, nothing sliced.
+export async function pagesToPdf(pages: HTMLElement[]): Promise<Blob> {
+  const {toCanvas} = await import('html-to-image');
+  await document.fonts.ready;
+  const page = PAGE.portrait;
+  const images: Uint8Array[] = [];
+  const sizes: [number, number][] = [];
+  for (const el of pages) {
+    const canvas = await toCanvas(el, {pixelRatio: 2, backgroundColor: '#ffffff', width: page.w, height: page.h});
+    const blob = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('PDF_RENDER'))), 'image/jpeg', 0.92)
+    );
+    images.push(new Uint8Array(await blob.arrayBuffer()));
+    sizes.push([canvas.width, canvas.height]);
+  }
+  return writePdf(
+    images,
+    sizes,
+    pages.map(() => [0, page.h] as [number, number]),
+    page,
+    page.w,
+    0
+  );
+}
 // Minimal PDF 1.4: one JPEG image per page, placed inside the margins.
 function writePdf(
   images: Uint8Array[],

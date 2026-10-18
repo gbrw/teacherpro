@@ -16,7 +16,11 @@ const key = 'masar-exam-drafts';
 function all(): ExamDraft[] {
   try {
     const raw = JSON.parse(localStorage.getItem(key) ?? '[]') as ExamDraft[];
-    return raw.filter(d => d?.id && examDocumentSchema.safeParse(d.document).success);
+    // Parsed, so a draft kept before a new paper feature gets that feature's defaults.
+    return raw.flatMap(d => {
+      const document = d?.id ? examDocumentSchema.safeParse(d.document) : null;
+      return document?.success ? [{...d, document: document.data}] : [];
+    });
   } catch {
     return [];
   }

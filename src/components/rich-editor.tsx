@@ -22,6 +22,7 @@ export function RichEditor({
   dir = 'rtl',
   onImage,
   className = 'min-h-20',
+  insertRef,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -30,6 +31,8 @@ export function RichEditor({
   dir?: 'rtl' | 'ltr';
   onImage?: (file: File) => void;
   className?: string;
+  // Lets a tool outside the box (the equation dialog) put text where the cursor was.
+  insertRef?: React.RefObject<((text: string) => void) | null>;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const filled = useRef(false);
@@ -52,6 +55,34 @@ export function RichEditor({
     document.addEventListener('selectionchange', keep);
     return () => document.removeEventListener('selectionchange', keep);
   }, []);
+  useEffect(() => {
+    if (!insertRef) return;
+    insertRef.current = (text: string) => {
+      const el = box.current;
+      if (!el) return;
+      el.focus();
+      const sel = window.getSelection();
+      if (sel && saved.current && el.contains(saved.current.commonAncestorContainer)) {
+        sel.removeAllRanges();
+        sel.addRange(saved.current);
+      } else if (sel) {
+        // No cursor in the box yet: at the end of the text.
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      const before = el.innerHTML;
+      document.execCommand('insertText', false, text);
+      // A browser that refuses the command still gets the text, at the end.
+      const next = el.innerHTML === before ? `${value}${text}` : fromEditor(el.innerHTML);
+      if (next !== value) onChange(next);
+    };
+    return () => {
+      insertRef.current = null;
+    };
+  });
   function emit() {
     const el = box.current;
     if (!el) return;

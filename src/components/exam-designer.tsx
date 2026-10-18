@@ -42,14 +42,25 @@ import {
   questionKinds,
   questionLabel,
   totalMarks,
+  examWarnings,
+  paperSubject,
+  detectSubject,
+  subjectFigures,
+  subjectKinds,
+  subjectNames,
+  subjectTools,
   type ExamDocument,
   type ExamNode,
   type ExamRecord,
   type ExamStyle,
   type ExamSummary,
+  type ExamTool,
+  type FigureType,
   type QuestionKind,
+  type SubjectKind,
 } from '@/domain/exams';
 import {ExamPaper} from './exam-paper';
+import {EquationDialog, NodeTools, PrintCheck} from './exam-tools';
 import {useDigits} from './digits-provider';
 import {ar} from '@/i18n/ar';
 import {draftsFor, dropDraft, findDraft, isOffline, keepDraft, uploadDrafts} from '@/lib/exam-drafts';
@@ -68,7 +79,10 @@ const iconBtn =
 function readDemo(): ExamRecord[] {
   try {
     const raw = JSON.parse(localStorage.getItem(demoKey) ?? '[]') as ExamRecord[];
-    return raw.filter(r => examDocumentSchema.safeParse(r.document).success);
+    return raw.flatMap(r => {
+      const document = examDocumentSchema.safeParse(r.document);
+      return document.success ? [{...r, document: document.data}] : [];
+    });
   } catch {
     return [];
   }
@@ -437,7 +451,14 @@ function ExamEditor({
           if (draft || !navigator.onLine) keep();
           else
             try {
-              const r = await api({action: 'update', workspaceId, examId: record.id, version, title: name, document: doc});
+              const r = await api({
+                action: 'update',
+                workspaceId,
+                examId: record.id,
+                version,
+                title: name,
+                document: doc,
+              });
               setVersion(r.version);
               setUpdatedAt(r.updatedAt);
             } catch (e) {
@@ -496,12 +517,8 @@ function ExamEditor({
     const el = document.getElementById('exam-export');
     if (!el) return;
     try {
-      const {fitFooterToPage} = await import('@/lib/report-pdf');
-      await printElement(el, {
-        pageCss: '@page { size: A4; margin: 0; }',
-        width: '210mm',
-        prepare: copy => fitFooterToPage(copy, 1123, '.exam-cut', '.exam-end'),
-      });
+      // The paper is already laid out as A4 pages (see exam-paper.tsx).
+      await printElement(el, {pageCss: '@page { size: A4; margin: 0; }', width: '210mm'});
     } catch {
       setError(ar.examExportError);
     }
@@ -515,8 +532,8 @@ function ExamEditor({
       const name = `${(title.trim() || 'exam').replace(/[\\/:*?"<>|]+/g, '-')}.${kind}`;
       let blob: Blob;
       if (kind === 'pdf') {
-        const {reportToPdf} = await import('@/lib/report-pdf');
-        blob = await reportToPdf(el, 'portrait', {margin: 0, cuts: '.exam-cut', footer: '.exam-end'});
+        const {pagesToPdf} = await import('@/lib/report-pdf');
+        blob = await pagesToPdf([...el.querySelectorAll<HTMLElement>('.exam-page')]);
       } else {
         const {toBlob} = await import('html-to-image');
         blob = (await toBlob(el, {pixelRatio: 2, backgroundColor: '#ffffff'}))!;
@@ -544,6 +561,11 @@ function ExamEditor({
   }
   const platformDigits = useDigits();
   const apple = useApple();
+  const subject = paperSubject(doc);
+  const warnings = examWarnings(doc);
+  const [check, setCheck] = useState<(() => void) | null>(null);
+  // Printing and files first show what would make a wrong or empty paper; the teacher may go on anyway.
+  const guard = (action: () => void) => (warnings.length ? setCheck(() => action) : action());
   // Labels and totals use the paper's digit system (its own choice or the platform setting).
   const s = {...doc.style, digits: paperDigits(doc.style, platformDigits)};
   return (
@@ -572,7 +594,13 @@ function ExamEditor({
           role="status"
           className={`rounded-full px-3 py-1 text-xs ${status === 'error' ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-100' : status === 'saved' ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100' : 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100'}`}
         >
-          {status === 'saved' ? (onDevice ? ar.examSavedOnDevice : ar.examSaved) : status === 'error' ? ar.examNotSaved : ar.examSaving}
+          {status === 'saved'
+            ? onDevice
+              ? ar.examSavedOnDevice
+              : ar.examSaved
+            : status === 'error'
+              ? ar.examNotSaved
+              : ar.examSaving}
         </span>
         <button type="button" className={iconBtn} aria-label={ar.examUndo} disabled={!past.length} onClick={undo}>
           <Undo2 className="size-4" />
@@ -582,16 +610,16 @@ function ExamEditor({
         </button>
         {/* Computers and Android print the paper directly; iPhone and iPad print from the PDF's share sheet. */}
         {!apple && (
-          <button type="button" className={btn} disabled={exporting} onClick={() => void printPaper()}>
+          <button type="button" className={btn} disabled={exporting} onClick={() => guard(() => void printPaper())}>
             <Printer className="size-4" />
             {ar.quickExport.print}
           </button>
         )}
-        <button type="button" className={btn} disabled={exporting} onClick={() => exportAs('pdf')}>
+        <button type="button" className={btn} disabled={exporting} onClick={() => guard(() => void exportAs('pdf'))}>
           <FileDown className="size-4" />
           {apple ? ar.quickExport.pdf : 'PDF'}
         </button>
-        <button type="button" className={btn} disabled={exporting} onClick={() => exportAs('png')}>
+        <button type="button" className={btn} disabled={exporting} onClick={() => guard(() => void exportAs('png'))}>
           <ImageDown className="size-4" />
           PNG
         </button>
@@ -601,6 +629,7 @@ function ExamEditor({
           {error}
         </p>
       )}
+      {check && <PrintCheck warnings={warnings} onContinue={check} onClose={() => setCheck(null)} />}
       <div className="flex gap-2 lg:hidden" role="tablist" aria-label={ar.examViews}>
         {(['edit', 'preview'] as const).map(v => (
           <button
@@ -623,7 +652,11 @@ function ExamEditor({
           </details>
           <details className="panel group">
             <summary className="cursor-pointer list-none px-5 py-4 font-bold">{ar.examFormat}</summary>
-            <StylePanel style={doc.style} setStyle={setStyle} />
+            <StylePanel
+              style={doc.style}
+              setStyle={setStyle}
+              detected={detectSubject([doc.header.right, doc.header.center, doc.header.left].join('\n'))}
+            />
           </details>
           <section className="space-y-3" aria-label={ar.examQuestions}>
             <div className="flex items-center justify-between gap-3">
@@ -634,6 +667,16 @@ function ExamEditor({
                 {ar.examTotal}: <b>{examNumber(totalMarks(doc), s)}</b>
               </span>
             </div>
+            {warnings.length > 0 && (
+              <details className="rounded-xl border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
+                <summary className="cursor-pointer font-semibold">{ar.examTools.warnings(warnings.length)}</summary>
+                <ul className="mt-2 list-disc space-y-1 ps-5">
+                  {warnings.map(w => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
             {doc.questions.map((q, qi) => (
               <NodeCard
                 key={q.id}
@@ -643,6 +686,9 @@ function ExamEditor({
                 count={doc.questions.length}
                 ops={{update, add, removeAt, move, duplicate}}
                 style={s}
+                subject={subject}
+                tools={subjectTools[subject]}
+                figures={subjectFigures[subject]}
               />
             ))}
             <AddButtons
@@ -728,7 +774,7 @@ function Preview({doc}: {doc: ExamDocument}) {
             style={{transform: `scale(${scale})`, transformOrigin: 'top left', width: 794}}
             className="shadow-lg"
           >
-            <ExamPaper doc={doc} digits={digits} />
+            <ExamPaper doc={doc} digits={digits} gap={16} />
           </div>
         </div>
       </div>
@@ -782,6 +828,9 @@ function NodeCard({
   count,
   ops,
   style,
+  subject,
+  tools,
+  figures,
 }: {
   node: ExamNode;
   path: Path;
@@ -789,8 +838,13 @@ function NodeCard({
   count: number;
   ops: Ops;
   style: ExamStyle;
+  subject: SubjectKind;
+  tools: ExamTool[];
+  figures: FigureType[];
 }) {
   const level = path.length; // 1 question, 2 branch, 3 point
+  const insert = useRef<((text: string) => void) | null>(null);
+  const [equation, setEquation] = useState<'math' | 'chem' | null>(null);
   const i = path.at(-1)!;
   const children = 'children' in node ? (node.children as ExamNode[]) : [];
   const name = `${label} ${plainText(node.text).slice(0, 30)}`.trim();
@@ -810,7 +864,12 @@ function NodeCard({
             const kind = e.target.value as QuestionKind;
             ops.update(path, {
               kind,
-              options: kind === 'mcq' && !node.options.length ? ['', '', '', ''] : node.options,
+              options:
+                (kind === 'mcq' || kind === 'choice') && !node.options.length
+                  ? kind === 'mcq'
+                    ? ['', '', '', '']
+                    : ['', '', '']
+                  : node.options,
               pairs:
                 kind === 'match' && !node.pairs.length
                   ? [
@@ -901,9 +960,27 @@ function NodeCard({
         onChange={text => ops.update(path, {text})}
         onImage={image => ops.update(path, {image})}
         dir={style.language === 'en' ? 'ltr' : 'rtl'}
+        insertRef={insert}
       />
       <PictureField node={node} label={label} onChange={patch => ops.update(path, patch)} />
-      {node.kind === 'mcq' && (
+      <NodeTools
+        node={node}
+        level={level}
+        tools={tools}
+        figures={figures}
+        label={label}
+        update={patch => ops.update(path, patch)}
+        onEquation={setEquation}
+      />
+      {equation && (
+        <EquationDialog
+          mode={equation}
+          subject={subject}
+          onInsert={text => (insert.current ? insert.current(text) : ops.update(path, {text: node.text + text}))}
+          onClose={() => setEquation(null)}
+        />
+      )}
+      {(node.kind === 'mcq' || node.kind === 'choice') && (
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
           {node.options.map((o, k) => (
             <div key={k} className="flex items-center gap-1">
@@ -993,6 +1070,9 @@ function NodeCard({
               count={children.length}
               ops={ops}
               style={style}
+              subject={subject}
+              tools={tools}
+              figures={figures}
             />
           ))}
           <AddButtons
@@ -1029,7 +1109,9 @@ function DictatedText({
   onChange,
   onImage,
   dir,
+  insertRef,
 }: {
+  insertRef?: React.RefObject<((text: string) => void) | null>;
   onImage?: (dataUrl: string) => void;
   label: string;
   value: string;
@@ -1075,6 +1157,7 @@ function DictatedText({
       <RichEditor
         label={label}
         placeholder={placeholder}
+        insertRef={insertRef}
         dir={dir}
         value={value}
         onChange={onChange}
@@ -1194,6 +1277,16 @@ function HeaderPanel({
           onChange={e => setHeader({closing: e.target.value})}
         />
       </label>
+      <label className="field">
+        <span className="text-xs">{ar.examTools.teacher}</span>
+        <textarea
+          className="control min-h-16 py-2 text-sm leading-6"
+          maxLength={200}
+          placeholder={'مدرس المادة\nأ. '}
+          value={h.teacher}
+          onChange={e => setHeader({teacher: e.target.value})}
+        />
+      </label>
       <LogoPicker logo={h.logo} position={h.logoPosition} onChange={setHeader} />
     </div>
   );
@@ -1264,7 +1357,15 @@ function LogoPicker({
   );
 }
 
-function StylePanel({style: s, setStyle}: {style: ExamStyle; setStyle: (p: Partial<ExamStyle>) => void}) {
+function StylePanel({
+  style: s,
+  setStyle,
+  detected,
+}: {
+  style: ExamStyle;
+  setStyle: (p: Partial<ExamStyle>) => void;
+  detected: SubjectKind;
+}) {
   const select = <K extends keyof ExamStyle>(key: K, label: string, options: [ExamStyle[K], string][]) => (
     <label className="field">
       <span className="text-xs">{label}</span>
@@ -1281,7 +1382,7 @@ function StylePanel({style: s, setStyle}: {style: ExamStyle; setStyle: (p: Parti
       </select>
     </label>
   );
-  const toggle = (key: 'questionFrames' | 'showMarks' | 'showTotal', label: string) => (
+  const toggle = (key: 'questionFrames' | 'showMarks' | 'showTotal' | 'pageNumbers' | 'fitOnePage', label: string) => (
     <label className="flex min-h-10 items-center gap-2 text-sm">
       <input type="checkbox" checked={s[key]} onChange={e => setStyle({[key]: e.target.checked})} />
       {label}
@@ -1289,6 +1390,23 @@ function StylePanel({style: s, setStyle}: {style: ExamStyle; setStyle: (p: Parti
   );
   return (
     <div className="grid gap-4 border-t border-border p-4 sm:grid-cols-2 sm:p-5">
+      {select('subject', ar.examTools.subject, [
+        ['auto', ar.examTools.auto(subjectNames[detected])],
+        ...subjectKinds.map(k => [k, subjectNames[k]] as [ExamStyle['subject'], string]),
+      ])}
+      <label className="field">
+        <span className="text-xs">
+          {ar.examTools.paperChoose} ({ar.examTools.paperChooseHint})
+        </span>
+        <input
+          type="number"
+          min={0}
+          max={40}
+          className="control !min-h-10"
+          value={s.choose}
+          onChange={e => setStyle({choose: Math.max(0, Math.min(40, Math.trunc(Number(e.target.value) || 0)))})}
+        />
+      </label>
       {select(
         'font',
         ar.examFont,
@@ -1379,6 +1497,8 @@ function StylePanel({style: s, setStyle}: {style: ExamStyle; setStyle: (p: Parti
         {toggle('showMarks', ar.examShowMarks)}
         {toggle('showTotal', ar.examShowTotal)}
         {toggle('questionFrames', ar.examQuestionFrames)}
+        {toggle('pageNumbers', ar.examTools.pages)}
+        {toggle('fitOnePage', ar.examTools.fitOne)}
       </div>
     </div>
   );

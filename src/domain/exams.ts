@@ -3,7 +3,7 @@ import {z} from 'zod';
 // An exam paper: a header like the official sheet, questions with branches (أ، ب، ج) and points (1، 2، 3), and
 // page styling. Every node may be free text or a ready type (choice, true/false, fill-in, matching) and may leave
 // blank lines for the answer. The whole document is stored as one JSON value per exam.
-export const questionKinds = ['text', 'mcq', 'truefalse', 'blank', 'match'] as const;
+export const questionKinds = ['text', 'mcq', 'truefalse', 'blank', 'match', 'choice'] as const;
 export type QuestionKind = (typeof questionKinds)[number];
 export const kindNames: Record<QuestionKind, string> = {
   text: 'نص حر',
@@ -11,7 +11,104 @@ export const kindNames: Record<QuestionKind, string> = {
   truefalse: 'صح أو خطأ',
   blank: 'املأ الفراغ',
   match: 'مزاوجة',
+  choice: 'اختر من بين الأقواس',
 };
+
+// Each subject sees only the tools it needs: equations for mathematics and the sciences, chemical formulas for
+// chemistry, Quran and hadith for Islamic education, poetry and framed passages for Arabic… The kind is read from the
+// subject written in the header, and the teacher may set it by hand.
+export const subjectKinds = [
+  'general',
+  'math',
+  'physics',
+  'chemistry',
+  'biology',
+  'arabic',
+  'islamic',
+  'english',
+  'social',
+] as const;
+export type SubjectKind = (typeof subjectKinds)[number];
+export const subjectNames: Record<SubjectKind, string> = {
+  general: 'عامة',
+  math: 'الرياضيات',
+  physics: 'الفيزياء',
+  chemistry: 'الكيمياء',
+  biology: 'الأحياء والعلوم',
+  arabic: 'اللغة العربية',
+  islamic: 'التربية الإسلامية',
+  english: 'اللغة الإنكليزية',
+  social: 'الاجتماعيات',
+};
+export const examTools = [
+  'equation',
+  'chemistry',
+  'table',
+  'figure',
+  'quran',
+  'hadith',
+  'poem',
+  'box',
+  'space',
+  'grid',
+] as const;
+export type ExamTool = (typeof examTools)[number];
+export const figureTypes = [
+  'angle',
+  'rightTriangle',
+  'circle',
+  'numberLine',
+  'coordinates',
+  'incline',
+  'pointsLine',
+  'vectors',
+  'benzene',
+] as const;
+export type FigureType = (typeof figureTypes)[number];
+export const subjectTools: Record<SubjectKind, ExamTool[]> = {
+  general: ['table', 'box', 'space'],
+  math: ['equation', 'table', 'figure', 'space', 'grid'],
+  physics: ['equation', 'table', 'figure', 'space', 'grid'],
+  chemistry: ['equation', 'chemistry', 'table', 'figure', 'space'],
+  biology: ['chemistry', 'table', 'box', 'space'],
+  arabic: ['poem', 'box', 'space'],
+  islamic: ['quran', 'hadith', 'box', 'space'],
+  english: ['box', 'table', 'space'],
+  social: ['table', 'box', 'space'],
+};
+export const subjectFigures: Record<SubjectKind, FigureType[]> = {
+  general: [],
+  math: ['angle', 'rightTriangle', 'circle', 'numberLine', 'coordinates'],
+  physics: ['incline', 'pointsLine', 'vectors', 'coordinates', 'numberLine'],
+  chemistry: ['benzene'],
+  biology: [],
+  arabic: [],
+  islamic: [],
+  english: [],
+  social: [],
+};
+const subjectWords: [SubjectKind, RegExp][] = [
+  ['math', /رياضيات|رياضة|الجبر|الهندسة|math/i],
+  ['physics', /فيزياء|physics/i],
+  ['chemistry', /كيمياء|chemistry/i],
+  ['biology', /أحياء|احياء|الأحياء|علوم|biology|science/i],
+  ['islamic', /إسلامية|اسلامية|القرآن|القران|التربية الدينية|islamic/i],
+  ['arabic', /اللغة العربية|العربية|عربي|القواعد|الأدب|arabic/i],
+  ['english', /إنكليزية|انكليزية|إنجليزية|انجليزية|english/i],
+  ['social', /اجتماعيات|التاريخ|الجغرافية|الجغرافيا|الوطنية|social|history|geography/i],
+];
+// The subject named after «المادة» (or «Subject») in the header; otherwise any subject word in it.
+export function detectSubject(header: string): SubjectKind {
+  const named = header.match(/(?:المادة|Subject)\s*[:：]\s*([^\n]+)/i)?.[1] ?? header;
+  return subjectWords.find(([, re]) => re.test(named))?.[0] ?? 'general';
+}
+export const paperSubject = (doc: {
+  header: {right: string; center: string; left: string};
+  style: {subject: SubjectKind | 'auto'};
+}) =>
+  doc.style.subject !== 'auto'
+    ? doc.style.subject
+    : detectSubject([doc.header.right, doc.header.center, doc.header.left].join('\n'));
 
 const id = z.string().regex(/^[a-z0-9]{4,24}$/);
 const node = {
@@ -30,6 +127,39 @@ const node = {
     .regex(/^(data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+)?$/)
     .default(''),
   imageWidth: z.int().min(15).max(100).default(60),
+  // A heading printed above a question («القواعد:», «Reading Comprehension»).
+  section: z.string().max(80).default(''),
+  // «أجب عن N فقط» among this node's parts (0: all of them).
+  choose: z.int().min(0).max(20).default(0),
+  // The answer room under the text: ruled lines, blank space, or a squared grid (its height in lines).
+  answer: z.enum(['lines', 'space', 'grid']).default('lines'),
+  table: z
+    .object({
+      rows: z
+        .array(z.array(z.string().max(200)).min(1).max(8))
+        .min(1)
+        .max(12),
+      header: z.boolean(),
+      caption: z.string().max(120),
+    })
+    .strict()
+    .nullable()
+    .default(null),
+  figure: z
+    .object({type: z.enum(figureTypes), values: z.record(z.string().max(16), z.string().max(40))})
+    .strict()
+    .nullable()
+    .default(null),
+  // A verse, a hadith, lines of poetry or a framed passage, under the question text.
+  quote: z
+    .object({
+      style: z.enum(['quran', 'hadith', 'poem', 'box']),
+      text: z.string().max(4000),
+      source: z.string().max(150),
+    })
+    .strict()
+    .nullable()
+    .default(null),
 };
 const pointSchema = z.object({...node}).strict();
 const branchSchema = z.object({...node, children: z.array(pointSchema).max(20)}).strict();
@@ -39,14 +169,16 @@ export type ExamBranch = z.infer<typeof branchSchema>;
 export type ExamQuestion = z.infer<typeof questionSchema>;
 export type ExamNode = ExamPoint | ExamBranch | ExamQuestion;
 
-export const examFonts = ['plex', 'naskh', 'tahoma'] as const;
+export const examFonts = ['plex', 'amiri', 'naskh', 'tahoma'] as const;
 export const fontFamilies: Record<(typeof examFonts)[number], string> = {
   plex: "'IBM Plex Sans Arabic', Tahoma, sans-serif",
+  amiri: "'Amiri', 'Traditional Arabic', serif",
   naskh: "'Traditional Arabic', 'Times New Roman', serif",
   tahoma: 'Tahoma, Arial, sans-serif',
 };
 export const fontNames: Record<(typeof examFonts)[number], string> = {
   plex: 'IBM Plex (افتراضي)',
+  amiri: 'أميري (نسخ مع التشكيل)',
   naskh: 'نسخ تقليدي',
   tahoma: 'Tahoma',
 };
@@ -73,6 +205,13 @@ export const examStyleSchema = z
     pointSuffix: z.enum(itemSuffixes).default('-'),
     // Digits on the paper: the platform setting, Hindi (١٢٣) or Latin (123).
     digits: z.enum(['auto', 'arab', 'latn']).default('auto'),
+    subject: z.enum(['auto', ...subjectKinds]).default('auto'),
+    // «أجب عن N أسئلة فقط» for the whole paper (0: all of them).
+    choose: z.int().min(0).max(40).default(0),
+    // «الصفحة ١ من ٢» and «يتبع ←» when the paper runs over one page.
+    pageNumbers: z.boolean().default(true),
+    // Make the paper fit on one page by reducing the type size a little.
+    fitOnePage: z.boolean().default(false),
   })
   .strict();
 export type ExamStyle = z.infer<typeof examStyleSchema>;
@@ -84,6 +223,8 @@ export const examHeaderSchema = z
     note: z.string().max(3000),
     noteAlign: z.enum(['right', 'center', 'left']).default('right'),
     closing: z.string().max(300),
+    // «مدرس المادة» and the teacher's name, at the end of the paper.
+    teacher: z.string().max(200).default(''),
     logo: z
       .string()
       .max(60000)
@@ -127,7 +268,7 @@ export const emptyNode = (kind: QuestionKind = 'text') => ({
   marks: null,
   kind,
   lines: 0,
-  options: kind === 'mcq' ? ['', '', '', ''] : [],
+  options: kind === 'mcq' ? ['', '', '', ''] : kind === 'choice' ? ['', '', ''] : [],
   pairs:
     kind === 'match'
       ? [
@@ -138,6 +279,12 @@ export const emptyNode = (kind: QuestionKind = 'text') => ({
       : [],
   image: '',
   imageWidth: 60,
+  section: '',
+  choose: 0,
+  answer: 'lines' as const,
+  table: null,
+  figure: null,
+  quote: null,
 });
 export const emptyQuestion = (kind: QuestionKind = 'text'): ExamQuestion => ({...emptyNode(kind), children: []});
 export const emptyBranch = (kind: QuestionKind = 'text'): ExamBranch => ({...emptyNode(kind), children: []});
@@ -161,6 +308,10 @@ export const defaultExamStyle: ExamStyle = {
   branchSuffix: '-',
   pointSuffix: '-',
   digits: 'auto',
+  subject: 'auto',
+  choose: 0,
+  pageNumbers: true,
+  fitOnePage: false,
 };
 // The paper's digits: its own choice, or the platform setting (English papers default to Latin digits).
 export const paperDigits = (style: ExamStyle, platform: 'arab' | 'latn'): 'arab' | 'latn' =>
@@ -175,6 +326,7 @@ export function newExam(info: {school: string; className: string; subject: strin
       note: 'ملاحظة: أجب عن جميع الأسئلة',
       noteAlign: 'right',
       closing: 'مع أطيب التمنيات بالتوفيق والنجاح',
+      teacher: 'مدرس المادة',
       logo: '',
       logoPosition: 'left',
     },
@@ -228,13 +380,96 @@ export function pointLabel(i: number, style: ExamStyle) {
 }
 export const optionLabel = (i: number, style: ExamStyle) => (style.language === 'en' ? pick(latin, i) : pick(abjad, i));
 
-// Marks of a node: its own when set, otherwise the sum of its parts.
+// The marks counted when only `choose` of several parts are answered: the highest ones (all equal on a real paper).
+const best = (marks: number[], choose: number) =>
+  (choose > 0 && choose < marks.length ? [...marks].sort((a, b) => b - a).slice(0, choose) : marks).reduce(
+    (a, b) => a + b,
+    0
+  );
+// Marks of a node: its own when set, otherwise the sum of its parts (only the parts to answer when it says «أجب عن N»).
 export function nodeMarks(n: ExamNode): number | null {
   if (n.marks !== null) return n.marks;
   const parts = 'children' in n ? (n.children as ExamNode[]).map(nodeMarks).filter((m): m is number => m !== null) : [];
-  return parts.length ? parts.reduce((a, b) => a + b, 0) : null;
+  return parts.length ? best(parts, n.choose ?? 0) : null;
 }
-export const totalMarks = (doc: ExamDocument) => doc.questions.map(nodeMarks).reduce<number>((a, m) => a + (m ?? 0), 0);
+export const totalMarks = (doc: ExamDocument) =>
+  best(
+    doc.questions.map(q => nodeMarks(q) ?? 0),
+    doc.style.choose ?? 0
+  );
+// The marks of the questions under a section heading, up to the next heading.
+export function sectionMarks(doc: ExamDocument, index: number) {
+  let sum = 0;
+  for (let i = index; i < doc.questions.length; i++) {
+    if (i > index && doc.questions[i].section) break;
+    sum += nodeMarks(doc.questions[i]) ?? 0;
+  }
+  return sum;
+}
+// «أجب عن أربعة أسئلة فقط»: counted things take the opposite gender in Arabic (ثلاثة أسئلة، ثلاثة فروع).
+const countWords = ['', 'واحد', 'اثنين', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة'];
+const englishWords = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+export function chooseText(count: number, style: ExamStyle, of: 'questions' | 'parts') {
+  if (style.language === 'en')
+    return of === 'questions'
+      ? `Answer ${englishWords[count] ?? count} questions only`
+      : `(Choose ${englishWords[count] ?? count} only)`;
+  if (of === 'parts') return `(أجب عن ${countWords[count] ?? numberIn(count, style)} فقط)`;
+  if (count === 1) return 'أجب عن سؤال واحد فقط';
+  if (count === 2) return 'أجب عن سؤالين فقط';
+  return `أجب عن ${countWords[count] ?? numberIn(count, style)} ${count <= 10 ? 'أسئلة' : 'سؤالًا'} فقط`;
+}
+// The paper-wide instruction: how many questions, and the marks of each when they are all equal.
+export function paperInstruction(doc: ExamDocument, style: ExamStyle) {
+  const n = doc.style.choose ?? 0;
+  if (!n || n >= doc.questions.length) return '';
+  const marks = doc.questions.map(q => nodeMarks(q));
+  const same = marks.every(m => m !== null && m === marks[0]) ? marks[0] : null;
+  if (style.language === 'en')
+    return `Note: ${chooseText(n, style, 'questions')}${same !== null ? `, ${same} marks each` : ''}.`;
+  return `ملاحظة: ${chooseText(n, style, 'questions')}${same !== null ? `، لكل سؤال ${numberIn(same, style)} ${marksWord(same)}` : ''}`;
+}
+
+// Checked before printing: what would make a wrong or empty paper.
+const declared = (text: string) => {
+  const m = text.match(/(?:الدرجة الكلية|الدرجة|Marks|Total)\s*[:：]?\s*([0-9٠-٩]+)/i);
+  return m ? Number(m[1].replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))) : null;
+};
+const filled = (n: ExamNode): boolean =>
+  !!(
+    n.text.replace(/<[^>]+>|&nbsp;|\s/g, '') ||
+    n.image ||
+    n.table ||
+    n.figure ||
+    n.quote?.text.trim() ||
+    n.options.some(Boolean) ||
+    n.pairs.some(p => p.a || p.b) ||
+    ('children' in n && (n.children as ExamNode[]).some(filled))
+  );
+export function examWarnings(doc: ExamDocument): string[] {
+  const out: string[] = [];
+  const style = {...doc.style, digits: 'latn' as const};
+  if (!doc.questions.some(filled)) out.push('الورقة فارغة: لا يوجد سؤال مكتوب.');
+  doc.questions.forEach((q, i) => {
+    const name = questionLabel(i, style);
+    if (!filled(q)) out.push(`${name} فارغ.`);
+    else if (doc.style.showMarks && nodeMarks(q) === null) out.push(`${name} بلا درجة.`);
+    if (q.choose && q.choose >= q.children.length) out.push(`${name}: «أجب عن ${q.choose}» أكبر من عدد فروعه.`);
+    const dollars = [q, ...q.children, ...q.children.flatMap(b => b.children)].some(
+      n => (n.text.replace(/\\\$/g, '').match(/\$/g)?.length ?? 0) % 2 === 1
+    );
+    if (dollars) out.push(`${name}: معادلة غير مكتملة (علامة $ ناقصة).`);
+  });
+  if (doc.style.choose && doc.style.choose >= doc.questions.length)
+    out.push('عدد الأسئلة المطلوب الإجابة عنها أكبر من عدد الأسئلة أو يساويه.');
+  const h = doc.header;
+  if (![h.right, h.center, h.left].some(z => z.trim())) out.push('رأس الورقة فارغ (المدرسة والمادة والصف).');
+  const want = declared([h.right, h.center, h.left].join('\n'));
+  const total = totalMarks(doc);
+  if (want !== null && total > 0 && want !== total)
+    out.push(`مجموع الدرجات (${total}) لا يساوي الدرجة الكلية المكتوبة في الرأس (${want}).`);
+  return out;
+}
 // Arabic counting: درجة واحدة، درجتان، 3–10 درجات، 11 فأكثر درجة.
 const marksWord = (m: number) =>
   m === 1 ? 'درجة' : m === 2 ? 'درجتان' : Number.isInteger(m) && m >= 3 && m <= 10 ? 'درجات' : 'درجة';

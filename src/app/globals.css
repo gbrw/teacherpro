@@ -586,3 +586,69 @@ dialog:modal {
     animation: none;
   }
 }
+/* Equations in exam papers stay left to right inside Arabic lines. */
+.exam-math {
+  display: inline-block;
+  unicode-bidi: isolate;
+  direction: ltr;
+}
+.exam-math-block {
+  display: block;
+  margin: 4px 0;
+  text-align: center;
+  direction: ltr;
+}
+.exam-paper .katex {
+  font-size: 1.08em;
+}
+/* Amiri (exam papers: Quran, hadith, poetry, and the «أميري» paper font). Its Arabic glyphs cover Arabic letters only
+   and its Latin glyphs the digits and punctuation; with one face for everything, parentheses after Arabic text would
+   come out reversed. Fonts: SIL Open Font License (public/fonts/AMIRI-LICENSE.txt). */
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/amiri-arabic-400-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
+}
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/amiri-arabic-700-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
+}
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/amiri-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+  font-family: 'Amiri';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/amiri-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+  font-family: 'Amiri Quran';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/amiri-quran-arabic-400-normal.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F;
+}
+@font-face {
+  font-family: 'Amiri Quran';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/amiri-quran-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F;
+}

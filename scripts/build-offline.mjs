@@ -1,5 +1,5 @@
 import {build} from 'esbuild';
-import {mkdir, writeFile, readFile, copyFile} from 'node:fs/promises';
+import {mkdir, writeFile, readFile, copyFile, readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
@@ -17,6 +17,9 @@ const result = await build({
   outdir: 'public/offline-assets',
   entryNames: 'app-[hash]',
   chunkNames: 'part-[hash]',
+  // Equations (KaTeX) and the Quran and poetry font (Amiri) bring their own styles and fonts.
+  assetNames: 'font-[hash]',
+  loader: {'.woff2': 'file', '.woff': 'file', '.ttf': 'file'},
   metafile: true,
   platform: 'browser',
   target: ['es2022'],
@@ -35,12 +38,15 @@ const result = await build({
   logLevel: 'error',
 });
 const scripts = [];
+const styles = [];
 let jsPath = '';
 const js = createHash('sha256');
 for (const file of result.outputFiles) {
   await writeFile(file.path, file.contents);
   const path = '/offline-assets/' + file.path.split(/[\\/]/).pop();
-  scripts.push(path);
+  if (path.endsWith('.css')) styles.push(path);
+  // Browsers take the woff2 fonts; the older formats stay on the server, out of the device copy.
+  if (!/\.(woff|ttf)$/.test(path)) scripts.push(path);
   if (/[\\/]app-[^\\/]+\.js$/.test(file.path)) jsPath = path;
   js.update(file.contents);
 }
@@ -72,13 +78,15 @@ const css = fontCss + compiled.css,
   cssHash = createHash('sha256').update(css).digest('hex').slice(0, 12),
   cssPath = `/offline-assets/style-${cssHash}.css`;
 await writeFile(`public${cssPath}`, css);
-const shell = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#2563eb"><title>مسار · العمل دون إنترنت</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/icon-192.png"><link rel="stylesheet" href="${cssPath}"></head><body><div id="app">جارٍ فتح مساحة العمل المحلية…</div><script type="module" src="${jsPath}"></script></body></html>`;
+const shell = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#2563eb"><title>مسار · العمل دون إنترنت</title><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/icon-192.png"><link rel="stylesheet" href="${cssPath}">${styles.map(p => `<link rel="stylesheet" href="${p}">`).join('')}</head><body><div id="app">جارٍ فتح مساحة العمل المحلية…</div><script type="module" src="${jsPath}"></script></body></html>`;
 await writeFile('public/offline-shell.html', shell);
 const resources = [
   '/offline-shell.html',
   ...scripts,
   cssPath,
   ...fonts.map(f => `/offline-assets/${f.name}`),
+  // Amiri for exam papers (Quran, hadith, poetry), declared in globals.css.
+  ...(await readdir('public/fonts')).filter(f => f.endsWith('.woff2')).map(f => `/fonts/${f}`),
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

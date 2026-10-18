@@ -203,5 +203,9 @@ test('computers and Android print the exam paper directly; iPhone gets «طبا�
     };
   });
   await page.getByRole('button', {name: 'طباعة', exact: true}).click();
+  // A new paper has an empty question: the check before printing says so, and the teacher may go on.
+  const check = page.getByRole('dialog', {name: 'راجع هذه الملاحظات قبل الطباعة'});
+  await expect(check).toContainText('السؤال الأول فارغ');
+  await check.getByRole('button', {name: 'متابعة رغم ذلك'}).click();
   await expect(page.locator('body')).toHaveAttribute('data-printed', /السؤال الأول/);
 });

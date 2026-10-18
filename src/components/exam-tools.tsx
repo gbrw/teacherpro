@@ -1,0 +1,613 @@
+'use client';
+import {useEffect, useRef, useState} from 'react';
+import {
+  AlertTriangle,
+  BookOpen,
+  FlaskConical,
+  Grid3x3,
+  PenLine,
+  Quote,
+  Shapes,
+  Sigma,
+  Square,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {ar} from '@/i18n/ar';
+import {mathHtml} from '@/lib/exam-math';
+import {figureTypes, type ExamNode, type ExamTool, type FigureType, type SubjectKind} from '@/domain/exams';
+import {figureDefaults, figureFields, figureNames} from './exam-figures';
+
+const t = ar.examTools;
+const btn =
+  'flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-semibold hover:bg-muted disabled:opacity-40';
+const iconBtn =
+  'grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-30';
+
+// ---------- Equations ----------
+// Each button puts a piece of LaTeX at the cursor; an empty {} gets the cursor so the teacher types inside it.
+type Key = [label: string, latex: string];
+const mathKeys: Key[] = [
+  ['a/b', '\\frac{}{}'],
+  ['√', '\\sqrt{}'],
+  ['ⁿ√', '\\sqrt[]{}'],
+  ['xⁿ', '^{}'],
+  ['xₙ', '_{}'],
+  ['|x|', '\\left|  \\right|'],
+  ['Σ', '\\sum_{i=1}^{n} '],
+  ['log', '\\log_{}'],
+  ['lim', '\\lim_{x \\to } '],
+  ['∫', '\\int_{}^{} \\, dx'],
+  ['∠', '\\angle '],
+  ['°', '^{\\circ}'],
+  ['π', '\\pi '],
+  ['θ', '\\theta '],
+  ['∞', '\\infty '],
+  ['±', '\\pm '],
+  ['×', '\\times '],
+  ['÷', '\\div '],
+  ['≤', '\\le '],
+  ['≥', '\\ge '],
+  ['≠', '\\ne '],
+  ['≈', '\\approx '],
+  ['∈', '\\in '],
+  ['∉', '\\notin '],
+  ['⊂', '\\subset '],
+  ['∪', '\\cup '],
+  ['∩', '\\cap '],
+  ['∅', '\\emptyset '],
+  ['ℝ', '\\mathbb{R}'],
+  ['ℕ', '\\mathbb{N}'],
+  ['ℤ', '\\mathbb{Z}'],
+  ['sin', '\\sin '],
+  ['cos', '\\cos '],
+  ['tan', '\\tan '],
+  ['AB̅', '\\overline{}'],
+  ['v⃗', '\\vec{}'],
+  ['→', '\\to '],
+  ['[ ]', '\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}'],
+];
+const physicsKeys: Key[] = [
+  ['a/b', '\\frac{}{}'],
+  ['√', '\\sqrt{}'],
+  ['xⁿ', '^{}'],
+  ['xₙ', '_{}'],
+  ['×10ⁿ', '\\times 10^{}'],
+  ['Δ', '\\Delta '],
+  ['θ', '\\theta '],
+  ['α', '\\alpha '],
+  ['ω', '\\omega '],
+  ['λ', '\\lambda '],
+  ['μ', '\\mu '],
+  ['ρ', '\\rho '],
+  ['Ω', '\\Omega '],
+  ['°', '^{\\circ}'],
+  ['v⃗', '\\vec{}'],
+  ['وحدة', '\\,\\mathrm{}'],
+  ['m/s²', '\\,\\mathrm{m/s^2}'],
+  ['≈', '\\approx '],
+  ['∝', '\\propto '],
+  ['×', '\\times '],
+  ['→', '\\to '],
+  ['sin', '\\sin '],
+  ['cos', '\\cos '],
+  ['tan', '\\tan '],
+];
+const chemistryKeys: Key[] = [
+  ['→', ' -> '],
+  ['⇌', ' <=> '],
+  ['↑ غاز', ' ^'],
+  ['↓ راسب', ' v'],
+  ['+', ' + '],
+  ['(aq)', '(aq)'],
+  ['(s)', '(s)'],
+  ['(l)', '(l)'],
+  ['(g)', '(g)'],
+  ['²⁻', '^2-'],
+  ['⁺', '^+'],
+  ['⁻', '^-'],
+  ['→ Δ', ' ->[\\Delta] '],
+  ['·H₂O', '*5H2O'],
+];
+export function EquationDialog({
+  mode,
+  subject,
+  onInsert,
+  onClose,
+}: {
+  mode: 'math' | 'chem';
+  subject: SubjectKind;
+  onInsert: (text: string) => void;
+  onClose: () => void;
+}) {
+  const [value, setValue] = useState('');
+  const [display, setDisplay] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = dialog.current;
+    if (d && !d.open) d.showModal();
+    box.current?.focus();
+  }, []);
+  const keys = mode === 'chem' ? chemistryKeys : subject === 'physics' ? physicsKeys : mathKeys;
+  const latex = mode === 'chem' ? `\\ce{${value}}` : value;
+  function put(piece: string) {
+    const el = box.current;
+    const start = el?.selectionStart ?? value.length,
+      end = el?.selectionEnd ?? value.length;
+    const next = value.slice(0, start) + piece + value.slice(end);
+    setValue(next);
+    // The cursor goes inside the first empty {} of what was inserted, otherwise after it.
+    const hole = piece.indexOf('{}');
+    const at = start + (hole >= 0 ? hole + 1 : piece.length);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(at, at);
+    });
+  }
+  // The equation goes into the text once the dialog has closed: while it is open the page behind it cannot take focus.
+  const pending = useRef('');
+  const done = () => {
+    if (value.trim()) pending.current = display ? `$$${latex}$$` : ` $${latex}$ `;
+    dialog.current?.close();
+  };
+  return (
+    <dialog
+      ref={dialog}
+      onClose={() => {
+        if (pending.current) onInsert(pending.current);
+        onClose();
+      }}
+      aria-labelledby="eq-title"
+      className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-2xl border border-border bg-background p-0 text-foreground shadow-2xl backdrop:bg-black/30"
+    >
+      <div className="space-y-3 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="eq-title" className="font-bold">
+            {mode === 'chem' ? t.chemTitle : t.eqTitle}
+          </h2>
+          <button type="button" className={iconBtn} aria-label={t.cancel} onClick={() => dialog.current?.close()}>
+            <X className="size-4" />
+          </button>
+        </div>
+        <p className="text-xs text-muted-foreground">{mode === 'chem' ? t.chemHint : t.eqHint}</p>
+        <div className="flex flex-wrap gap-1" role="group" aria-label={mode === 'chem' ? t.chemTitle : t.eqTitle}>
+          {keys.map(([label, piece]) => (
+            <button
+              key={label + piece}
+              type="button"
+              className="min-h-8 min-w-9 rounded-lg border border-border bg-card px-2 text-sm hover:bg-muted"
+              dir="ltr"
+              onClick={() => put(piece)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <label className="field">
+          <span className="text-xs">{mode === 'chem' ? t.chemInput : t.eqInput}</span>
+          <textarea
+            ref={box}
+            dir="ltr"
+            rows={2}
+            className="control font-mono text-sm"
+            value={value}
+            onChange={e => setValue(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                done();
+              }
+            }}
+          />
+        </label>
+        <div>
+          <p className="mb-1 text-xs font-semibold">{t.preview}</p>
+          <div
+            className="min-h-14 overflow-x-auto rounded-xl border border-border bg-white p-3 text-center text-lg text-black"
+            role="img"
+            aria-label={t.preview}
+            dangerouslySetInnerHTML={{__html: value.trim() ? mathHtml(latex, true) : ''}}
+          />
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={display} onChange={e => setDisplay(e.target.checked)} />
+          {t.display}
+        </label>
+        <div className="flex justify-end gap-2">
+          <button type="button" className={btn} onClick={() => dialog.current?.close()}>
+            {t.cancel}
+          </button>
+          <button
+            type="button"
+            className="flex min-h-9 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-40"
+            disabled={!value.trim()}
+            onClick={done}
+          >
+            {t.insert}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+// ---------- The tools of one question, branch or point ----------
+const quoteIcons = {quran: BookOpen, hadith: Quote, poem: PenLine, box: Square} as const;
+export function NodeTools({
+  node,
+  level,
+  tools,
+  figures,
+  label,
+  update,
+  onEquation,
+}: {
+  node: ExamNode;
+  level: number;
+  tools: ExamTool[];
+  figures: FigureType[];
+  label: string;
+  update: (patch: Partial<ExamNode>) => void;
+  onEquation: (mode: 'math' | 'chem') => void;
+}) {
+  const has = (tool: ExamTool) => tools.includes(tool);
+  const children = 'children' in node ? (node.children as ExamNode[]) : [];
+  const quoteStyles = (['quran', 'hadith', 'poem', 'box'] as const).filter(has);
+  const answerKinds = (['lines', 'space', 'grid'] as const).filter(k => k === 'lines' || has(k));
+  return (
+    <div className="mt-2 space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label={`${t.title}: ${label}`}>
+        {has('equation') && (
+          <button type="button" className={btn} onClick={() => onEquation('math')}>
+            <Sigma className="size-4" />
+            {t.equation}
+          </button>
+        )}
+        {has('chemistry') && (
+          <button type="button" className={btn} onClick={() => onEquation('chem')}>
+            <FlaskConical className="size-4" />
+            {t.chemistry}
+          </button>
+        )}
+        {has('table') && !node.table && (
+          <button
+            type="button"
+            className={btn}
+            onClick={() =>
+              update({
+                table: {
+                  rows: [
+                    ['', '', ''],
+                    ['', '', ''],
+                    ['', '', ''],
+                  ],
+                  header: true,
+                  caption: '',
+                },
+              })
+            }
+          >
+            <Grid3x3 className="size-4" />
+            {t.table}
+          </button>
+        )}
+        {has('figure') && figures.length > 0 && !node.figure && (
+          <button
+            type="button"
+            className={btn}
+            onClick={() => update({figure: {type: figures[0], values: figureDefaults(figures[0])}})}
+          >
+            <Shapes className="size-4" />
+            {t.figure}
+          </button>
+        )}
+        {!node.quote &&
+          quoteStyles.map(style => {
+            const Icon = quoteIcons[style];
+            return (
+              <button
+                key={style}
+                type="button"
+                className={btn}
+                onClick={() => update({quote: {style, text: '', source: ''}})}
+              >
+                <Icon className="size-4" />
+                {t[style]}
+              </button>
+            );
+          })}
+        {node.lines > 0 && answerKinds.length > 1 && (
+          <label className="flex items-center gap-1 text-xs">
+            {t.answer}
+            <select
+              className="control !min-h-9 !w-auto !py-1 text-xs"
+              aria-label={`${t.answer}: ${label}`}
+              value={node.answer}
+              onChange={e => update({answer: e.target.value as ExamNode['answer']})}
+            >
+              {answerKinds.map(k => (
+                <option key={k} value={k}>
+                  {k === 'lines' ? t.answerLines : k === 'space' ? t.answerSpace : t.answerGrid}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {level < 3 && children.length >= 2 && (
+          <label className="flex items-center gap-1 text-xs">
+            {t.choose}
+            <input
+              type="number"
+              min={0}
+              max={children.length - 1}
+              className="control !min-h-9 !w-14 !px-2 !py-1 text-xs"
+              aria-label={`${t.choose}: ${label}`}
+              value={node.choose}
+              onChange={e =>
+                update({choose: Math.max(0, Math.min(children.length - 1, Math.trunc(Number(e.target.value) || 0)))})
+              }
+            />
+            {t.chooseOf}
+          </label>
+        )}
+      </div>
+      {level === 1 && (
+        <label className="flex items-center gap-2 text-xs">
+          <span className="shrink-0">{t.section}</span>
+          <input
+            className="control !min-h-9 !py-1 text-sm"
+            aria-label={`${t.section}: ${label}`}
+            placeholder={t.sectionPlaceholder}
+            maxLength={80}
+            value={node.section}
+            onChange={e => update({section: e.target.value})}
+          />
+        </label>
+      )}
+      {node.quote && <QuoteEditor node={node} label={label} update={update} />}
+      {node.table && <TableEditor node={node} label={label} update={update} />}
+      {node.figure && <FigureEditor node={node} label={label} figures={figures} update={update} />}
+    </div>
+  );
+}
+function Panel({title, onRemove, children}: {title: string; onRemove: () => void; children: React.ReactNode}) {
+  return (
+    <div className="rounded-xl border border-primary/25 bg-primary/5 p-2.5">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <b className="text-xs text-primary">{title}</b>
+        <button type="button" className={iconBtn} aria-label={`${t.remove}: ${title}`} onClick={onRemove}>
+          <Trash2 className="size-3.5" />
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}
+function QuoteEditor({node, label, update}: {node: ExamNode; label: string; update: (p: Partial<ExamNode>) => void}) {
+  const q = node.quote!;
+  return (
+    <Panel title={t[q.style]} onRemove={() => update({quote: null})}>
+      <textarea
+        className="control min-h-20 py-2 leading-8"
+        dir="rtl"
+        style={q.style === 'quran' ? {fontFamily: "'Amiri Quran', 'Amiri', serif", fontSize: 18} : undefined}
+        aria-label={`${t.quoteText[q.style]}: ${label}`}
+        placeholder={t.quoteText[q.style]}
+        maxLength={4000}
+        value={q.text}
+        onChange={e => update({quote: {...q, text: e.target.value}})}
+      />
+      <input
+        className="control mt-1.5 !min-h-9 text-sm"
+        aria-label={`${t.quoteSource[q.style]}: ${label}`}
+        placeholder={t.quoteSource[q.style]}
+        maxLength={150}
+        value={q.source}
+        onChange={e => update({quote: {...q, source: e.target.value}})}
+      />
+    </Panel>
+  );
+}
+function TableEditor({node, label, update}: {node: ExamNode; label: string; update: (p: Partial<ExamNode>) => void}) {
+  const table = node.table!;
+  const set = (patch: Partial<typeof table>) => update({table: {...table, ...patch}});
+  const cols = table.rows[0]?.length ?? 1;
+  return (
+    <Panel title={t.table} onRemove={() => update({table: null})}>
+      <input
+        className="control mb-1.5 !min-h-9 text-sm"
+        aria-label={`${t.tableCaption}: ${label}`}
+        placeholder={t.tableCaption}
+        maxLength={120}
+        value={table.caption}
+        onChange={e => set({caption: e.target.value})}
+      />
+      <div className="overflow-x-auto">
+        <table className="border-separate border-spacing-1">
+          <tbody>
+            {table.rows.map((row, r) => (
+              <tr key={r}>
+                {row.map((cell, c) => (
+                  <td key={c}>
+                    <input
+                      className={`control !min-h-8 !w-28 !px-2 !py-1 text-sm ${r === 0 && table.header ? 'font-bold' : ''}`}
+                      aria-label={`${t.cell(r + 1, c + 1)}: ${label}`}
+                      maxLength={200}
+                      value={cell}
+                      onChange={e =>
+                        set({
+                          rows: table.rows.map((x, i) =>
+                            i === r ? x.map((y, j) => (j === c ? e.target.value : y)) : x
+                          ),
+                        })
+                      }
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          className={btn}
+          disabled={table.rows.length >= 12}
+          onClick={() => set({rows: [...table.rows, Array(cols).fill('')]})}
+        >
+          {t.addRow}
+        </button>
+        <button
+          type="button"
+          className={btn}
+          disabled={cols >= 8}
+          onClick={() => set({rows: table.rows.map(x => [...x, ''])})}
+        >
+          {t.addCol}
+        </button>
+        <button
+          type="button"
+          className={btn}
+          disabled={table.rows.length <= 1}
+          onClick={() => set({rows: table.rows.slice(0, -1)})}
+        >
+          {t.removeRow}
+        </button>
+        <button
+          type="button"
+          className={btn}
+          disabled={cols <= 1}
+          onClick={() => set({rows: table.rows.map(x => x.slice(0, -1))})}
+        >
+          {t.removeCol}
+        </button>
+        <label className="flex items-center gap-1 text-xs">
+          <input type="checkbox" checked={table.header} onChange={e => set({header: e.target.checked})} />
+          {t.tableHeader}
+        </label>
+      </div>
+      <p className="mt-1 text-[11px] text-muted-foreground">{t.tableHint}</p>
+    </Panel>
+  );
+}
+function FigureEditor({
+  node,
+  label,
+  figures,
+  update,
+}: {
+  node: ExamNode;
+  label: string;
+  figures: FigureType[];
+  update: (p: Partial<ExamNode>) => void;
+}) {
+  const f = node.figure!;
+  const choices = figures.includes(f.type) ? figures : [f.type, ...figures];
+  return (
+    <Panel title={`${t.figure}: ${figureNames[f.type]}`} onRemove={() => update({figure: null})}>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        <label className="field">
+          <span className="text-xs">{t.figureType}</span>
+          <select
+            className="control !min-h-9 text-sm"
+            value={f.type}
+            onChange={e => {
+              const type = e.target.value as FigureType;
+              update({figure: {type, values: figureDefaults(type)}});
+            }}
+          >
+            {choices
+              .filter(x => figureTypes.includes(x))
+              .map(x => (
+                <option key={x} value={x}>
+                  {figureNames[x]}
+                </option>
+              ))}
+          </select>
+        </label>
+        <label className="field">
+          <span className="text-xs">{t.figureSize}</span>
+          <select
+            className="control !min-h-9 text-sm"
+            value={f.values.size ?? 'medium'}
+            onChange={e => update({figure: {...f, values: {...f.values, size: e.target.value}}})}
+          >
+            <option value="small">{t.small}</option>
+            <option value="medium">{t.medium}</option>
+            <option value="large">{t.large}</option>
+          </select>
+        </label>
+        {figureFields[f.type].map(field => (
+          <label key={field.key} className="field">
+            <span className="text-xs">{field.label}</span>
+            <input
+              className="control !min-h-9 text-sm"
+              aria-label={`${field.label}: ${label}`}
+              maxLength={40}
+              value={f.values[field.key] ?? ''}
+              onChange={e => update({figure: {...f, values: {...f.values, [field.key]: e.target.value}}})}
+            />
+          </label>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+// ---------- Checked before printing ----------
+export function PrintCheck({
+  warnings,
+  onContinue,
+  onClose,
+}: {
+  warnings: string[];
+  onContinue: () => void;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = dialog.current;
+    if (d && !d.open) d.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      onClose={onClose}
+      aria-labelledby="check-title"
+      className="m-auto w-[min(480px,calc(100vw-2rem))] rounded-2xl border border-border bg-background p-0 text-foreground shadow-2xl backdrop:bg-black/30"
+    >
+      <div className="space-y-3 p-5">
+        <h2 id="check-title" className="flex items-center gap-2 font-bold">
+          <AlertTriangle className="size-5 text-amber-500" />
+          {t.checkTitle}
+        </h2>
+        <ul className="list-disc space-y-1 ps-5 text-sm leading-7">
+          {warnings.map(w => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            className="flex min-h-10 items-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground"
+            onClick={() => dialog.current?.close()}
+          >
+            {t.backToEdit}
+          </button>
+          <button
+            type="button"
+            className="flex min-h-10 items-center rounded-xl border border-border bg-card px-4 text-sm"
+            onClick={() => {
+              dialog.current?.close();
+              onContinue();
+            }}
+          >
+            {t.printAnyway}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}

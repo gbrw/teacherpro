@@ -118,6 +118,13 @@ export async function filesSuite(db) {
     await rejects("SELECT private.ai_take($1,'hack',NULL)", [wid], /INVALID_INPUT/);
     assert.equal((await db.query('SELECT private.ai_left($1) n', [wid])).rows[0].n, 0);
     pass('twenty AI answers per school per day');
+    // Questions to «اسأل مسار» are counted apart: file answers used up above do not block them, and they stop at sixty.
+    assert.equal((await db.query('SELECT private.ask_left($1) n', [wid])).rows[0].n, 60);
+    for (let i = 59; i >= 0; i--) assert.equal((await db.query('SELECT private.ask_take($1) n', [wid])).rows[0].n, i);
+    await rejects('SELECT private.ask_take($1)', [wid], /AI_LIMIT/);
+    await rejects('SELECT private.ask_take($1)', [foreign], /FORBIDDEN/);
+    assert.equal((await db.query('SELECT private.ai_left($1) n', [wid])).rows[0].n, 0);
+    pass('sixty assistant questions per school per day, counted apart from the file answers');
     await db.exec('SAVEPOINT raw');
     await assert.rejects(db.query('DELETE FROM teacher_files WHERE workspace_id=$1', [wid]), /permission denied/);
     await db.exec('ROLLBACK TO SAVEPOINT raw');

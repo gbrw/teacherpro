@@ -166,7 +166,7 @@ async function openRouter(messages: OpenRouterMessage[]) {
 // Google Gemini (generateContent). GEMINI_MODEL can name a model; otherwise the latest Flash is used, with a known
 // Flash model as a fallback if a name is not available to the key.
 type GeminiPart = {text: string} | {inline_data: {mime_type: string; data: string}};
-async function gemini(file: GeminiPart, prompt: string) {
+async function gemini(file: GeminiPart | null, prompt: string, options: {system?: string; json?: boolean} = {}) {
   const models = [process.env.GEMINI_MODEL?.trim(), 'gemini-flash-latest', 'gemini-2.5-flash'].filter(
     (m, i, all): m is string => !!m && all.indexOf(m) === i
   );
@@ -175,9 +175,9 @@ async function gemini(file: GeminiPart, prompt: string) {
       method: 'POST',
       headers: {'x-goog-api-key': process.env.GEMINI_API_KEY!, 'Content-Type': 'application/json'},
       body: JSON.stringify({
-        systemInstruction: {parts: [{text: system}]},
-        contents: [{role: 'user', parts: [file, {text: prompt}]}],
-        generationConfig: {maxOutputTokens: 4000},
+        systemInstruction: {parts: [{text: options.system ?? system}]},
+        contents: [{role: 'user', parts: file ? [file, {text: prompt}] : [{text: prompt}]}],
+        generationConfig: {maxOutputTokens: 4000, ...(options.json ? {responseMimeType: 'application/json'} : {})},
       }),
       signal: AbortSignal.timeout(55_000),
     }).catch(() => {
@@ -199,4 +199,14 @@ async function gemini(file: GeminiPart, prompt: string) {
     return answer;
   }
   throw new AiUnavailable('AI_UNAVAILABLE');
+}
+
+// A text-only request for the assistant of «اسأل مسار» (Gemini when configured, otherwise OpenRouter). The answer is
+// the model's raw text; the caller validates it.
+export async function generateText(systemPrompt: string, prompt: string, json = false) {
+  if (process.env.GEMINI_API_KEY) return gemini(null, prompt, {system: systemPrompt, json});
+  return openRouter([
+    {role: 'system', content: systemPrompt},
+    {role: 'user', content: prompt},
+  ]);
 }

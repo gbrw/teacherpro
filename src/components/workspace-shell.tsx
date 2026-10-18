@@ -10,6 +10,7 @@ import {
   CalendarCheck,
   FileText,
   BarChart3,
+  Sparkles,
   FilePenLine,
   FolderOpen,
   CreditCard,
@@ -35,6 +36,7 @@ type Tab =
   | 'attendance'
   | 'reports'
   | 'stats'
+  | 'ask'
   | 'exams'
   | 'files'
   | 'academic'
@@ -53,6 +55,7 @@ const groups: {title: string; items: Item[]}[] = [
       {tab: 'attendance', label: ar.attendance, icon: CalendarCheck},
       {tab: 'reports', label: ar.reports, icon: FileText},
       {tab: 'stats', label: ar.statsPage.title, icon: BarChart3},
+      {tab: 'ask', label: ar.ask.title, icon: Sparkles},
       {tab: 'exams', label: ar.exams, icon: FilePenLine},
       {tab: 'files', label: ar.myFiles, icon: FolderOpen},
     ],
@@ -82,6 +85,7 @@ const paths: Record<Tab, string> = {
   attendance: '/attendance',
   reports: '/reports',
   stats: '/stats',
+  ask: '/ask',
   exams: '/exams',
   files: '/files',
   academic: '/academic',

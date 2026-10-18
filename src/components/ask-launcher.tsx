@@ -34,6 +34,7 @@ import {
 import type {ReportSnapshot} from '@/domain/reports';
 import {formatNumber} from '@/lib/digits';
 import {LogoMark} from './logo';
+import {MarkdownText} from './markdown-text';
 import {convertDigits, useDigits} from './digits-provider';
 
 const t = ar.ask;
@@ -351,9 +352,7 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
                   {turn.error}
                 </p>
               )}
-              {turn.answer?.kind === 'text' && (
-                <p className="text-sm leading-8 whitespace-pre-wrap">{turn.answer.answer}</p>
-              )}
+              {turn.answer?.kind === 'text' && <MarkdownText text={turn.answer.answer} />}
               {turn.answer?.kind === 'navigate' && (
                 <div className="space-y-3">
                   {turn.answer.answer && <p className="text-sm leading-8">{turn.answer.answer}</p>}

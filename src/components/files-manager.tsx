@@ -1,4 +1,6 @@
 'use client';
+import {MarkdownText} from './markdown-text';
+import {plainMarkdown} from '@/lib/markdown';
 import {useRef, useState} from 'react';
 import {
   Copy,
@@ -225,12 +227,15 @@ export function FilesManager({
               <Sparkles className="size-5 text-violet-600 dark:text-violet-300" />
               {t.kinds[answer.kind]} · <span className="font-normal">{answer.file}</span>
             </h2>
-            <button className="btn-secondary gap-1" onClick={() => void navigator.clipboard?.writeText(answer.text)}>
+            <button
+              className="btn-secondary gap-1"
+              onClick={() => void navigator.clipboard?.writeText(plainMarkdown(answer.text))}
+            >
               <Copy className="size-4" />
               {t.copy}
             </button>
           </div>
-          <div className="mt-3 whitespace-pre-wrap text-sm leading-8">{answer.text}</div>
+          <MarkdownText text={answer.text} className="mt-3" />
           <p className="mt-3 text-xs text-muted-foreground">{t.aiNote}</p>
         </section>
       )}

@@ -53,3 +53,21 @@ test('actual billing and webhook fail closed without services', async ({page, re
     expect((await r.json()).error.code).toBe('SERVICE_NOT_CONFIGURED');
   }
 });
+test('invite a friend: the subscription page shares a register link, and the link keeps the code for onboarding', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/demo/subscription');
+  const card = page.getByRole('region', {name: 'ادعُ صديقك واحصل على شهر مجاني'});
+  await expect(card).toContainText('العرض لصديق واحد');
+  const box = card.getByRole('textbox', {name: 'رابط الدعوة'});
+  await expect(box).toHaveValue(/^https?:\/\/.+\/register\?ref=[0-9A-F]{8}$/);
+  const link = await box.inputValue();
+  await expect(card.getByRole('link', {name: 'إرسال عبر واتساب'})).toHaveAttribute('href', /wa\.me\/\?text=/);
+  await page.goto(new URL(link).pathname + new URL(link).search);
+  await expect(page.getByText('دعاك صديقك إلى مسار')).toBeVisible();
+  const code = new URL(link).searchParams.get('ref');
+  await expect.poll(async () => (await context.cookies()).find(c => c.name === 'masar_ref')?.value).toBe(code);
+  await page.goto('/register?ref=nope');
+  await expect(page.getByText('دعاك صديقك إلى مسار')).toHaveCount(0);
+});

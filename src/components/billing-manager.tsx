@@ -15,12 +15,16 @@ import {planCode, toPricedTiers} from '@/domain/plan-tiers';
 import {PricingTable} from './pricing-table';
 import {useDigits} from './digits-provider';
 import {formatNumber} from '@/lib/digits';
+import {ReferralCard} from './referral-card';
+import type {Referral} from '@/domain/referral';
 export function BillingManager({
   initial,
   contact,
+  referral,
   demo = false,
 }: {
   initial: BillingSnapshot;
+  referral?: Referral | null;
   contact: {name: string; email: string};
   demo?: boolean;
 }) {
@@ -203,6 +207,7 @@ export function BillingManager({
         )}
         {!allowed && <p className="mt-5 text-sm">إدارة الاشتراك متاحة لصاحب الحساب.</p>}
       </section>
+      {referral && <ReferralCard referral={referral} />}
       <WorkspaceExportPanel
         workspaceId={state.workspace.id}
         workspaceVersion={state.workspace.version}

@@ -9,7 +9,12 @@ export default async function DemoSubscription() {
   const state = createDemoBilling();
   return (
     <WorkspaceShell demo name={state.workspace.name} school={state.workspace.schoolName}>
-      <BillingManager demo contact={{name: 'أحمد علي', email: 'teacher@example.com'}} initial={state} />
+      <BillingManager
+        demo
+        contact={{name: 'أحمد علي', email: 'teacher@example.com'}}
+        initial={state}
+        referral={{code: state.workspace.id.replace(/-/g, '').slice(0, 8).toUpperCase(), joined: 0, rewardedAt: null}}
+      />
     </WorkspaceShell>
   );
 }

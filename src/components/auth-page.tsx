@@ -4,6 +4,7 @@ import {SupportButton} from './support-button';
 import {ThemeToggle} from './theme-toggle';
 import {InstallGuide} from './install-guide';
 import {AuthForm} from './auth-form';
+import {ReferralCapture} from './referral-capture';
 import {ar} from '@/i18n/ar';
 import Link from 'next/link';
 import {Button} from './ui/button';
@@ -76,6 +77,7 @@ export async function AuthPage({
           <p className="mb-2 text-sm font-semibold text-primary">{ar.brandArabic}</p>
           <h1 className="text-3xl font-bold leading-relaxed">{title}</h1>
           <p className="mb-8 mt-2 text-sm leading-7 text-muted-foreground">{description}</p>
+          {(mode === 'register' || mode === 'login') && <ReferralCapture />}
           <AuthForm
             mode={mode}
             authError={authError}

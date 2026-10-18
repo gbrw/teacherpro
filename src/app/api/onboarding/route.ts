@@ -6,6 +6,8 @@ import {readiness} from '@/server/config';
 import {transaction} from '@/server/db';
 import {sameOrigin, apiError, rateLimit} from '@/server/http';
 import {readJson, InvalidBody} from '@/lib/http-body';
+import {referralCookie, validReferralCode} from '@/domain/referral';
+import {claimReferral} from '@/server/referral';
 export const runtime = 'nodejs';
 export async function POST(request: Request) {
   if (!readiness()) return apiError('SERVICE_NOT_CONFIGURED', 503);
@@ -25,7 +27,16 @@ export async function POST(request: Request) {
       return rows[0].id;
     });
     await syncProfileEmail(user.id, user.email);
-    return NextResponse.json({workspaceId, redirect: '/dashboard'}, {headers: {'Cache-Control': 'no-store'}});
+    // Came through a friend's invite link (saved by the register page): record the friend, then forget the code.
+    const code = request.headers
+      .get('cookie')
+      ?.split(';')
+      .map(v => v.trim().split('='))
+      .find(([k]) => k === referralCookie)?.[1];
+    if (validReferralCode(code)) await claimReferral(user.id, code);
+    const response = NextResponse.json({workspaceId, redirect: '/dashboard'}, {headers: {'Cache-Control': 'no-store'}});
+    if (code) response.cookies.set(referralCookie, '', {path: '/', maxAge: 0});
+    return response;
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     if (error instanceof InvalidBody) return apiError('INVALID_INPUT', 400);

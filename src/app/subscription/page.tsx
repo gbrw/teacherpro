@@ -3,6 +3,7 @@ import {readiness} from '@/server/config';
 import {requireActor} from '@/server/auth';
 import {listWorkspaces} from '@/server/workspaces';
 import {getBilling} from '@/server/billing';
+import {getReferral} from '@/server/referral';
 import {WorkspaceShell} from '@/components/workspace-shell';
 import {BillingManager} from '@/components/billing-manager';
 export const dynamic = 'force-dynamic';
@@ -20,6 +21,7 @@ export default async function SubscriptionPage({searchParams}: {searchParams: Pr
         key={ws.id}
         contact={{name: ws.teacher_name, email: u.email ?? ''}}
         initial={await getBilling(u.id, ws.id)}
+        referral={await getReferral(u.id, ws.id).catch(() => null)}
       />
     </WorkspaceShell>
   );

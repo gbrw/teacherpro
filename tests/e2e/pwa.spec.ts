@@ -27,3 +27,17 @@ test('the install guide explains Android, iPhone and Windows', async ({page}) =>
   await dialog.getByRole('button', {name: 'إغلاق'}).click();
   await expect(dialog).toHaveCount(0);
 });
+test('the admin dashboard installs as its own app with its own icon', async ({page, request}) => {
+  test.skip(process.env.ENABLE_LOCAL_DEMO === 'false', 'Local demo is opt-in.');
+  await page.goto('/demo/admin');
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/admin.webmanifest');
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', /admin-apple-touch-icon\.png/);
+  const admin = await (await request.get('/admin.webmanifest')).json();
+  const teachers = await (await request.get('/manifest.webmanifest')).json();
+  expect(admin).toMatchObject({id: '/admin', start_url: '/admin', scope: '/admin', short_name: 'إدارة مسار'});
+  expect(admin.id).not.toBe(teachers.id);
+  for (const i of admin.icons) expect((await request.get(i.src)).status(), i.src).toBe(200);
+  // The teachers' pages keep the teachers' app.
+  await page.goto('/demo/dashboard');
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
+});

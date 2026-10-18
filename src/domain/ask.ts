@@ -37,7 +37,6 @@ export const askPages = [
   'promotion',
   'subscription',
   'settings',
-  'ask',
 ] as const;
 export const askPageNames: Record<(typeof askPages)[number], string> = {
   home: ar.home,
@@ -52,7 +51,6 @@ export const askPageNames: Record<(typeof askPages)[number], string> = {
   promotion: ar.promotion,
   subscription: ar.subscription,
   settings: ar.settings,
-  ask: ar.ask.title,
 };
 
 const attendanceNames = {present: 'حاضر', absent: 'غائب', late: 'متأخر', excused: 'مجاز'} as const;

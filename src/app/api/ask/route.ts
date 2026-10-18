@@ -5,7 +5,7 @@ import {actor} from '@/server/auth';
 import {readiness} from '@/server/config';
 import {apiError, rateLimit, sameOrigin} from '@/server/http';
 import {AiUnavailable} from '@/server/files';
-import {askMasar, runReadyPlan} from '@/server/ask';
+import {askMasar, questionsLeft, runReadyPlan} from '@/server/ask';
 import {readJson, InvalidBody} from '@/lib/http-body';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,6 +39,21 @@ export async function POST(request: Request) {
     if (e instanceof InvalidBody) return apiError('INVALID_INPUT', 400);
     if (e instanceof AcademicError && codes[e.code]) return apiError(e.code, codes[e.code]);
     if (e instanceof AiUnavailable) return apiError(e.message, 503);
+    return apiError('SERVICE_UNAVAILABLE', 503);
+  }
+}
+
+// How many typed questions are left today, and whether the AI provider is set up (opening the assistant).
+export async function GET(request: Request) {
+  if (!readiness()) return apiError('SERVICE_NOT_CONFIGURED', 503);
+  try {
+    const u = await actor();
+    if (!u) return apiError('UNAUTHENTICATED', 401);
+    const id = z.uuid().safeParse(new URL(request.url).searchParams.get('workspace'));
+    if (!id.success) return apiError('INVALID_INPUT', 400);
+    return NextResponse.json(await questionsLeft(u.id, id.data), {headers: {'Cache-Control': 'no-store'}});
+  } catch (e) {
+    if (e instanceof AcademicError && e.code === 'FORBIDDEN') return apiError('FORBIDDEN', 403);
     return apiError('SERVICE_UNAVAILABLE', 503);
   }
 }

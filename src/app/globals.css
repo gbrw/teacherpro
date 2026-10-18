@@ -489,3 +489,54 @@ dialog:modal {
 .pdf-render .print-page-footer {
   display: none !important;
 }
+/* «اسأل مسار»: the floating assistant button. A ring of the Masar colours turns slowly around the logo. */
+@keyframes ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ai-breathe {
+  50% {
+    opacity: 0.85;
+    transform: scale(1.08);
+  }
+}
+.ai-orb {
+  isolation: isolate;
+}
+.ai-orb::before,
+.ai-orb::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  background: conic-gradient(#2563eb, #06b6d4, #7c3aed, #2563eb);
+  z-index: -1;
+  animation: ai-spin 5s linear infinite;
+}
+.ai-orb::after {
+  inset: -6px;
+  filter: blur(12px);
+  opacity: 0.55;
+  animation:
+    ai-spin 5s linear infinite,
+    ai-breathe 3s ease-in-out infinite;
+}
+.ai-panel::backdrop {
+  background: rgb(15 23 42 / 0.25);
+  backdrop-filter: blur(2px);
+}
+.ai-header {
+  background: linear-gradient(120deg, #102a5c, #2563eb 55%, #7c3aed);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-orb::before,
+  .ai-orb::after {
+    animation: none;
+  }
+}
+@media print {
+  .ai-launcher {
+    display: none !important;
+  }
+}

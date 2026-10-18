@@ -10,7 +10,6 @@ import {
   CalendarCheck,
   FileText,
   BarChart3,
-  Sparkles,
   FilePenLine,
   FolderOpen,
   CreditCard,
@@ -26,6 +25,7 @@ import {Brand} from './brand';
 import {SupportButton, TelegramIcon, supportTelegram} from './support-button';
 import {ThemeToggle} from './theme-toggle';
 import {InstallGuide} from './install-guide';
+import {AskLauncher} from './ask-launcher';
 import {ar} from '@/i18n/ar';
 import {adminAr} from '@/i18n/admin-ar';
 
@@ -36,7 +36,6 @@ type Tab =
   | 'attendance'
   | 'reports'
   | 'stats'
-  | 'ask'
   | 'exams'
   | 'files'
   | 'academic'
@@ -55,7 +54,6 @@ const groups: {title: string; items: Item[]}[] = [
       {tab: 'attendance', label: ar.attendance, icon: CalendarCheck},
       {tab: 'reports', label: ar.reports, icon: FileText},
       {tab: 'stats', label: ar.statsPage.title, icon: BarChart3},
-      {tab: 'ask', label: ar.ask.title, icon: Sparkles},
       {tab: 'exams', label: ar.exams, icon: FilePenLine},
       {tab: 'files', label: ar.myFiles, icon: FolderOpen},
     ],
@@ -85,7 +83,6 @@ const paths: Record<Tab, string> = {
   attendance: '/attendance',
   reports: '/reports',
   stats: '/stats',
-  ask: '/ask',
   exams: '/exams',
   files: '/files',
   academic: '/academic',
@@ -411,6 +408,7 @@ export function WorkspaceShell({
         </button>
       </nav>
       <SupportButton desktopOnly />
+      {(demo || workspaceId) && <AskLauncher workspaceId={workspaceId} demo={demo} />}
     </div>
   );
 }

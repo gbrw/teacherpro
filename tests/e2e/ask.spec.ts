@@ -51,3 +51,55 @@ test('the button stays out of print', async ({page}) => {
   await page.emulateMedia({media: 'print'});
   await expect(page.getByRole('button', {name: 'اسأل مسار، المساعد الذكي'})).toBeHidden();
 });
+test('voice: a spoken question is sent when the teacher stops talking, and the answer is read aloud', async ({
+  page,
+}) => {
+  // A fake microphone (it "hears" one question) and a fake Arabic voice that records what it says.
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__spoken = [];
+    class FakeRecognition {
+      lang = '';
+      interimResults = false;
+      continuous = false;
+      maxAlternatives = 1;
+      onresult: ((e: unknown) => void) | null = null;
+      onerror: ((e: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        setTimeout(() => {
+          const result = Object.assign([{transcript: 'كم طالب بالاول'}], {isFinal: true});
+          this.onresult?.({results: [result], resultIndex: 0});
+          this.onend?.();
+        }, 300);
+      }
+      stop() {}
+      abort() {}
+    }
+    w.webkitSpeechRecognition = FakeRecognition;
+    w.SpeechRecognition = FakeRecognition;
+    const voice = {lang: 'ar-SA', name: 'Arabic', default: true, localService: true, voiceURI: 'ar'};
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: {
+        getVoices: () => [voice],
+        speak: (u: {text: string; onend?: () => void}) => {
+          (w.__spoken as string[]).push(u.text);
+          setTimeout(() => u.onend?.(), 50);
+        },
+        cancel: () => {},
+        addEventListener: () => {},
+      },
+    });
+  });
+  await page.goto('/demo/dashboard');
+  await page.getByRole('button', {name: 'اسأل مسار، المساعد الذكي'}).click();
+  const panel = page.getByRole('dialog', {name: 'اسأل مسار'});
+  await panel.getByRole('button', {name: 'تحدّث بسؤالك'}).click();
+  await expect(panel.locator('article').first()).toContainText('كم طالب بالاول');
+  await expect(panel.locator('article').first().getByText('عدد الطلاب', {exact: true})).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as {__spoken: string[]}).__spoken.join(' | ')))
+    .toContain('عدد الطلاب');
+  // Every answer can be heard again.
+  await expect(panel.getByRole('button', {name: 'استمع للجواب'}).first()).toBeVisible();
+});

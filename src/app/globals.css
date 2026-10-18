@@ -540,3 +540,49 @@ dialog:modal {
     display: none !important;
   }
 }
+/* The microphone while it listens: a soft red pulse, and a small sound wave beside the hint. */
+@keyframes ai-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(239 68 68 / 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgb(239 68 68 / 0);
+  }
+}
+@keyframes ai-bar {
+  50% {
+    transform: scaleY(1);
+  }
+}
+.ai-listening {
+  animation: ai-pulse 1.2s ease-out infinite;
+}
+.ai-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+.ai-wave i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleY(0.35);
+  animation: ai-bar 0.9s ease-in-out infinite;
+}
+.ai-wave i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.ai-wave i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+.ai-wave i:nth-child(4) {
+  animation-delay: 0.45s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-listening,
+  .ai-wave i {
+    animation: none;
+  }
+}

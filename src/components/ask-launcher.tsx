@@ -1,6 +1,22 @@
 'use client';
-import {useEffect, useRef, useState} from 'react';
-import {ArrowLeft, Check, Copy, Loader2, MessageCircle, Send, Sparkles, Trash2, X} from 'lucide-react';
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  Loader2,
+  MessageCircle,
+  Mic,
+  Send,
+  Sparkles,
+  Square,
+  Trash2,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import {canListen, canSpeak, listen, speak, stopSpeaking} from '@/lib/voice';
+import {spokenTable, spokenText} from '@/domain/ask-speech';
 import {ar} from '@/i18n/ar';
 import {localPlan} from '@/domain/ask-local';
 import {
@@ -21,6 +37,15 @@ import {LogoMark} from './logo';
 import {convertDigits, useDigits} from './digits-provider';
 
 const t = ar.ask;
+const noSubscribe = () => () => {};
+const voiceKey = 'masar-ask-voice';
+const savedVoice = () => {
+  try {
+    return localStorage.getItem(voiceKey) === '1';
+  } catch {
+    return false;
+  }
+};
 type Page = (typeof askPages)[number];
 type Answer =
   | {kind: 'table'; result: AskResult; messages?: ParentMessage[]; left: number | null}
@@ -90,6 +115,67 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
   const [ready, setReady] = useState(false);
   const next = useRef(1);
   const end = useRef<HTMLDivElement>(null);
+  // Voice: speak a question (it is sent when you stop talking) and hear the answers.
+  const micReady = useSyncExternalStore(noSubscribe, canListen, () => false);
+  const speakerReady = useSyncExternalStore(noSubscribe, canSpeak, () => false);
+  const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
+  const [voiceOn, setVoiceOn] = useState(savedVoice);
+  const [speaking, setSpeaking] = useState<number | null>(null);
+  const stopMic = useRef<(() => void) | null>(null);
+  useEffect(
+    () => () => {
+      stopMic.current?.();
+      stopSpeaking();
+    },
+    []
+  );
+  function sayAloud(id: number, words: string) {
+    if (speak(words, () => setSpeaking(x => (x === id ? null : x)))) setSpeaking(id);
+  }
+  const spoken = (turn: Pick<Turn, 'answer' | 'error'>) =>
+    turn.error ??
+    (turn.answer?.kind === 'table'
+      ? spokenTable(turn.answer.result, !!turn.answer.messages?.length)
+      : turn.answer?.kind === 'text'
+        ? spokenText(turn.answer.answer)
+        : turn.answer?.kind === 'navigate'
+          ? (turn.answer.answer ?? t.openPage(askPageNames[turn.answer.page]))
+          : '');
+  function toggleVoice() {
+    const on = !voiceOn;
+    setVoiceOn(on);
+    if (!on) stopSpeaking();
+    try {
+      localStorage.setItem(voiceKey, on ? '1' : '0');
+    } catch {
+      /* The choice still applies while the panel is open. */
+    }
+  }
+  function startListening() {
+    if (listening) {
+      stopMic.current?.();
+      return;
+    }
+    stopSpeaking();
+    setSpeaking(null);
+    setVoiceError('');
+    setText('');
+    setListening(true);
+    stopMic.current = listen({
+      onText: words => setText(words),
+      onDone: words => {
+        setListening(false);
+        stopMic.current = null;
+        if (words.trim().length > 1) void ask(words.trim(), undefined, true);
+      },
+      onError: reason => {
+        setListening(false);
+        stopMic.current = null;
+        setVoiceError(reason === 'denied' ? t.micDenied : t.micFailed);
+      },
+    });
+  }
   const busy = turns.some(x => x.state === 'loading');
   useEffect(() => {
     let alive = true;
@@ -122,11 +208,21 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
   };
   const update = (id: number, patch: Partial<Turn>) =>
     setTurns(list => list.map(x => (x.id === id ? {...x, ...patch} : x)));
-  async function ask(question: string, plan?: AskPlan) {
+  async function ask(question: string, plan?: AskPlan, byVoice = false) {
     if (busy) return;
     const id = next.current++;
     setTurns(list => [...list, {id, question, state: 'loading'}]);
     setText('');
+    const outcome = await answerFor(id, question, plan);
+    // A spoken question is answered aloud; typed ones too when «قراءة الأجوبة بالصوت» is on.
+    if ((byVoice || voiceOn) && outcome) sayAloud(id, spoken(outcome));
+  }
+  // Fills the turn and returns what it shows (for reading aloud).
+  async function answerFor(id: number, question: string, plan?: AskPlan): Promise<Pick<Turn, 'answer' | 'error'>> {
+    const done = (patch: Pick<Turn, 'answer' | 'error' | 'state'>) => {
+      update(id, patch);
+      return patch;
+    };
     try {
       if (demo) {
         if (!snapshot) throw new Error('DEMO');
@@ -144,16 +240,12 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
               .map(x => ({name: x.name, sections: a.sections.filter(y => y.classId === x.id).map(y => y.name)})),
             subjects: a.subjects.map(x => x.name),
           });
-          if (!local) {
-            update(id, {state: 'done', answer: {kind: 'text', answer: t.demoUnknown, left: null}});
-            return;
-          }
+          if (!local) return done({state: 'done', answer: {kind: 'text', answer: t.demoUnknown, left: null}});
           chosen = resolveNames(local, refs, new Map(students.map(x => [x.id, x.name])));
         }
         const result = runPlan(chosen, snapshot);
         const messages = result.enrollmentIds ? buildParentMessages(snapshot, result.enrollmentIds, '') : undefined;
-        update(id, {state: 'done', answer: {kind: 'table', result, ...(messages ? {messages} : {}), left: null}});
-        return;
+        return done({state: 'done', answer: {kind: 'table', result, ...(messages ? {messages} : {}), left: null}});
       }
       const r = await fetch('/api/ask', {
         method: 'POST',
@@ -163,13 +255,12 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
       const body = await r.json().catch(() => null);
       if (!r.ok) {
         const code: string = body?.error?.code ?? '';
-        update(id, {state: 'error', error: (t.errors as Record<string, string>)[code] ?? t.errors.GENERIC});
-        return;
+        return done({state: 'error', error: (t.errors as Record<string, string>)[code] ?? t.errors.GENERIC});
       }
       if (typeof body.left === 'number') setLeft(body.left);
-      update(id, {state: 'done', answer: body as Answer});
+      return done({state: 'done', answer: body as Answer});
     } catch {
-      update(id, {state: 'error', error: demo ? t.demoNote : t.errors.GENERIC});
+      return done({state: 'error', error: demo ? t.demoNote : t.errors.GENERIC});
     }
   }
   // Common questions are answered without the AI, so typing stays open (also in the demo and when the AI is off).
@@ -187,6 +278,20 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
           </h2>
           <p className="truncate text-xs text-white/75">{t.subtitle}</p>
         </div>
+        {speakerReady && (
+          <button
+            type="button"
+            onClick={toggleVoice}
+            aria-pressed={voiceOn}
+            aria-label={t.voiceReplies}
+            title={t.voiceReplies}
+            className={
+              'grid size-10 place-items-center rounded-full hover:bg-white/15 ' + (voiceOn ? 'bg-white/20' : '')
+            }
+          >
+            {voiceOn ? <Volume2 className="size-5" /> : <VolumeX className="size-5 opacity-80" />}
+          </button>
+        )}
         {turns.length > 0 && (
           <button
             type="button"
@@ -261,6 +366,21 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
               {turn.answer?.kind === 'table' && (
                 <ResultTable result={turn.answer.result} messages={turn.answer.messages} cell={cell} />
               )}
+              {speakerReady && turn.state !== 'loading' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (speaking === turn.id) {
+                      stopSpeaking();
+                      setSpeaking(null);
+                    } else sayAloud(turn.id, spoken(turn));
+                  }}
+                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-primary"
+                >
+                  {speaking === turn.id ? <Square className="size-3.5" /> : <Volume2 className="size-3.5" />}
+                  {speaking === turn.id ? t.stopVoice : t.listen}
+                </button>
+              )}
             </div>
           </article>
         ))}
@@ -287,9 +407,28 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
             rows={1}
             maxLength={300}
             disabled={!canType}
-            placeholder={!ready ? t.loadingState : t.shortPlaceholder}
+            readOnly={listening}
+            placeholder={!ready ? t.loadingState : listening ? t.listening : t.shortPlaceholder}
             className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-border bg-background px-3 py-2.5 text-base leading-6 disabled:opacity-60"
           />
+          {micReady && (
+            <button
+              type="button"
+              onClick={startListening}
+              disabled={!canType || busy}
+              aria-pressed={listening}
+              aria-label={listening ? t.stopListening : t.speakNow}
+              title={listening ? t.stopListening : t.speakNow}
+              className={
+                'relative grid size-11 shrink-0 place-items-center rounded-full border transition disabled:opacity-40 ' +
+                (listening
+                  ? 'ai-listening border-transparent bg-red-500 text-white'
+                  : 'border-border bg-background text-primary hover:border-primary')
+              }
+            >
+              {listening ? <Square className="size-4 fill-current" /> : <Mic className="size-5" />}
+            </button>
+          )}
           <button
             type="submit"
             aria-label={t.send}
@@ -299,6 +438,25 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
             {busy ? <Loader2 className="size-5 animate-spin" /> : <Send className="size-5 rtl:-scale-x-100" />}
           </button>
         </div>
+        {listening && (
+          <p
+            role="status"
+            className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-red-600 dark:text-red-400"
+          >
+            <span className="ai-wave" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            {t.listening}
+          </p>
+        )}
+        {voiceError && (
+          <p role="alert" className="mt-1.5 text-xs text-red-700 dark:text-red-300">
+            {voiceError}
+          </p>
+        )}
         {!demo && aiReady && left !== null && (
           <p className="mt-1.5 text-[11px] text-muted-foreground">{t.left(left)}</p>
         )}

@@ -169,15 +169,17 @@ export type ExamBranch = z.infer<typeof branchSchema>;
 export type ExamQuestion = z.infer<typeof questionSchema>;
 export type ExamNode = ExamPoint | ExamBranch | ExamQuestion;
 
-export const examFonts = ['plex', 'amiri', 'naskh', 'tahoma'] as const;
+export const examFonts = ['arial', 'plex', 'amiri', 'naskh', 'tahoma'] as const;
 export const fontFamilies: Record<(typeof examFonts)[number], string> = {
+  arial: "Arial, 'Helvetica Neue', 'Noto Sans Arabic', Tahoma, sans-serif",
   plex: "'IBM Plex Sans Arabic', Tahoma, sans-serif",
   amiri: "'Amiri', 'Traditional Arabic', serif",
   naskh: "'Traditional Arabic', 'Times New Roman', serif",
   tahoma: 'Tahoma, Arial, sans-serif',
 };
 export const fontNames: Record<(typeof examFonts)[number], string> = {
-  plex: 'IBM Plex (افتراضي)',
+  arial: 'Arial (افتراضي)',
+  plex: 'IBM Plex',
   amiri: 'أميري (نسخ مع التشكيل)',
   naskh: 'نسخ تقليدي',
   tahoma: 'Tahoma',
@@ -291,7 +293,7 @@ export const emptyBranch = (kind: QuestionKind = 'text'): ExamBranch => ({...emp
 export const emptyPoint = (kind: QuestionKind = 'text'): ExamPoint => emptyNode(kind);
 
 export const defaultExamStyle: ExamStyle = {
-  font: 'plex',
+  font: 'arial',
   fontSize: 13,
   lineHeight: 1.6,
   margins: 'normal',

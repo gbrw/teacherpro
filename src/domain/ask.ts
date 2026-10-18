@@ -198,8 +198,8 @@ export const datasets: Record<DatasetName, {label: string; about: string; fields
       defaults: ['status', 'endsAt', 'daysLeft'],
     },
     exams: {
-      label: 'الامتحانات',
-      about: 'الامتحانات المحفوظة في مصمم الأسئلة.',
+      label: 'منشئ الأسئلة',
+      about: 'الامتحانات المحفوظة في منشئ الأسئلة.',
       fields: [
         {key: 'title', label: 'العنوان', type: 'text'},
         {key: 'updated', label: 'آخر تعديل', type: 'date'},

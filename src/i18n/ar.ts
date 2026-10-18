@@ -681,7 +681,7 @@ export const ar = {
     'يُطبَّق على الدرجات والتقارير والامتحانات في هذا المتصفح. ملفات Excel تعرض الأرقام حسب إعداد Excel نفسه.',
   digitsArab: 'هندي ١٢٣',
   digitsLatn: 'عربي/إنكليزي 123',
-  exams: 'الامتحانات',
+  exams: 'منشئ الأسئلة',
   myFiles: 'ملفاتي',
   richText: {
     toolbar: 'تنسيق النص',
@@ -817,7 +817,7 @@ export const ar = {
   examDeviceCopy: 'نسخة الجهاز',
   offlineStudentsHint: 'أسماء الطلاب من النسخة المحفوظة على جهازك. الإضافة والتعديل تحتاج الإنترنت.',
   offlineStale: (days: number) => `آخر حفظ على جهازك قبل ${days} أيام. افتح المنصة مع الإنترنت لتتحدّث النسخة.`,
-  offlineTabs: {grades: 'الدرجات', attendance: 'الحضور', students: 'الطلاب', stats: 'الإحصائيات', exams: 'الامتحانات'},
+  offlineTabs: {grades: 'الدرجات', attendance: 'الحضور', students: 'الطلاب', stats: 'الإحصائيات', exams: 'منشئ الأسئلة'},
   needsInternet: 'هذا الإجراء يحتاج فتح المنصة مع الإنترنت.',
   printFooter: 'منصة مسار',
   quickExport: {
@@ -1311,7 +1311,7 @@ export const ar = {
   thisWeek: 'من الأحد إلى اليوم',
   gradesEntered: 'درجات مُدخلة',
   savedExams: 'أوراق امتحانية محفوظة',
-  examsHint: 'من مصمّم الأسئلة',
+  examsHint: 'من منشئ الأسئلة',
   rollover: {
     title: 'بدء سنة دراسية جديدة',
     intro: (year: string) =>

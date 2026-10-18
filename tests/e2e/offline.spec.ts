@@ -173,7 +173,7 @@ test('without internet: the student list prints, statistics show, exams open, an
   }
   await page.getByRole('button', {name: 'الإحصائيات', exact: true}).click();
   await expect(page.getByRole('main').getByRole('heading', {level: 1})).toBeVisible();
-  await page.getByRole('button', {name: 'الامتحانات', exact: true}).click();
+  await page.getByRole('button', {name: 'منشئ الأسئلة', exact: true}).click();
   await expect(page.getByRole('button', {name: 'امتحان جديد'})).toBeVisible();
   // A copy saved more than three days ago asks for a refresh while there is internet.
   await page.evaluate(async () => {

@@ -36,33 +36,33 @@ export async function AuthPage({
           ? ar.resetDescription
           : ar.sessionResetHint;
   return (
-    <main className="grid min-h-screen lg:grid-cols-[1fr_1fr]">
-      <aside className="hero-grid hidden flex-col justify-between bg-sidebar p-14 text-white lg:flex">
+    <main className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      {/* The app's navy menu colour, with a week of the attendance sheet as teachers will see it. */}
+      <aside className="hero-grid hidden flex-col justify-between gap-10 bg-sidebar p-12 text-white lg:flex xl:p-14">
         <Brand light />
         <div>
-          <p className="mb-5 text-sm text-[#b9aafb]">{ar.eyebrow}</p>
-          <h2 className="max-w-lg text-4xl font-bold leading-[1.7]">{ar.tagline}</h2>
-          <div className="mt-12 space-y-7">
+          <p className="mb-4 text-sm font-semibold text-cyan-300">{ar.eyebrow}</p>
+          <h2 className="max-w-md text-3xl font-bold leading-[1.6] xl:text-4xl">{ar.tagline}</h2>
+          <SheetPreview />
+          <ul className="mt-8 space-y-4 [@media(max-height:800px)]:hidden">
             {[
               {i: BookOpen, t: ar.organizing, d: ar.organizingDescription},
               {i: ShieldCheck, t: ar.identity, d: ar.identityDescription},
               {i: Layers3, t: ar.future, d: ar.futureDescription},
             ].map(f => (
-              <div key={f.t} className="flex gap-4">
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white/8">
-                  <f.i className="size-5 text-cyan-300" />
-                </span>
+              <li key={f.t} className="flex gap-3">
+                <f.i className="mt-0.5 size-5 shrink-0 text-cyan-300" />
                 <div>
                   <p className="text-sm font-semibold">{f.t}</p>
-                  <p className="mt-1 text-xs leading-6 text-white/50">{f.d}</p>
+                  <p className="mt-0.5 text-sm leading-6 text-white/60">{f.d}</p>
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
-        <p className="text-xs text-white/40">{ar.phase}</p>
+        <p className="text-xs text-white/50">{ar.phase}</p>
       </aside>
-      <section className="flex flex-col px-6 py-8 sm:px-12">
+      <section className="flex flex-col bg-muted/40 px-5 py-6 sm:px-12 sm:py-8">
         <div className="flex items-center justify-between">
           <div className="lg:invisible">
             <Brand />
@@ -72,10 +72,10 @@ export async function AuthPage({
             <ThemeToggle />
           </div>
         </div>
-        <div className="mx-auto my-auto w-full max-w-md py-12">
-          <p className="mb-3 text-xs font-semibold text-primary">{ar.brandArabic}</p>
+        <div className="panel mx-auto my-10 w-full max-w-md p-6 shadow-sm sm:p-9">
+          <p className="mb-2 text-sm font-semibold text-primary">{ar.brandArabic}</p>
           <h1 className="text-3xl font-bold leading-relaxed">{title}</h1>
-          <p className="mb-9 mt-3 text-sm leading-7 text-muted-foreground">{description}</p>
+          <p className="mb-8 mt-2 text-sm leading-7 text-muted-foreground">{description}</p>
           <AuthForm
             mode={mode}
             authError={authError}
@@ -93,5 +93,46 @@ export async function AuthPage({
       </section>
       <SupportButton />
     </main>
+  );
+}
+
+// A small, decorative week of the attendance sheet (the same marks as the real one: ✓ present, ✗ absent, م excused).
+const days = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس'];
+const marks = [
+  ['زينب أحمد', '✓✓✓✓✓'],
+  ['علي حسن', '✓✗✓✓✓'],
+  ['محمد كريم', '✓✓م✓✓'],
+];
+function SheetPreview() {
+  return (
+    <div
+      aria-hidden="true"
+      className="mt-8 max-w-md overflow-hidden rounded-2xl border border-white/15 bg-white/[0.06] text-sm"
+    >
+      <div className="grid grid-cols-[1.6fr_repeat(5,1fr)] border-b border-white/10 px-4 py-2.5 text-xs text-white/60">
+        <span>الطالب</span>
+        {days.map(d => (
+          <span key={d} className="text-center">
+            {d}
+          </span>
+        ))}
+      </div>
+      {marks.map(([name, row]) => (
+        <div
+          key={name}
+          className="grid grid-cols-[1.6fr_repeat(5,1fr)] border-b border-white/5 px-4 py-2.5 last:border-0"
+        >
+          <span className="truncate font-semibold">{name}</span>
+          {[...row].map((m, i) => (
+            <span
+              key={i}
+              className={`text-center font-bold ${m === '✓' ? 'text-emerald-300' : m === '✗' ? 'text-rose-300' : 'text-amber-200'}`}
+            >
+              {m}
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }

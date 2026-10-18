@@ -14,7 +14,6 @@ import {
   Palette,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Users,
   WifiOff,
 } from 'lucide-react';
@@ -29,6 +28,7 @@ import {subscriptionWhatsApp} from '@/domain/subscription-request';
 // Real screens of the app (sample data), captured with scripts/capture-screens.mjs.
 const screens = [
   {
+    when: 'كل يوم',
     image: '/screens/attendance.jpg',
     icon: CalendarCheck,
     title: 'الحضور الأسبوعي مثل ورقة Excel',
@@ -39,6 +39,7 @@ const screens = [
     ],
   },
   {
+    when: 'كل شهر',
     image: '/screens/grades.jpg',
     icon: ClipboardList,
     title: 'الدرجات والنتيجة تُحسب وحدها',
@@ -49,16 +50,7 @@ const screens = [
     ],
   },
   {
-    image: '/screens/reports.jpg',
-    icon: FileText,
-    title: 'تقارير جاهزة للطباعة',
-    points: [
-      'اختر التقرير من بطاقة واضحة، وتظهر الحقول المطلوبة فقط',
-      'كشف الدرجات الرسمي، تقرير الطالب، الحضور، النتائج',
-      'PDF وطباعة وExcel بصيغة A4 عربية',
-    ],
-  },
-  {
+    when: 'قبل الامتحان',
     image: '/screens/exams.jpg',
     icon: FilePen,
     title: 'مصمّم الأسئلة الامتحانية',
@@ -69,6 +61,18 @@ const screens = [
     ],
   },
   {
+    when: 'نهاية الفصل',
+    image: '/screens/reports.jpg',
+    icon: FileText,
+    title: 'تقارير جاهزة للطباعة',
+    points: [
+      'اختر التقرير من بطاقة واضحة، وتظهر الحقول المطلوبة فقط',
+      'كشف الدرجات الرسمي، تقرير الطالب، الحضور، النتائج',
+      'PDF وطباعة وExcel بصيغة A4 عربية',
+    ],
+  },
+  {
+    when: 'السنة التالية',
     image: '/screens/new-year.jpg',
     icon: CalendarPlus,
     title: 'سنة جديدة بضغطة زر',
@@ -83,7 +87,7 @@ const features = [
   {icon: Users, title: 'الطلاب والشعب', text: 'أضف طلابك أو استوردهم من Excel، مع رمز تلقائي لكل طالب.'},
   {icon: WifiOff, title: 'يعمل بدون إنترنت', text: 'تابع الحضور والدرجات عند انقطاع الشبكة؛ تُرسل وحدها عند عودته.'},
   {icon: Smartphone, title: 'على الهاتف والحاسوب', text: 'واجهة عربية بسيطة، وتُثبَّت كتطبيق على الهاتف.'},
-  {icon: Palette, title: 'ألوان تختارها', text: 'وضع فاتح وداكن، وخمسة ألوان لكل وضع، وأرقام هندية أو لاتينية.'},
+  {icon: Palette, title: 'ألوان تختارها', text: 'وضع فاتح وداكن بخمسة ألوان لكل منهما، وأرقام هندية أو لاتينية.'},
   {icon: ShieldCheck, title: 'بياناتك خاصة بك', text: 'لا يراها غيرك، مع نسخة احتياطية كاملة تنزّلها متى شئت.'},
   {icon: Layers3, title: 'كل أنواع التعليم', text: 'أكاديمي ومهني وإسلامي، بصفوفه ومواده الأساسية جاهزة.'},
 ];
@@ -184,146 +188,146 @@ export default async function Home() {
         </nav>
       </header>
       <main className="mx-auto max-w-7xl px-5 sm:px-10">
-        <section className="grid items-center gap-12 py-12 lg:grid-cols-[1fr_1.15fr] lg:py-20">
-          <div>
-            <p className="mb-6 inline-flex items-center gap-2 rounded-full bg-primary/8 px-4 py-2 text-xs font-semibold text-primary">
-              <Sparkles className="size-4" />
-              نظام ذكي لإدارة ومتابعة الطلبة
-            </p>
-            <h1 className="max-w-xl text-4xl font-extrabold leading-[1.5] tracking-tight sm:text-5xl sm:leading-[1.4]">
-              صفوفك ودرجات طلابك وحضورهم، في مكان واحد.
-            </h1>
-            <p className="mt-5 max-w-lg text-base leading-8 text-muted-foreground">
-              مسار يوفّر على المدرّس ساعات من الكتابة والحساب: الحضور بضغطة، والنتائج تُحسب وحدها، والتقارير العربية
-              جاهزة للطباعة، على الهاتف والحاسوب وحتى بدون إنترنت.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button asChild>
-                <Link href="/register">
+        <section className="hero-grid relative -mx-5 mt-4 overflow-hidden rounded-[28px] bg-sidebar px-6 pb-0 pt-12 text-white sm:-mx-6 sm:px-12 lg:pt-16">
+          <div className="grid items-end gap-10 lg:grid-cols-[1fr_1.2fr]">
+            <div className="pb-10 lg:pb-16">
+              <p className="mb-5 text-sm font-semibold text-cyan-300">{ar.brandArabic}</p>
+              <h1 className="max-w-xl text-4xl font-extrabold leading-[1.45] sm:text-5xl sm:leading-[1.35]">
+                صفوفك ودرجات طلابك وحضورهم، في مكان واحد.
+              </h1>
+              <p className="mt-5 max-w-lg text-base leading-8 text-white/75">
+                الحضور بضغطة، والنتائج تُحسب وحدها، والتقارير العربية جاهزة للطباعة، على الهاتف والحاسوب وحتى بدون
+                إنترنت.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link
+                  href="/register"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-6 text-sm font-bold text-sidebar hover:bg-white/90"
+                >
                   ابدأ تجربتك المجانية · 3 أشهر
                   <ArrowLeft className="size-4" />
                 </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <a href="#screens">شاهد النظام من الداخل</a>
-              </Button>
-            </div>
-            <div className="mt-8 flex flex-wrap gap-5 text-xs text-muted-foreground">
-              {['دون بطاقة دفع', 'عربي بالكامل', 'يعمل بدون إنترنت'].map(t => (
-                <span className="flex items-center gap-1.5" key={t}>
-                  <Check className="size-4 text-emerald-600" />
-                  {t}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div className="relative pb-10 lg:pb-0">
-            <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
-              <div className="flex items-center gap-1.5 border-b border-border bg-muted px-4 py-2.5" aria-hidden="true">
-                <span className="size-2.5 rounded-full bg-red-400" />
-                <span className="size-2.5 rounded-full bg-amber-400" />
-                <span className="size-2.5 rounded-full bg-emerald-400" />
+                <a
+                  href="#screens"
+                  className="inline-flex min-h-12 items-center rounded-xl border border-white/25 px-6 text-sm font-semibold hover:bg-white/10"
+                >
+                  شاهد النظام من الداخل
+                </a>
               </div>
-              <Image
-                src="/screens/dashboard.jpg"
-                alt="الصفحة الرئيسية في مسار: المهام اليومية وإحصائيات الصفوف"
-                width={2560}
-                height={1600}
-                priority
-                sizes="(min-width: 1024px) 55vw, 100vw"
-              />
+              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/70">
+                {['دون بطاقة دفع', 'عربي بالكامل', 'يعمل بدون إنترنت'].map(t => (
+                  <li className="flex items-center gap-1.5" key={t}>
+                    <Check className="size-4 text-cyan-300" />
+                    {t}
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div className="absolute -bottom-2 left-2 w-[28%] overflow-hidden rounded-[22px] border-4 border-foreground/80 bg-card shadow-2xl sm:left-6">
-              <Image
-                src="/screens/phone-attendance.jpg"
-                alt="تسجيل الحضور الأسبوعي على الهاتف"
-                width={780}
-                height={1560}
-                sizes="20vw"
-              />
+            <div className="relative">
+              <div className="overflow-hidden rounded-t-2xl border border-b-0 border-white/15 bg-card shadow-2xl">
+                <Image
+                  src="/screens/dashboard.jpg"
+                  alt="الصفحة الرئيسية في مسار: المهام اليومية وإحصائيات الصفوف"
+                  width={2560}
+                  height={1600}
+                  priority
+                  sizes="(min-width: 1024px) 55vw, 100vw"
+                />
+              </div>
+              <div className="absolute bottom-6 left-3 hidden w-[24%] overflow-hidden rounded-[20px] border-4 border-white/90 bg-card shadow-2xl sm:block">
+                <Image
+                  src="/screens/phone-attendance.jpg"
+                  alt="تسجيل الحضور الأسبوعي على الهاتف"
+                  width={780}
+                  height={1560}
+                  sizes="20vw"
+                />
+              </div>
             </div>
           </div>
         </section>
 
-        <section id="screens" aria-labelledby="screens-title" className="scroll-mt-24 py-12">
-          <div className="mb-10 text-center">
-            <h2 id="screens-title" className="text-2xl font-bold sm:text-3xl">
-              من داخل مسار
+        <section id="screens" aria-labelledby="screens-title" className="scroll-mt-24 py-16 sm:py-20">
+          <div className="mb-12 max-w-2xl">
+            <h2 id="screens-title" className="text-3xl font-bold sm:text-4xl">
+              مسارك خلال السنة الدراسية
             </h2>
-            <p className="mt-3 text-sm leading-7 text-muted-foreground">
-              لقطات حقيقية من النظام ببيانات تجريبية: هذا ما ستراه بعد التسجيل.
+            <p className="mt-3 text-base leading-8 text-muted-foreground">
+              لقطات حقيقية من النظام ببيانات تجريبية، بترتيب ما تحتاجه من أول يوم حتى السنة التالية.
             </p>
           </div>
-          <div className="space-y-16">
-            {screens.map((s, i) => (
-              <article key={s.title} className="grid items-center gap-8 lg:grid-cols-[1fr_1.4fr]">
-                <div className={i % 2 ? 'lg:order-2' : ''}>
-                  <span className="mb-4 grid size-11 place-items-center rounded-xl bg-primary/8 text-primary">
-                    <s.icon className="size-5" />
-                  </span>
-                  <h3 className="text-xl font-bold sm:text-2xl">{s.title}</h3>
-                  <ul className="mt-4 space-y-3">
-                    {s.points.map(p => (
-                      <li key={p} className="flex gap-2 text-sm leading-7 text-muted-foreground">
-                        <Check className="mt-1.5 size-4 shrink-0 text-emerald-600" />
-                        {p}
-                      </li>
-                    ))}
-                  </ul>
+          <ol className="relative space-y-14 border-r-2 border-primary/25 pr-7 sm:pr-10">
+            {screens.map(s => (
+              <li key={s.title} className="relative">
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-[37px] top-1 grid size-6 place-items-center rounded-full border-4 border-background bg-primary sm:-right-[49px]"
+                />
+                <p className="text-sm font-bold text-primary">{s.when}</p>
+                <div className="mt-2 grid items-start gap-6 lg:grid-cols-[1fr_1.6fr] lg:gap-10">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-xl font-bold sm:text-2xl">
+                      <s.icon className="size-5 shrink-0 text-primary" />
+                      {s.title}
+                    </h3>
+                    <ul className="mt-4 space-y-3">
+                      {s.points.map(p => (
+                        <li key={p} className="flex gap-2 text-sm leading-7 text-muted-foreground">
+                          <Check className="mt-1.5 size-4 shrink-0 text-emerald-600" />
+                          {p}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+                    <Image
+                      src={s.image}
+                      alt={s.title}
+                      width={2560}
+                      height={1600}
+                      sizes="(min-width: 1024px) 58vw, 100vw"
+                    />
+                  </div>
                 </div>
-                <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xl">
-                  <Image
-                    src={s.image}
-                    alt={s.title}
-                    width={2560}
-                    height={1600}
-                    sizes="(min-width: 1024px) 58vw, 100vw"
-                  />
-                </div>
-              </article>
+              </li>
             ))}
-          </div>
+          </ol>
         </section>
 
         <section id="features" aria-labelledby="features-title" className="scroll-mt-24 py-12">
-          <div className="mb-8 text-center">
-            <h2 id="features-title" className="text-2xl font-bold sm:text-3xl">
-              وكل ما يحتاجه المدرّس
-            </h2>
-            <p className="mt-3 text-sm leading-7 text-muted-foreground">
-              من أول يوم في السنة الدراسية حتى بداية السنة التالية.
-            </p>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <h2 id="features-title" className="mb-8 text-3xl font-bold sm:text-4xl">
+            وكل ما يحتاجه المدرّس
+          </h2>
+          <div className="panel grid divide-y divide-border px-6 sm:grid-cols-2 sm:divide-y-0 sm:px-8">
             {features.map(f => (
-              <article className="panel p-6" key={f.title}>
-                <span className="mb-4 grid size-11 place-items-center rounded-xl bg-primary/8 text-primary">
+              <article
+                className="flex gap-4 py-6 sm:border-b sm:border-border sm:[&:nth-last-child(-n+2)]:border-b-0"
+                key={f.title}
+              >
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                   <f.icon className="size-5" />
                 </span>
-                <h3 className="font-bold">{f.title}</h3>
-                <p className="mt-2 text-sm leading-7 text-muted-foreground">{f.text}</p>
+                <div>
+                  <h3 className="font-bold">{f.title}</h3>
+                  <p className="mt-1 text-sm leading-7 text-muted-foreground">{f.text}</p>
+                </div>
               </article>
             ))}
           </div>
         </section>
 
         <section aria-labelledby="examples-title" className="py-12">
-          <div className="mb-8 text-center">
-            <h2 id="examples-title" className="text-2xl font-bold sm:text-3xl">
+          <div className="mb-8">
+            <h2 id="examples-title" className="text-3xl font-bold sm:text-4xl">
               كيف يستخدمه المدرّسون
             </h2>
-            <p className="mt-3 text-sm leading-7 text-muted-foreground">أمثلة على يوم عمل مع مسار.</p>
+            <p className="mt-3 text-base leading-8 text-muted-foreground">أمثلة على يوم عمل مع مسار.</p>
           </div>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-8 md:grid-cols-3">
             {examples.map(e => (
-              <figure key={e.who} className="panel flex flex-col p-6">
-                <span className="mb-3 w-fit rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">
-                  مثال
-                </span>
+              <figure key={e.who} className="flex flex-col border-r-4 border-primary/40 pr-5">
                 <blockquote className="flex-1 text-sm leading-8">{e.text}</blockquote>
-                <figcaption className="mt-4 border-t border-border pt-3 text-xs font-semibold text-muted-foreground">
-                  {e.who}
-                </figcaption>
+                <figcaption className="mt-4 text-sm font-semibold text-primary">{e.who}</figcaption>
               </figure>
             ))}
           </div>
@@ -332,10 +336,10 @@ export default async function Home() {
         <section aria-labelledby="kinds-title" className="py-12">
           <div className="panel grid gap-6 p-6 sm:p-9 lg:grid-cols-[1fr_2fr] lg:items-center">
             <div>
-              <span className="mb-4 grid size-11 place-items-center rounded-xl bg-primary/8 text-primary">
+              <span className="mb-4 grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
                 <Layers3 className="size-5" />
               </span>
-              <h2 id="kinds-title" className="text-2xl font-bold">
+              <h2 id="kinds-title" className="text-2xl font-bold sm:text-3xl">
                 يناسب كل أنواع التعليم في العراق
               </h2>
               <p className="mt-3 text-sm leading-7 text-muted-foreground">
@@ -344,7 +348,7 @@ export default async function Home() {
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               {kinds.map(k => (
-                <div key={k.title} className="rounded-2xl bg-muted p-5">
+                <div key={k.title} className="border-t-4 border-primary/40 pt-4">
                   <h3 className="font-bold">{k.title}</h3>
                   <p className="mt-2 text-sm leading-7 text-muted-foreground">{k.text}</p>
                 </div>
@@ -354,16 +358,22 @@ export default async function Home() {
         </section>
 
         <section aria-labelledby="steps-title" className="py-12">
-          <h2 id="steps-title" className="mb-8 text-center text-2xl font-bold sm:text-3xl">
+          <h2 id="steps-title" className="mb-8 text-3xl font-bold sm:text-4xl">
             ابدأ في ثلاث خطوات
           </h2>
-          <ol className="grid gap-4 md:grid-cols-3">
+          <ol className="grid gap-8 md:grid-cols-3 md:gap-6">
             {steps.map((s, i) => (
-              <li key={s.title} className="panel flex gap-4 p-6">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-lg font-bold text-primary-foreground">
+              <li key={s.title} className="relative flex gap-4 md:block">
+                {i < steps.length - 1 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-12 top-5 hidden h-0.5 w-[calc(100%-2rem)] bg-primary/25 md:block"
+                  />
+                )}
+                <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-primary text-lg font-bold text-primary-foreground ring-8 ring-background">
                   {i + 1}
                 </span>
-                <div>
+                <div className="md:mt-4">
                   <h3 className="font-bold">{s.title}</h3>
                   <p className="mt-1 text-sm leading-7 text-muted-foreground">{s.text}</p>
                 </div>
@@ -373,11 +383,11 @@ export default async function Home() {
         </section>
 
         <section id="pricing" aria-labelledby="pricing-title" className="scroll-mt-24 py-12">
-          <div className="mb-8 text-center">
-            <h2 id="pricing-title" className="text-2xl font-bold sm:text-3xl">
+          <div className="mb-8">
+            <h2 id="pricing-title" className="text-3xl font-bold sm:text-4xl">
               الباقات والأسعار
             </h2>
-            <p className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">
+            <p className="mt-3 max-w-2xl text-base leading-8 text-muted-foreground">
               ابدأ بتجربة مجانية لمدة 3 أشهر بكل المزايا، ثم اختر الباقة والمدة المناسبة. كلما طالت المدة زاد التوفير.
             </p>
           </div>
@@ -389,14 +399,22 @@ export default async function Home() {
           </p>
         </section>
 
-        <section id="faq" aria-labelledby="faq-title" className="mx-auto max-w-3xl scroll-mt-24 py-12">
-          <h2 id="faq-title" className="mb-6 text-center text-2xl font-bold">
+        <section id="faq" aria-labelledby="faq-title" className="max-w-3xl scroll-mt-24 py-12">
+          <h2 id="faq-title" className="mb-6 text-3xl font-bold sm:text-4xl">
             أسئلة شائعة
           </h2>
-          <div className="space-y-3">
+          <div className="panel divide-y divide-border px-6">
             {faq.map(f => (
-              <details key={f.q} className="panel group p-5">
-                <summary className="cursor-pointer list-none font-semibold">{f.q}</summary>
+              <details key={f.q} className="group py-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
+                  {f.q}
+                  <span
+                    aria-hidden="true"
+                    className="text-xl leading-none text-primary transition-transform group-open:rotate-45"
+                  >
+                    +
+                  </span>
+                </summary>
                 <p className="mt-3 text-sm leading-7 text-muted-foreground">{f.a}</p>
               </details>
             ))}
@@ -404,13 +422,16 @@ export default async function Home() {
         </section>
 
         <section className="py-12">
-          <div className="hero-grid rounded-[32px] bg-sidebar p-8 text-center text-white sm:p-12">
+          <div className="hero-grid rounded-[28px] bg-sidebar p-8 text-center text-white sm:p-12">
             <h2 className="text-2xl font-bold sm:text-3xl">جاهز تبدأ؟</h2>
             <p className="mx-auto mt-3 max-w-lg text-sm leading-7 text-white/70">
               أنشئ حسابك الآن وجرّب مسار 3 أشهر مجانًا.
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-3">
-              <Link href="/register" className="btn-primary">
+              <Link
+                href="/register"
+                className="inline-flex min-h-11 items-center rounded-xl bg-white px-6 text-sm font-bold text-sidebar hover:bg-white/90"
+              >
                 ابدأ تجربتك المجانية
               </Link>
               <a

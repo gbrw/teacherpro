@@ -339,78 +339,79 @@ dialog:modal {
     padding-top: 0.75rem;
   }
 }
-/* Colour themes, five per mode, chosen in Settings (data-palette on <html>). The defaults are «ocean» and «night». */
-:root[data-palette='emerald'] {
-  --background: #f6faf8;
-  --muted: #ecf5f0;
-  --border: #d9e9e0;
-  --primary: #047857;
-  --sidebar: #064e3b;
-  --sidebar-active: #047857;
+/* Colour themes, five per mode, chosen in Settings (data-palette on <html>). The defaults are «ocean» and «night»;
+   the others are calm, school-paper tones whose buttons and highlighted menu item keep white text readable. */
+:root[data-palette='teal'] {
+  --background: #f5fafa;
+  --muted: #e9f4f3;
+  --border: #d3e7e5;
+  --primary: #0f766e;
+  --sidebar: #0b3b3a;
+  --sidebar-active: #0f766e;
 }
-:root[data-palette='violet'] {
-  --background: #faf8ff;
-  --muted: #f2effb;
-  --border: #e6e0f5;
-  --primary: #7c3aed;
-  --sidebar: #2e1065;
-  --sidebar-active: #7c3aed;
+:root[data-palette='indigo'] {
+  --background: #f8f8fe;
+  --muted: #eeeefc;
+  --border: #dfdff6;
+  --primary: #4338ca;
+  --sidebar: #1e1b4b;
+  --sidebar-active: #4338ca;
 }
-:root[data-palette='rose'] {
-  --background: #fff8f9;
-  --muted: #fbeff2;
-  --border: #f3dde3;
-  --primary: #e11d48;
-  --sidebar: #4c0519;
-  --sidebar-active: #e11d48;
+:root[data-palette='burgundy'] {
+  --background: #fdf8f9;
+  --muted: #f8eef1;
+  --border: #eedbe1;
+  --primary: #9f1239;
+  --sidebar: #3f0a1c;
+  --sidebar-active: #9f1239;
 }
-:root[data-palette='sunset'] {
-  --background: #fffbf5;
-  --muted: #fbf3e6;
-  --border: #f0e2cb;
-  --primary: #b45309;
-  --sidebar: #451a03;
-  --sidebar-active: #b45309;
+:root[data-palette='slate'] {
+  --background: #f7f8fa;
+  --muted: #eef0f3;
+  --border: #dde1e7;
+  --primary: #334155;
+  --sidebar: #1e293b;
+  --sidebar-active: #475569;
 }
-.dark[data-palette='forest'] {
-  --background: #07140f;
-  --card: #0d1f18;
-  --muted: #16302a;
-  --border: #1f3d33;
-  --primary: #34d399;
-  --primary-foreground: #052e1f;
-  --sidebar: #052e1f;
-  --sidebar-active: #047857;
+.dark[data-palette='lagoon'] {
+  --background: #061a1a;
+  --card: #0b2626;
+  --muted: #12363a;
+  --border: #1b4446;
+  --primary: #2dd4bf;
+  --primary-foreground: #042f2e;
+  --sidebar: #042f2e;
+  --sidebar-active: #0f766e;
 }
-.dark[data-palette='grape'] {
-  --background: #120b1f;
-  --card: #1b1230;
-  --muted: #2a1f45;
-  --border: #362a55;
-  --primary: #a78bfa;
-  --primary-foreground: #1a0b33;
-  --sidebar: #1e0b45;
-  --sidebar-active: #7c3aed;
+.dark[data-palette='nebula'] {
+  --background: #0d0c22;
+  --card: #16153a;
+  --muted: #24225a;
+  --border: #2f2c6b;
+  --primary: #a5b4fc;
+  --primary-foreground: #1e1b4b;
+  --sidebar: #1e1b4b;
+  --sidebar-active: #4338ca;
 }
-.dark[data-palette='ember'] {
-  --background: #1a0d08;
-  --card: #24130c;
-  --muted: #3a2116;
-  --border: #4a2c1e;
-  --primary: #fb923c;
-  --primary-foreground: #2a1206;
-  --sidebar: #2a1206;
-  --sidebar-active: #c2410c;
+.dark[data-palette='gold'] {
+  --background: #15120a;
+  --card: #1f1a0f;
+  --muted: #312916;
+  --border: #41371e;
+  --primary: #fbbf24;
+  --primary-foreground: #2a1d03;
+  --sidebar: #2a1f06;
+  --sidebar-active: #a16207;
 }
-.dark[data-palette='graphite'] {
-  --background: #0f0f10;
-  --card: #18181b;
-  --muted: #27272a;
-  --border: #3f3f46;
-  --primary: #e4e4e7;
-  --primary-foreground: #18181b;
-  --sidebar: #18181b;
-  --sidebar-active: #52525b;
+.dark[data-palette='charcoal'] {
+  --background: #121417;
+  --card: #1b1e23;
+  --muted: #262a31;
+  --border: #363b44;
+  --primary: #cbd5e1;
+  --primary-foreground: #1b1e23;
+  --sidebar: #1b1e23;
+  --sidebar-active: #475569;
 }
 /* Phones zoom into any field whose text is smaller than 16px; touch screens get 16px fields so typing never zooms. */
 @media (pointer: coarse), (max-width: 767px) {

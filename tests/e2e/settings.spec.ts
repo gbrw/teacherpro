@@ -117,17 +117,17 @@ test('five colour themes per mode apply at once and survive a reload', async ({p
   const accent = () =>
     page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sidebar-active').trim());
   expect(await accent()).toBe('#2563eb');
-  await light.getByRole('radio', {name: 'زمردي'}).click();
-  expect(await accent()).toBe('#047857');
-  await expect(page.locator('html')).toHaveAttribute('data-palette', 'emerald');
+  await light.getByRole('radio', {name: 'فيروزي'}).click();
+  expect(await accent()).toBe('#0f766e');
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'teal');
   await expect(page.locator('html')).not.toHaveClass(/dark/);
   expect((await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa']).analyze()).violations).toEqual([]);
-  await dark.getByRole('radio', {name: 'عنبي'}).click();
+  await dark.getByRole('radio', {name: 'سديمي'}).click();
   await expect(page.locator('html')).toHaveClass(/dark/);
-  await expect(page.locator('html')).toHaveAttribute('data-palette', 'grape');
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'nebula');
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-palette', 'grape');
-  await expect(dark.getByRole('radio', {name: 'عنبي'})).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'nebula');
+  await expect(dark.getByRole('radio', {name: 'سديمي'})).toHaveAttribute('aria-checked', 'true');
   // Back to light mode restores the light theme chosen before.
   await page
     .locator('section')
@@ -135,7 +135,7 @@ test('five colour themes per mode apply at once and survive a reload', async ({p
     .getByRole('button', {name: 'تبديل المظهر'})
     .first()
     .click();
-  await expect(page.locator('html')).toHaveAttribute('data-palette', 'emerald');
+  await expect(page.locator('html')).toHaveAttribute('data-palette', 'teal');
 });
 test('the menu has no separate offline page', async ({page}, info) => {
   await page.goto('/demo');

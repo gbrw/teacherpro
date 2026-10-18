@@ -1,19 +1,19 @@
 // Colour themes: five for light mode and five for dark mode. Each mode remembers its own choice in this browser;
 // <html data-palette> holds the active one (see globals.css). The first of each list is the default.
-export const lightPalettes = ['ocean', 'emerald', 'violet', 'rose', 'sunset'] as const;
-export const darkPalettes = ['night', 'forest', 'grape', 'ember', 'graphite'] as const;
+export const lightPalettes = ['ocean', 'teal', 'indigo', 'burgundy', 'slate'] as const;
+export const darkPalettes = ['night', 'lagoon', 'nebula', 'gold', 'charcoal'] as const;
 export type Palette = (typeof lightPalettes)[number] | (typeof darkPalettes)[number];
 export const paletteSwatch: Record<Palette, [string, string]> = {
   ocean: ['#2563eb', '#f8fafc'],
-  emerald: ['#047857', '#f6faf8'],
-  violet: ['#7c3aed', '#faf8ff'],
-  rose: ['#e11d48', '#fff8f9'],
-  sunset: ['#b45309', '#fffbf5'],
+  teal: ['#0f766e', '#f5fafa'],
+  indigo: ['#4338ca', '#f8f8fe'],
+  burgundy: ['#9f1239', '#fdf8f9'],
+  slate: ['#334155', '#f7f8fa'],
   night: ['#60a5fa', '#0b1120'],
-  forest: ['#34d399', '#07140f'],
-  grape: ['#a78bfa', '#120b1f'],
-  ember: ['#fb923c', '#1a0d08'],
-  graphite: ['#e4e4e7', '#0f0f10'],
+  lagoon: ['#2dd4bf', '#061a1a'],
+  nebula: ['#a5b4fc', '#0d0c22'],
+  gold: ['#fbbf24', '#15120a'],
+  charcoal: ['#cbd5e1', '#121417'],
 };
 const key = (dark: boolean) => (dark ? 'teacherpro-palette-dark' : 'teacherpro-palette-light');
 export function storedPalette(dark: boolean): Palette {

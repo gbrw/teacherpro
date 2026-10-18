@@ -3,7 +3,8 @@ import {transaction} from './db';
 import {getReports} from './reports';
 import {getSettings} from './settings';
 import {listExams} from './exams';
-import {listFiles, aiConfigured, generateText, AiUnavailable} from './files';
+import {listFiles} from './files';
+import {aiConfigured, generateText, AiUnavailable} from './ai';
 import {listWorkspaceDated} from './grades';
 import {AcademicError} from '@/domain/academic';
 import {

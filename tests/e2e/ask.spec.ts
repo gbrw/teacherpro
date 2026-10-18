@@ -10,8 +10,16 @@ test('the floating Masar button opens the assistant; ready questions answer from
   await page.getByRole('button', {name: 'اسأل مسار، المساعد الذكي'}).click();
   const panel = page.getByRole('dialog', {name: 'اسأل مسار'});
   await expect(panel).toBeVisible();
-  // The free-text box is for real accounts; the demo says so.
-  await expect(panel.getByRole('textbox', {name: 'سؤالك'})).toBeDisabled();
+  // Typed questions: the common ones are read at once, also in the demo (no AI there).
+  const box = panel.getByRole('textbox', {name: 'سؤالك'});
+  await box.fill('كم طالب بالاول');
+  await box.press('Enter');
+  await expect(panel.locator('article').first().getByText('عدد الطلاب', {exact: true})).toBeVisible();
+  await expect(panel.locator('article').first().getByText('فهمت سؤالك:')).toBeVisible();
+  await box.fill('مرحبا');
+  await box.press('Enter');
+  await expect(panel.locator('article').nth(1)).toContainText('في التجربة أجيب عن الأسئلة الشائعة فقط');
+  await panel.getByRole('button', {name: 'مسح المحادثة'}).click();
   await panel.getByRole('button', {name: 'مقارنة الشعب'}).click();
   const answer = panel.locator('article').first();
   await expect(answer.getByRole('heading', {name: 'مقارنة الشعب'})).toBeVisible();

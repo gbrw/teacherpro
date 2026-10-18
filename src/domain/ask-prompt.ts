@@ -60,6 +60,8 @@ const examples = `أمثلة:
 ج: {"kind":"query","dataset":"students","title":"الراسبون","where":[{"field":"result","op":"eq","value":"راسب"}],"select":["student","class","section","average"],"message":true}
 س: درجات STU1 بالفصل الأول
 ج: {"kind":"query","dataset":"grades","title":"درجات الفصل الأول","where":[{"field":"student","op":"eq","value":"STU1"},{"field":"kind","op":"eq","value":"الفصل الأول"}],"select":["subject","score","max","percent"],"sort":[{"field":"subject","dir":"asc"}]}
+س: اريد عدد الناجحين بالشهر الاول مادة الأحياء الاول متوسط
+ج: {"kind":"query","dataset":"dated","title":"الناجحون في الشهر الأول","where":[{"field":"kind","op":"eq","value":"شهري"},{"field":"monthOrder","op":"eq","value":"الشهر الأول"},{"field":"term","op":"eq","value":"الفصل الأول"},{"field":"subject","op":"eq","value":"الأحياء"},{"field":"class","op":"eq","value":"الأول المتوسط"},{"field":"passed","op":"eq","value":"ناجح"}],"metrics":[{"fn":"count","as":"عدد الناجحين"}]}
 س: كم طالب عندي بكل شعبة؟
 ج: {"kind":"query","dataset":"classes","title":"عدد الطلاب في كل شعبة","select":["class","section","students"]}
 س: ما هي الشعبة الأعلى معدلاً؟

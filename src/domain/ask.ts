@@ -124,6 +124,7 @@ export const datasets: Record<DatasetName, {label: string; about: string; fields
         {key: 'score', label: 'الدرجة', type: 'number'},
         {key: 'max', label: 'الدرجة العظمى', type: 'number'},
         {key: 'percent', label: 'النسبة %', type: 'number'},
+        {key: 'passed', label: 'النتيجة', type: 'text', values: ['ناجح', 'راسب']},
       ],
       defaults: ['student', 'subject', 'column', 'score', 'max'],
     },
@@ -155,8 +156,17 @@ export const datasets: Record<DatasetName, {label: string; about: string; fields
         {key: 'kind', label: 'النوع', type: 'text'},
         {key: 'day', label: 'التاريخ', type: 'date'},
         {key: 'month', label: 'الشهر', type: 'text'},
+        {key: 'term', label: 'الفصل', type: 'text', values: ['الفصل الأول', 'الفصل الثاني']},
+        {
+          key: 'monthOrder',
+          label: 'ترتيب الشهر في الفصل',
+          type: 'text',
+          values: ['الشهر الأول', 'الشهر الثاني', 'الشهر الثالث'],
+        },
         {key: 'score', label: 'الدرجة', type: 'number'},
         {key: 'max', label: 'الدرجة العظمى', type: 'number'},
+        {key: 'percent', label: 'النسبة %', type: 'number'},
+        {key: 'passed', label: 'النتيجة', type: 'text', values: ['ناجح', 'راسب']},
       ],
       defaults: ['student', 'subject', 'column', 'day', 'score'],
     },
@@ -265,6 +275,13 @@ export const normalizeArabic = (s: string) =>
     .replace(/ئ/g, 'ي')
     .replace(/\s+/g, ' ')
     .trim();
+// For matching names typed by the teacher: also ignores «ال» at the start of words («الاول متوسط» = «الأول المتوسط»).
+export const textKey = (s: string) =>
+  normalizeArabic(s)
+    .split(' ')
+    // «بالشهر»، «والطلاب»، «للأول» → «شهر»، «طلاب»، «اول».
+    .map(w => w.replace(/^(?:[وبفك]ال(?=.{3})|لل(?=.{3})|ال(?=.{2}))/, ''))
+    .join(' ');
 export const latinDigits = (s: string) =>
   s.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
 
@@ -519,9 +536,36 @@ export function buildRows(name: DatasetName, s: ReportSnapshot, plan: AskPlan, e
           score: cell.score,
           max: col.maxScore,
           percent: col.maxScore ? round((cell.score / col.maxScore) * 100, 1) : null,
+          passed: col.maxScore
+            ? (cell.score / col.maxScore) * 100 >= book.policy.passingScore
+              ? 'ناجح'
+              : 'راسب'
+            : null,
         },
       ];
     });
+  // Where a monthly grade sits: its term and its place in it (the first three months of the year are the first term,
+  // the sixth to the eighth the second, as on the monthly sheet).
+  const monthPlace = (yearId: string, iso: string, kind: string) => {
+    const y = a.years.find(x => x.id === yearId);
+    if (kind !== 'monthly' || !y) return {term: null, monthOrder: null};
+    const months: string[] = [];
+    for (
+      let d = new Date(`${y.startsOn.slice(0, 7)}-01T00:00:00Z`);
+      d.toISOString().slice(0, 10) <= y.endsOn;
+      d.setUTCMonth(d.getUTCMonth() + 1)
+    )
+      months.push(d.toISOString().slice(0, 7));
+    const second = Math.min(5, Math.max(0, months.length - 3));
+    const order = ['الشهر الأول', 'الشهر الثاني', 'الشهر الثالث'];
+    const i = months.slice(0, 3).indexOf(iso.slice(0, 7)),
+      j = months.slice(second, second + 3).indexOf(iso.slice(0, 7));
+    return i >= 0
+      ? {term: 'الفصل الأول', monthOrder: order[i]}
+      : j >= 0
+        ? {term: 'الفصل الثاني', monthOrder: order[j]}
+        : {term: null, monthOrder: null};
+  };
   if (name === 'dated')
     return (extras.dated ?? []).flatMap(d => {
       const p = who.get(d.enrollmentId),
@@ -536,8 +580,11 @@ export function buildRows(name: DatasetName, s: ReportSnapshot, plan: AskPlan, e
           kind: ar.gradeKinds[col.kind],
           day: d.day,
           month: d.day.slice(0, 7),
+          ...monthPlace(p.yearId, d.day, col.kind),
           score: d.score,
           max: col.maxScore,
+          percent: col.maxScore ? round((d.score / col.maxScore) * 100, 1) : null,
+          passed: col.maxScore ? ((d.score / col.maxScore) * 100 >= book.policy.passingScore ? 'ناجح' : 'راسب') : null,
         },
       ];
     });
@@ -587,6 +634,8 @@ export type AskResult = {
   rows: Cell[][];
   total: number;
   truncated: boolean;
+  // How the question was read («فهمت سؤالك»): one line per condition.
+  filters?: string[];
   // Present when the plan asked for parent messages: one enrollment per table row (same order).
   enrollmentIds?: string[];
 };
@@ -601,7 +650,7 @@ const matches = (cell: Cell, c: Condition, type: FieldType) => {
     const list = Array.isArray(v) ? v : [v];
     return type === 'number'
       ? list.some(x => Number(x) === cell)
-      : list.some(x => normalizeArabic(String(x)) === normalizeArabic(String(cell ?? '')));
+      : list.some(x => textKey(String(x)) === textKey(String(cell ?? '')));
   }
   if (Array.isArray(v)) return false;
   if (empty) return c.op === 'ne';
@@ -623,8 +672,8 @@ const matches = (cell: Cell, c: Condition, type: FieldType) => {
                 ? n <= x
                 : false;
   }
-  const a = type === 'date' ? String(cell) : normalizeArabic(String(cell)),
-    b = type === 'date' ? latinDigits(String(v)) : normalizeArabic(String(v));
+  const a = type === 'date' ? String(cell) : textKey(String(cell)),
+    b = type === 'date' ? latinDigits(String(v)) : textKey(String(v));
   switch (c.op) {
     case 'eq':
       return a === b;
@@ -757,6 +806,28 @@ export function runPlan(plan: AskPlan, s: ReportSnapshot, extras: AskExtras = {}
     out = [...out].sort((x, y) =>
       sorts.reduce((r, k) => r || compare(x[k.field] ?? null, y[k.field] ?? null, k.dir), 0)
     );
+  const opWords: Record<Condition['op'], string> = {
+    eq: ':',
+    ne: '≠',
+    gt: '>',
+    gte: '≥',
+    lt: '<',
+    lte: '≤',
+    contains: 'فيه',
+    in: ':',
+    empty: 'فارغ',
+    notEmpty: 'غير فارغ',
+  };
+  const filters = (plan.where ?? [])
+    .filter(c => !(c.field === 'status' && c.value === 'نشط') && !(c.op === 'notEmpty'))
+    .map(c => {
+      const v = Array.isArray(c.value)
+        ? c.value.join('، ')
+        : c.value === undefined || c.value === null
+          ? ''
+          : String(c.value);
+      return `${fields.get(c.field)?.label ?? c.field} ${opWords[c.op]} ${v}`.trim();
+    });
   const total = out.length;
   const limit = plan.limit ?? 100;
   const shown = out.slice(0, limit);
@@ -767,6 +838,7 @@ export function runPlan(plan: AskPlan, s: ReportSnapshot, extras: AskExtras = {}
     rows: shown.map(r => columns.map(c => r[c.key] ?? null)),
     total,
     truncated: total > shown.length,
+    ...(filters.length ? {filters} : {}),
     ...(withMessages ? {enrollmentIds: shown.map(r => r.__enrollmentId as string)} : {}),
   };
 }

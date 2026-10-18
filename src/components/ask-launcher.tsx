@@ -2,8 +2,11 @@
 import {useEffect, useRef, useState} from 'react';
 import {ArrowLeft, Check, Copy, Loader2, MessageCircle, Send, Sparkles, Trash2, X} from 'lucide-react';
 import {ar} from '@/i18n/ar';
+import {localPlan} from '@/domain/ask-local';
 import {
   askExamples,
+  maskStudentNames,
+  resolveNames,
   askPageNames,
   buildParentMessages,
   runPlan,
@@ -126,8 +129,28 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
     setText('');
     try {
       if (demo) {
-        if (!plan || !snapshot) throw new Error('DEMO');
-        const result = runPlan(plan, snapshot);
+        if (!snapshot) throw new Error('DEMO');
+        // The demo has no AI: typed questions use the same instant reading as the platform's common questions.
+        let chosen = plan;
+        if (!chosen) {
+          const a = snapshot.grades.roster.academic;
+          const current = a.years.find(y => y.isCurrent) ?? a.years[0];
+          const students = snapshot.grades.roster.students.map(x => ({id: x.id, name: x.name}));
+          const {masked, refs} = maskStudentNames(question, students);
+          const local = localPlan(masked, {
+            today: new Date().toISOString().slice(0, 10),
+            classes: a.classes
+              .filter(x => x.yearId === current?.id && !x.archived)
+              .map(x => ({name: x.name, sections: a.sections.filter(y => y.classId === x.id).map(y => y.name)})),
+            subjects: a.subjects.map(x => x.name),
+          });
+          if (!local) {
+            update(id, {state: 'done', answer: {kind: 'text', answer: t.demoUnknown, left: null}});
+            return;
+          }
+          chosen = resolveNames(local, refs, new Map(students.map(x => [x.id, x.name])));
+        }
+        const result = runPlan(chosen, snapshot);
         const messages = result.enrollmentIds ? buildParentMessages(snapshot, result.enrollmentIds, '') : undefined;
         update(id, {state: 'done', answer: {kind: 'table', result, ...(messages ? {messages} : {}), left: null}});
         return;
@@ -149,7 +172,8 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
       update(id, {state: 'error', error: demo ? t.demoNote : t.errors.GENERIC});
     }
   }
-  const canType = !demo && aiReady && (left === null || left > 0);
+  // Common questions are answered without the AI, so typing stays open (also in the demo and when the AI is off).
+  const canType = ready;
   return (
     <div className="flex h-full flex-col">
       <header className="ai-header flex items-center gap-3 px-4 py-3 text-white">
@@ -263,7 +287,7 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
             rows={1}
             maxLength={300}
             disabled={!canType}
-            placeholder={!ready ? t.loadingState : demo ? t.demoInput : aiReady ? t.shortPlaceholder : t.offInput}
+            placeholder={!ready ? t.loadingState : t.shortPlaceholder}
             className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-border bg-background px-3 py-2.5 text-base leading-6 disabled:opacity-60"
           />
           <button
@@ -298,11 +322,21 @@ function ResultTable({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-sm font-bold">{result.title}</h3>
         {!single && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="shrink-0 text-[11px] text-muted-foreground">
             {result.truncated ? t.shown(result.rows.length, result.total) : t.results(result.total)}
           </p>
         )}
       </div>
+      {result.filters && (
+        <p className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+          <span className="font-semibold">{t.understood}</span>
+          {result.filters.map(f => (
+            <span key={f} className="rounded-full bg-muted px-2 py-0.5">
+              {cell(f)}
+            </span>
+          ))}
+        </p>
+      )}
       {single ? (
         <p className="text-3xl font-extrabold text-primary">
           {cell(result.rows[0][0])}

@@ -135,7 +135,7 @@ const system =
   'أنت مساعد تعليمي لمدرّسي المدارس العراقية داخل منصة «مسار». أجب دائمًا بالعربية، بتنسيق بسيط (عناوين قصيرة وقوائم)، ودون مقدمات طويلة. لا تستخدم جداول Markdown ولا رموز LaTeX؛ اكتب المعادلات بشكل نصي بسيط.';
 const freeModels = ['google/gemma-4-31b-it:free', 'thinkingmachines/inkling:free', 'openrouter/free'];
 export class AiUnavailable extends Error {}
-async function openRouter(messages: OpenRouterMessage[]) {
+async function openRouter(messages: OpenRouterMessage[], timeout = 55_000) {
   const configured = process.env.OPENROUTER_MODEL?.trim();
   const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
@@ -151,7 +151,7 @@ async function openRouter(messages: OpenRouterMessage[]) {
       max_tokens: 4000,
       plugins: [{id: 'file-parser', pdf: {engine: 'pdf-text'}}],
     }),
-    signal: AbortSignal.timeout(55_000),
+    signal: AbortSignal.timeout(timeout),
   }).catch(() => {
     throw new AiUnavailable('AI_UNAVAILABLE');
   });
@@ -166,10 +166,17 @@ async function openRouter(messages: OpenRouterMessage[]) {
 // Google Gemini (generateContent). GEMINI_MODEL can name a model; otherwise the latest Flash is used, with a known
 // Flash model as a fallback if a name is not available to the key.
 type GeminiPart = {text: string} | {inline_data: {mime_type: string; data: string}};
-async function gemini(file: GeminiPart | null, prompt: string, options: {system?: string; json?: boolean} = {}) {
-  const models = [process.env.GEMINI_MODEL?.trim(), 'gemini-flash-latest', 'gemini-2.5-flash'].filter(
-    (m, i, all): m is string => !!m && all.indexOf(m) === i
-  );
+async function gemini(
+  file: GeminiPart | null,
+  prompt: string,
+  options: {system?: string; json?: boolean; quick?: boolean} = {}
+) {
+  // Quick requests (the assistant's short plans) use the light models without "thinking", which answer in a second or
+  // two; documents keep the stronger default models.
+  const list = options.quick
+    ? ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-lite-latest']
+    : [process.env.GEMINI_MODEL?.trim(), 'gemini-flash-latest', 'gemini-2.5-flash'];
+  const models = list.filter((m, i, all): m is string => !!m && all.indexOf(m) === i);
   for (const model of models) {
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
@@ -177,14 +184,18 @@ async function gemini(file: GeminiPart | null, prompt: string, options: {system?
       body: JSON.stringify({
         systemInstruction: {parts: [{text: options.system ?? system}]},
         contents: [{role: 'user', parts: file ? [file, {text: prompt}] : [{text: prompt}]}],
-        generationConfig: {maxOutputTokens: 4000, ...(options.json ? {responseMimeType: 'application/json'} : {})},
+        generationConfig: {
+          maxOutputTokens: options.quick ? 1200 : 4000,
+          ...(options.json ? {responseMimeType: 'application/json'} : {}),
+          ...(options.quick ? {temperature: 0, thinkingConfig: {thinkingBudget: 0}} : {}),
+        },
       }),
-      signal: AbortSignal.timeout(55_000),
+      signal: AbortSignal.timeout(options.quick ? 20_000 : 55_000),
     }).catch(() => {
       throw new AiUnavailable('AI_UNAVAILABLE');
     });
-    // An unknown model name: try the next one.
-    if (response.status === 404) continue;
+    // An unknown model name (or, for quick requests, a model that refuses the settings): try the next one.
+    if (response.status === 404 || (options.quick && response.status === 400)) continue;
     if (response.status === 429) throw new AiUnavailable('AI_BUSY');
     if (!response.ok) throw new AiUnavailable('AI_UNAVAILABLE');
     const body = (await response.json()) as {
@@ -204,9 +215,21 @@ async function gemini(file: GeminiPart | null, prompt: string, options: {system?
 // A text-only request for the assistant of «اسأل مسار» (Gemini when configured, otherwise OpenRouter). The answer is
 // the model's raw text; the caller validates it.
 export async function generateText(systemPrompt: string, prompt: string, json = false) {
-  if (process.env.GEMINI_API_KEY) return gemini(null, prompt, {system: systemPrompt, json});
-  return openRouter([
-    {role: 'system', content: systemPrompt},
-    {role: 'user', content: prompt},
-  ]);
+  const viaOpenRouter = () =>
+    openRouter(
+      [
+        {role: 'system', content: systemPrompt},
+        {role: 'user', content: prompt},
+      ],
+      25_000
+    );
+  if (!process.env.GEMINI_API_KEY) return viaOpenRouter();
+  try {
+    return await gemini(null, prompt, {system: systemPrompt, json, quick: true});
+  } catch (e) {
+    // Gemini busy or down: OpenRouter answers instead when it is set up.
+    console.error(JSON.stringify({event: 'ask_ai_fallback', reason: e instanceof Error ? e.message : 'unknown'}));
+    if (process.env.OPENROUTER_API_KEY) return viaOpenRouter();
+    throw e;
+  }
 }

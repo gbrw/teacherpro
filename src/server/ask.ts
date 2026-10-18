@@ -21,6 +21,7 @@ import {
   type ParentMessage,
 } from '@/domain/ask';
 import {askSystemPrompt, extractJson} from '@/domain/ask-prompt';
+import {localPlan} from '@/domain/ask-local';
 import type {ReportSnapshot} from '@/domain/reports';
 
 export type AskAnswer =
@@ -83,10 +84,6 @@ export async function runReadyPlan(actor: string, workspaceId: string, raw: unkn
   }
 }
 export async function askMasar(actor: string, workspaceId: string, rawQuestion: string): Promise<AskAnswer> {
-  if (!aiConfigured()) throw new AcademicError('AI_NOT_CONFIGURED');
-  const before = await askLeft(actor, workspaceId).catch(unavailable);
-  if (before === null) throw new AcademicError('FORBIDDEN');
-  if (before <= 0) throw new AcademicError('AI_LIMIT');
   const snapshot = await getReports(actor, workspaceId).catch(unavailable);
   const academic = snapshot.grades.roster.academic;
   const current = academic.years.find(y => y.isCurrent) ?? academic.years[0];
@@ -97,18 +94,35 @@ export async function askMasar(actor: string, workspaceId: string, rawQuestion: 
     students.map(s => ({id: s.id, name: s.name}))
   );
   const today = baghdadToday();
+  const names = new Map(students.map(s => [s.id, s.name] as const));
+  const classes = academic.classes
+    .filter(c => c.yearId === current?.id && !c.archived)
+    .map(c => ({
+      name: c.name,
+      sections: academic.sections.filter(s => s.classId === c.id && !s.archived).map(s => s.name),
+    }));
+  const subjects = academic.subjects.filter(s => !s.archived).map(s => s.name);
+  // Common questions are understood here at once: no AI, no waiting, not counted.
+  const quick = localPlan(masked, {today, classes, subjects});
+  if (quick) {
+    const left = await askLeft(actor, workspaceId).catch(() => null);
+    try {
+      return await answerTable(actor, workspaceId, snapshot, resolveNames(quick, refs, names), left);
+    } catch (e) {
+      if (!(e instanceof AskPlanError)) return unavailable(e);
+    }
+  }
+  if (!aiConfigured()) throw new AcademicError('AI_NOT_CONFIGURED');
+  const before = await askLeft(actor, workspaceId).catch(unavailable);
+  if (before === null) throw new AcademicError('FORBIDDEN');
+  if (before <= 0) throw new AcademicError('AI_LIMIT');
   const system = askSystemPrompt({
     today,
     weekday: weekdays[new Date(`${today}T12:00:00Z`).getUTCDay()],
     year: current?.name ?? '',
     years: academic.years.map(y => y.name),
-    classes: academic.classes
-      .filter(c => c.yearId === current?.id && !c.archived)
-      .map(c => ({
-        name: c.name,
-        sections: academic.sections.filter(s => s.classId === c.id && !s.archived).map(s => s.name),
-      })),
-    subjects: academic.subjects.filter(s => !s.archived).map(s => s.name),
+    classes,
+    subjects,
   });
   const text = await generateText(system, `س: ${masked}\nج:`, true);
   const parsed = askPlanSchema.safeParse(extractJson(text));
@@ -121,7 +135,6 @@ export async function askMasar(actor: string, workspaceId: string, rawQuestion: 
     if (!plan.page) throw new AcademicError('UNDERSTAND');
     return {kind: 'navigate', page: plan.page, ...(plan.answer ? {answer: plan.answer} : {}), left};
   }
-  const names = new Map(students.map(s => [s.id, s.name] as const));
   try {
     return await answerTable(actor, workspaceId, snapshot, resolveNames(plan, refs, names), left);
   } catch (e) {

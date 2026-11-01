@@ -189,6 +189,7 @@ export const quizErrorStatus: Record<string, number> = {
   ALREADY_SUBMITTED: 409,
   TIME_UP: 409,
   RATE_LIMITED: 429,
+  ENTITLEMENT_LIMIT: 403,
 };
 // A stable shuffle (same order on every reload of the same attempt).
 export function seededOrder<T>(items: T[], seed: string): T[] {
@@ -203,3 +204,88 @@ export function seededOrder<T>(items: T[], seed: string): T[] {
   return out;
 }
 export const newId = () => Math.random().toString(36).slice(2, 10);
+
+// Quiz scores into a grade-book column: each roster-matched student's best marked attempt, scaled to the column's
+// maximum (two decimals). Students already marked in that column keep their mark unless `overwrite`. Unmatched names
+// and attempts still waiting for essay marking are left out and counted.
+export function transferCells(
+  results: Pick<QuizResults, 'attempts'>,
+  cells: {enrollmentId: string; columnId: string; score: number | null; version: number}[],
+  column: {id: string; maxScore: number},
+  overwrite: boolean
+) {
+  const best = new Map<string, number>();
+  let unmatched = 0,
+    waiting = 0;
+  for (const a of results.attempts) {
+    if (!a.enrollmentId) {
+      unmatched++;
+      continue;
+    }
+    if (a.score === null || a.maxScore === null || Number(a.maxScore) <= 0) {
+      waiting++;
+      continue;
+    }
+    const scaled = Math.round((Number(a.score) / Number(a.maxScore)) * column.maxScore * 100) / 100;
+    best.set(a.enrollmentId, Math.max(best.get(a.enrollmentId) ?? -1, scaled));
+  }
+  let kept = 0;
+  const out: {enrollmentId: string; columnId: string; score: number; baseVersion: number}[] = [];
+  for (const [enrollmentId, score] of best) {
+    const cell = cells.find(c => c.enrollmentId === enrollmentId && c.columnId === column.id);
+    if (cell && cell.score !== null && !overwrite) {
+      kept++;
+      continue;
+    }
+    out.push({enrollmentId, columnId: column.id, score, baseVersion: cell?.version ?? 0});
+  }
+  return {cells: out, unmatched, waiting, kept};
+}
+
+// ---------- the question bank (migration 0049) ----------
+export const difficulties = {easy: 'سهل', medium: 'متوسط', hard: 'صعب'} as const;
+export type Difficulty = keyof typeof difficulties;
+export type BankItem = {
+  id: string;
+  subjectId: string | null;
+  stage: string;
+  unit: string;
+  difficulty: Difficulty;
+  question: Question;
+  createdAt: string;
+};
+export type BankList = {enabled: boolean; stages: string[]; units: string[]; items: BankItem[]};
+const label = z.string().trim().max(100);
+export const bankQuerySchema = z
+  .object({
+    subjectId: z.union([z.uuid(), z.literal('')]).optional(),
+    stage: label.optional(),
+    unit: label.optional(),
+    difficulty: z.union([z.enum(['easy', 'medium', 'hard']), z.literal('')]).optional(),
+    search: label.optional(),
+  })
+  .strict();
+export const bankCommandSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      workspaceId: z.uuid(),
+      action: z.literal('bank.save'),
+      items: z
+        .array(
+          z
+            .object({
+              question: questionSchema,
+              subjectId: z.uuid().nullable().optional(),
+              stage: z.string().trim().max(60),
+              unit: z.string().trim().max(100),
+              difficulty: z.enum(['easy', 'medium', 'hard']),
+            })
+            .strict()
+        )
+        .min(1)
+        .max(100),
+    })
+    .strict(),
+  z.object({workspaceId: z.uuid(), action: z.literal('bank.delete'), id: z.uuid()}).strict(),
+]);
+export type BankCommand = z.infer<typeof bankCommandSchema>;

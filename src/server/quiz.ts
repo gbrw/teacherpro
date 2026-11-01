@@ -3,6 +3,9 @@ import {transaction} from './db';
 import {AcademicError} from '@/domain/academic';
 import {
   quizErrorStatus,
+  type BankCommand,
+  type BankList,
+  transferCells,
   type PublicQuiz,
   type QuizCommand,
   type QuizResults,
@@ -12,6 +15,9 @@ import {
   type StudentCall,
   type SubmitResult,
 } from '@/domain/quiz';
+import type {z} from 'zod';
+import type {bankQuerySchema} from '@/domain/quiz';
+type BankQuery = z.infer<typeof bankQuerySchema>;
 // Online quizzes (private.quiz_*, migration 0048). Teachers call with their identity; students call with none.
 const fail = (e: unknown): never => {
   const code = e instanceof Error ? e.message : '';
@@ -55,3 +61,35 @@ export function studentCall(
       ]);
   }
 }
+// Sends a quiz's scores into a grade-book column through the ordinary grade save (same checks and change history).
+export async function transferQuiz(
+  actor: string,
+  workspaceId: string,
+  quizId: string,
+  columnId: string,
+  overwrite: boolean
+) {
+  const {getGrades, mutateGrades} = await import('./grades');
+  const [results, grades] = await Promise.all([quizResults(actor, workspaceId, quizId), getGrades(actor, workspaceId)]);
+  const column = grades.columns.find(c => c.id === columnId && !c.archived && c.enabled);
+  if (!column) throw new AcademicError('NOT_FOUND');
+  const plan = transferCells(results, grades.cells, column, overwrite);
+  if (plan.cells.length)
+    await mutateGrades(actor, {
+      operationId: crypto.randomUUID(),
+      workspaceId,
+      workspaceVersion: grades.roster.academic.workspace.version,
+      action: 'grades.save',
+      bookId: column.bookId,
+      cells: plan.cells,
+    }).catch(e => {
+      // Database refusals (e.g. FEATURE_NOT_IN_PLAN on FREE) keep their code.
+      throw e instanceof AcademicError ? e : new AcademicError(e instanceof Error ? e.message : 'SERVICE_UNAVAILABLE');
+    });
+  return {saved: plan.cells.length, unmatched: plan.unmatched, waiting: plan.waiting, kept: plan.kept};
+}
+// ---------- the question bank (migration 0049) ----------
+export const bankList = (actor: string, workspaceId: string, q: BankQuery) =>
+  one<BankList>(actor, 'SELECT private.bank_list($1,$2::jsonb) r', [workspaceId, JSON.stringify(q)]);
+export const bankMutate = (actor: string, cmd: BankCommand) =>
+  one<{saved?: number; id?: string}>(actor, 'SELECT private.bank_mutate($1::jsonb) r', [JSON.stringify(cmd)]);

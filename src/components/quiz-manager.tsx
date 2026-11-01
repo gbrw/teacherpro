@@ -3,6 +3,9 @@ import {useEffect, useMemo, useState} from 'react';
 import {ArrowRight, Copy, Loader2, Plus, QrCode, Trash2} from 'lucide-react';
 import {ar} from '@/i18n/ar';
 import {appendText, DictateButton} from './dictate-button';
+import {QuizTransfer} from './quiz-transfer';
+import {QuestionBank, SaveToBank} from './question-bank';
+import {QuizPaper} from './quiz-paper';
 import type {AcademicSnapshot} from '@/domain/academic';
 import {
   newId,
@@ -22,7 +25,9 @@ type View =
   | {kind: 'list'}
   | {kind: 'edit'; quiz: Quiz | null}
   | {kind: 'share'; id: string}
-  | {kind: 'results'; id: string};
+  | {kind: 'results'; id: string}
+  | {kind: 'bank'}
+  | {kind: 'paper'; id: string};
 const errorText = (code: string) => (t.errors as Record<string, string>)[code] ?? t.errors.default;
 const blank = (type: QuestionType): Question =>
   type === 'mcq'
@@ -119,15 +124,22 @@ export function QuizManager({
           <h1>{t.title}</h1>
           <p className="max-w-2xl">{t.hint}</p>
         </div>
-        {view.kind === 'list' && state.enabled && (
-          <button
-            className="btn-primary gap-2"
-            onClick={() => setView({kind: 'edit', quiz: null})}
-            disabled={!sections.length}
-          >
-            <Plus className="size-4" />
-            {t.create}
-          </button>
+        {view.kind === 'list' && (
+          <div className="flex flex-wrap gap-2">
+            <button className="btn-secondary" onClick={() => setView({kind: 'bank'})}>
+              {ar.questionBank.title}
+            </button>
+            {state.enabled && (
+              <button
+                className="btn-primary gap-2"
+                onClick={() => setView({kind: 'edit', quiz: null})}
+                disabled={!sections.length}
+              >
+                <Plus className="size-4" />
+                {t.create}
+              </button>
+            )}
+          </div>
         )}
       </div>
       {!state.enabled && (
@@ -184,6 +196,11 @@ export function QuizManager({
                   <button className="btn-secondary" onClick={() => setView({kind: 'results', id: q.id})}>
                     {t.results}
                   </button>
+                  {q.questions.length > 0 && (
+                    <button className="btn-secondary" onClick={() => setView({kind: 'paper', id: q.id})}>
+                      {ar.quizPaper.button}
+                    </button>
+                  )}
                   {q.status !== 'draft' && (
                     <button className="btn-secondary gap-1" onClick={() => setView({kind: 'share', id: q.id})}>
                       <QrCode className="size-4" />
@@ -229,6 +246,11 @@ export function QuizManager({
         ))}
       {view.kind === 'edit' && (
         <QuizEditor
+          workspaceId={workspaceId}
+          demo={demo}
+          stageOf={id =>
+            academic.classes.find(c => c.id === academic.sections.find(x => x.id === id)?.classId)?.name ?? ''
+          }
           quiz={view.quiz}
           sections={sections}
           subjects={academic.subjects.filter(s => !s.archived)}
@@ -284,17 +306,39 @@ export function QuizManager({
           onMark={send}
         />
       )}
+      {view.kind === 'paper' && quizOf(view.id) && (
+        <QuizPaper quiz={quizOf(view.id)!} place={sectionName(quizOf(view.id)!.sectionId)} />
+      )}
+      {view.kind === 'bank' && (
+        <QuestionBank workspaceId={workspaceId} subjects={academic.subjects.filter(s => !s.archived)} demo={demo} />
+      )}
+      {view.kind === 'results' && quizOf(view.id) && (
+        <QuizTransfer
+          workspaceId={workspaceId}
+          quizId={view.id}
+          classId={academic.sections.find(s => s.id === quizOf(view.id)!.sectionId)?.classId ?? null}
+          subjectId={quizOf(view.id)!.subjectId}
+          demo={demo}
+        />
+      )}
     </div>
   );
 }
 
 function QuizEditor({
+  workspaceId,
+  demo,
+  stageOf,
   quiz,
   sections,
   subjects,
   busy,
   onSave,
 }: {
+  workspaceId: string;
+  demo: boolean;
+  // The class name of a section: the bank's «stage» label.
+  stageOf: (sectionId: string) => string;
   quiz: Quiz | null;
   sections: {id: string; label: string}[];
   subjects: {id: string; name: string}[];
@@ -311,7 +355,8 @@ function QuizEditor({
     [closesAt, setClosesAt] = useState(local(quiz?.closesAt ?? null)),
     [shuffle, setShuffle] = useState(quiz?.shuffle ?? false),
     [showScore, setShowScore] = useState(quiz?.showScore ?? true),
-    [questions, setQuestions] = useState<Question[]>(quiz?.questions ?? [blank('mcq')]);
+    [questions, setQuestions] = useState<Question[]>(quiz?.questions ?? [blank('mcq')]),
+    [picking, setPicking] = useState(false);
   const locked = (quiz?.attempts ?? 0) > 0;
   const total = questions.reduce((n, q) => n + (Number(q.points) || 0), 0);
   const update = (i: number, q: Question) => setQuestions(all => all.map((x, k) => (k === i ? q : x)));
@@ -447,8 +492,29 @@ function QuizEditor({
                 {questionTypes[type]}
               </button>
             ))}
+            <button type="button" className="btn-secondary" onClick={() => setPicking(p => !p)} aria-expanded={picking}>
+              {ar.questionBank.fromBank}
+            </button>
           </div>
         </fieldset>
+        {picking && !locked && (
+          <QuestionBank
+            workspaceId={workspaceId}
+            subjects={subjects}
+            demo={demo}
+            onPick={picked => {
+              setQuestions(all => [...all.filter(q => q.text.trim()), ...picked]);
+              setPicking(false);
+            }}
+          />
+        )}
+        <SaveToBank
+          workspaceId={workspaceId}
+          questions={questions}
+          subjectId={subjectId || null}
+          stage={stageOf(sectionId)}
+          demo={demo}
+        />
       </section>
       <button className="btn-primary gap-2" disabled={busy || !sectionId}>
         {busy && <Loader2 className="size-4 animate-spin" />}

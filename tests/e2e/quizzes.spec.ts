@@ -73,3 +73,22 @@ test('a question and its choices can be dictated by voice', async ({page}) => {
   await page.getByRole('button', {name: 'تحدّث: الاختيار 1'}).click();
   await expect(page.getByLabel('الاختيار 1', {exact: true})).toHaveValue('ما عاصمة العراق');
 });
+test('reuse questions from the bank and print two paper models with an answer key', async ({page}) => {
+  await page.getByRole('button', {name: 'بنك الأسئلة'}).click();
+  await expect(page.getByRole('region', {name: 'بنك الأسئلة'})).toContainText('أيّ كسر يساوي النصف؟');
+  await page.getByRole('button', {name: 'رجوع'}).click();
+  await page.getByRole('button', {name: 'اختبار جديد'}).click();
+  await page.getByRole('button', {name: 'إضافة من البنك'}).click();
+  await page.getByRole('checkbox', {name: /اختيار: أيّ كسر يساوي النصف/}).check();
+  await page.getByRole('button', {name: 'إضافة 1 إلى الاختبار'}).click();
+  await expect(page.getByLabel('نص السؤال', {exact: true})).toHaveValue('أيّ كسر يساوي النصف؟');
+  await page.getByRole('button', {name: 'رجوع'}).click();
+  await page.getByRole('listitem').filter({hasText: 'الكسور'}).getByRole('button', {name: 'نماذج ورقية'}).click();
+  const paper = page.getByRole('region', {name: /طباعة نماذج ورقية/});
+  await expect(paper).toContainText('النموذج أ');
+  await expect(paper).toContainText('النموذج ب');
+  await expect(paper).toContainText('مفتاح الإجابة');
+  await page.getByRole('button', {name: 'رجوع'}).click();
+  await page.getByRole('listitem').filter({hasText: 'الكسور'}).getByRole('button', {name: 'النتائج'}).click();
+  await expect(page.getByText('نقل درجات الاختبار إلى خانة في دفتر الدرجات', {exact: false})).toBeVisible();
+});

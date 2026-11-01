@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {questionSchema, quizCommandSchema, seededOrder, studentCallSchema} from '@/domain/quiz';
+import {questionSchema, quizCommandSchema, seededOrder, studentCallSchema, transferCells} from '@/domain/quiz';
 const ids = {workspaceId: '11111111-1111-4111-8111-111111111111', operationId: '22222222-2222-4222-8222-222222222222'};
 const mcq = {
   id: 'q1',
@@ -46,5 +46,45 @@ describe('online quizzes', () => {
     expect(seededOrder(items, 'attempt-1')).toEqual(a);
     expect([...a].sort((x, y) => x - y)).toEqual(items);
     expect(seededOrder(items, 'attempt-2')).not.toEqual(a);
+  });
+});
+describe('quiz scores into the grade book', () => {
+  const attempt = (enrollmentId: string | null, score: number | null) => ({
+    id: Math.random().toString(),
+    name: 'x',
+    enrollmentId,
+    student: null,
+    answers: {},
+    marks: {},
+    score,
+    maxScore: 10,
+    status: 'graded' as const,
+    startedAt: '',
+    submittedAt: '',
+    version: 1,
+  });
+  it("takes each student's best marked attempt, scaled to the column, and leaves unmatched and waiting ones out", () => {
+    const r = transferCells(
+      {attempts: [attempt('e1', 6), attempt('e1', 8), attempt('e2', 5), attempt(null, 9), attempt('e3', null)]},
+      [],
+      {id: 'c', maxScore: 20},
+      false
+    );
+    expect(r.cells).toEqual([
+      {enrollmentId: 'e1', columnId: 'c', score: 16, baseVersion: 0},
+      {enrollmentId: 'e2', columnId: 'c', score: 10, baseVersion: 0},
+    ]);
+    expect(r.unmatched).toBe(1);
+    expect(r.waiting).toBe(1);
+  });
+  it('keeps marks already in the column unless asked to replace them, using the cell version', () => {
+    const cells = [{enrollmentId: 'e1', columnId: 'c', score: 12, version: 3}];
+    expect(transferCells({attempts: [attempt('e1', 5)]}, cells, {id: 'c', maxScore: 20}, false)).toMatchObject({
+      cells: [],
+      kept: 1,
+    });
+    expect(transferCells({attempts: [attempt('e1', 5)]}, cells, {id: 'c', maxScore: 20}, true).cells).toEqual([
+      {enrollmentId: 'e1', columnId: 'c', score: 10, baseVersion: 3},
+    ]);
   });
 });

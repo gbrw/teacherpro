@@ -15,6 +15,9 @@ const protectedPages = [
   '/subscription',
   '/settings',
   '/onboarding',
+  '/timetable',
+  '/help',
+  '/quizzes',
 ];
 export async function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');

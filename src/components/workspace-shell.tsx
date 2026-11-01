@@ -12,6 +12,7 @@ import {
   FileText,
   BarChart3,
   FilePenLine,
+  ListChecks,
   FolderOpen,
   CreditCard,
   Settings,
@@ -42,6 +43,7 @@ type Tab =
   | 'reports'
   | 'stats'
   | 'exams'
+  | 'quizzes'
   | 'files'
   | 'academic'
   | 'promotion'
@@ -62,6 +64,7 @@ const groups: {title: string; items: Item[]}[] = [
       {tab: 'reports', label: ar.reports, icon: FileText},
       {tab: 'stats', label: ar.statsPage.title, icon: BarChart3},
       {tab: 'exams', label: ar.exams, icon: FilePenLine},
+      {tab: 'quizzes', label: ar.quizzes.nav, icon: ListChecks},
       {tab: 'files', label: ar.myFiles, icon: FolderOpen},
     ],
   },
@@ -93,6 +96,7 @@ const paths: Record<Tab, string> = {
   reports: '/reports',
   stats: '/stats',
   exams: '/exams',
+  quizzes: '/quizzes',
   files: '/files',
   academic: '/academic',
   promotion: '/promotion',

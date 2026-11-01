@@ -2,6 +2,7 @@ import {notFound} from 'next/navigation';
 import {localDemoEnabled} from '@/server/demo';
 import {WorkspaceShell} from '@/components/workspace-shell';
 import {FilesManager} from '@/components/files-manager';
+import {LessonHelper} from '@/components/ai-tools';
 export const dynamic = 'force-dynamic';
 // The demo keeps uploads in the page only and shows a sample answer instead of calling the AI.
 export default async function DemoFiles() {
@@ -24,6 +25,9 @@ export default async function DemoFiles() {
   return (
     <WorkspaceShell demo name={workspace.name} school={workspace.schoolName}>
       <FilesManager workspaceId="demo" initial={initial} demo />
+      <div className="mt-6">
+        <LessonHelper workspaceId="demo" subjects={['الرياضيات', 'العلوم']} demo />
+      </div>
     </WorkspaceShell>
   );
 }

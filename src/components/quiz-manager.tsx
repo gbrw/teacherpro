@@ -6,6 +6,7 @@ import {appendText, DictateButton} from './dictate-button';
 import {QuizTransfer} from './quiz-transfer';
 import {QuestionBank, SaveToBank} from './question-bank';
 import {QuizPaper} from './quiz-paper';
+import {AiQuestions} from './ai-tools';
 import type {AcademicSnapshot} from '@/domain/academic';
 import {
   newId,
@@ -506,6 +507,15 @@ function QuizEditor({
               setQuestions(all => [...all.filter(q => q.text.trim()), ...picked]);
               setPicking(false);
             }}
+          />
+        )}
+        {!locked && (
+          <AiQuestions
+            workspaceId={workspaceId}
+            stage={stageOf(sectionId)}
+            subject={subjects.find(x => x.id === subjectId)?.name ?? ''}
+            demo={demo}
+            onAdd={added => setQuestions(all => [...all.filter(q => q.text.trim()), ...added])}
           />
         )}
         <SaveToBank

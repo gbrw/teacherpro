@@ -1,4 +1,5 @@
 'use client';
+import {RosterPhoto} from './ai-tools';
 import {ClassOptions} from './class-options';
 import {useState, useEffect, useRef} from 'react';
 import Link from 'next/link';
@@ -796,6 +797,19 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
                     }}
                   />
                 </label>
+                <RosterPhoto
+                  workspaceId={s.academic.workspace.id}
+                  demo={demo}
+                  onNames={names => {
+                    setFileName('');
+                    setPreview(
+                      previewStudents(
+                        names.map(n => [n]),
+                        s.students.map(r => r.code)
+                      )
+                    );
+                  }}
+                />
                 <button
                   type="button"
                   className={`${button} gap-2`}

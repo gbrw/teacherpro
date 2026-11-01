@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const message = error instanceof Error ? error.message : '';
     if (error instanceof InvalidBody) return apiError('INVALID_INPUT', 400);
-    if (message === 'ENTITLEMENT_LIMIT') return apiError(message, 403);
+    if (message === 'ENTITLEMENT_LIMIT' || message === 'SECTION_LIMIT') return apiError(message, 403);
     if (message === 'OPERATION_CONFLICT') return apiError(message, 409);
     if (message === 'TRIAL_NOT_CONFIGURED') return apiError(message, 503);
     if (message === 'FEATURE_DISABLED') return apiError(message, 403);

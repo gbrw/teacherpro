@@ -43,7 +43,7 @@ export async function erasureSuite(db) {
       .version;
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial(90,100,5,4)');
+    await db.query('SELECT private.configure_trial(30,100,5,4)');
     await db.query('SELECT private.provision_platform_admin($1::jsonb)', [
       JSON.stringify({
         operationId: randomUUID(),

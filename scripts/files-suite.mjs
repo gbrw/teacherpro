@@ -38,7 +38,7 @@ export async function filesSuite(db) {
   });
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial(90,100,10,4)');
+    await db.query('SELECT private.configure_trial(30,100,10,4)');
     await as(b);
     const foreign = (await db.query('SELECT private.onboard($1::jsonb) id', [JSON.stringify(input())])).rows[0].id;
     await as(a);
@@ -110,6 +110,14 @@ export async function filesSuite(db) {
     );
     await rejects('SELECT private.file_delete($1,$2)', [wid, saved.id], /NOT_FOUND/);
     pass('members delete their school files; the path is returned for the storage object');
+    // A new 30-day trial has no AI; PRO and trials from before migration 0045 do.
+    assert.equal((await db.query('SELECT private.ai_left($1) n', [wid])).rows[0].n, 0);
+    await rejects("SELECT private.ai_take($1,'summary',NULL)", [wid], /AI_NOT_IN_PLAN/);
+    await rejects('SELECT private.ask_take($1)', [wid], /AI_NOT_IN_PLAN/);
+    pass('a new trial has no AI answers or assistant questions');
+    await db.exec(`SET LOCAL SESSION AUTHORIZATION "${original.replaceAll('"', '""')}"`);
+    await db.query('UPDATE subscriptions SET legacy_trial_ai=true WHERE workspace_id=$1', [wid]);
+    await as(a);
     assert.equal((await db.query('SELECT private.ai_left($1) n', [wid])).rows[0].n, 20);
     for (let i = 19; i >= 0; i--)
       assert.equal((await db.query("SELECT private.ai_take($1,'summary',NULL) n", [wid])).rows[0].n, i);
@@ -125,6 +133,20 @@ export async function filesSuite(db) {
     await rejects('SELECT private.ask_take($1)', [foreign], /FORBIDDEN/);
     assert.equal((await db.query('SELECT private.ai_left($1) n', [wid])).rows[0].n, 0);
     pass('sixty assistant questions per school per day, counted apart from the file answers');
+    // PRO: file answers and questions share one monthly allowance (100), counted from this month's requests.
+    await db.exec(`SET LOCAL SESSION AUTHORIZATION "${original.replaceAll('"', '""')}"`);
+    await db.query(
+      "UPDATE subscriptions SET plan_id=(SELECT id FROM subscription_plans WHERE code='pro_1m'),status='active',legacy_trial_ai=false WHERE workspace_id=$1",
+      [wid]
+    );
+    await db.query('DELETE FROM ai_requests WHERE workspace_id=$1', [wid]);
+    await as(a);
+    assert.equal((await db.query('SELECT private.ai_left($1) n', [wid])).rows[0].n, 100);
+    for (let i = 0; i < 60; i++) await db.query("SELECT private.ai_take($1,'summary',NULL)", [wid]);
+    assert.equal((await db.query('SELECT private.ask_left($1) n', [wid])).rows[0].n, 40);
+    for (let i = 39; i >= 0; i--) assert.equal((await db.query('SELECT private.ask_take($1) n', [wid])).rows[0].n, i);
+    await rejects("SELECT private.ai_take($1,'summary',NULL)", [wid], /AI_LIMIT/);
+    pass('PRO has one monthly allowance of 100 shared by file answers and questions');
     await db.exec('SAVEPOINT raw');
     await assert.rejects(db.query('DELETE FROM teacher_files WHERE workspace_id=$1', [wid]), /permission denied/);
     await db.exec('ROLLBACK TO SAVEPOINT raw');

@@ -59,7 +59,7 @@ export async function attendanceSuite(db) {
   };
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial(90,100,5,4)');
+    await db.query('SELECT private.configure_trial(30,100,5,4)');
     await db.exec('GRANT UPDATE ON subscriptions,workspace_members TO teacherpro_bootstrap');
     await db.exec('SET LOCAL SESSION AUTHORIZATION teacherpro_app');
     await bad({action: 'session.create'}, /UNAUTHENTICATED/);

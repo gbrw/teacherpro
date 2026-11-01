@@ -21,7 +21,8 @@ import {FilePreview} from './file-preview';
 import {fileTypes, maxFileSize, type AiKind, type FileMime, type TeacherFile} from '@/domain/files';
 
 const t = ar.filesPage;
-type State = {files: TeacherFile[]; aiLeft: number; aiConfigured: boolean};
+// aiAllowed: the plan includes AI (PRO, or a trial from before the 2026-11 plans); missing means allowed (demo).
+type State = {files: TeacherFile[]; aiLeft: number; aiConfigured: boolean; aiAllowed?: boolean};
 const size = (n: number) =>
   n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
 // «ملفاتي»: the teacher's own teaching files, with an AI helper that summarizes a file, solves homework in it, or
@@ -168,7 +169,8 @@ export function FilesManager({
       setBusy('');
     }
   }
-  const aiReady = demo || (state.aiConfigured && state.aiLeft > 0);
+  const aiPlan = demo || state.aiAllowed !== false;
+  const aiReady = demo || (aiPlan && state.aiConfigured && state.aiLeft > 0);
   return (
     <div className="space-y-5">
       {demo && <p className="demo-banner">{ar.demoNotice}</p>}
@@ -185,7 +187,7 @@ export function FilesManager({
         </div>
         <p className="flex items-center gap-1.5 rounded-full bg-violet-500/10 px-3 py-1.5 text-xs font-bold text-violet-700 dark:text-violet-300">
           <Sparkles className="size-4" />
-          {state.aiConfigured || demo ? t.aiLeft(state.aiLeft) : t.aiOff}
+          {!aiPlan ? t.aiPro : state.aiConfigured || demo ? t.aiLeft(state.aiLeft) : t.aiOff}
         </p>
       </div>
       <label

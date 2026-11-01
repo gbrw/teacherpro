@@ -115,14 +115,17 @@ const kinds = [
   {title: 'التعليم الإسلامي', text: 'من الأول إلى السادس، بمواده الخاصة.'},
 ];
 const steps = [
-  {title: 'أنشئ حسابك', text: 'بالبريد الإلكتروني خلال دقيقة، والتجربة مجانية 3 أشهر.'},
+  {
+    title: 'أنشئ حسابك',
+    text: 'بالبريد الإلكتروني خلال دقيقة. الحضور والطلاب مجانًا دائمًا، والدرجات والامتحانات مجانًا 30 يومًا.',
+  },
   {title: 'اختر صفوفك وموادك', text: 'حدد نوع مدرستك والصفوف التي تدرّسها؛ الصفوف والمواد الأساسية جاهزة.'},
   {title: 'ابدأ العمل', text: 'أضف الطلاب، سجّل الحضور والدرجات، واطبع تقاريرك.'},
 ];
 const faq = [
   {
     q: 'هل التجربة مجانية فعلًا؟',
-    a: 'نعم، 3 أشهر كاملة بكل المزايا دون أي دفع. بعدها تختار الباقة والمدة التي تناسبك.',
+    a: 'نعم. الباقة المجانية دائمة للطلاب والصفوف والحضور وتقاريره، وتجرّب الدرجات والامتحانات مجانًا 30 يومًا مرة واحدة. بعدها تختار باقة شهرية أو سنوية، أو تبقى على المجانية دون فقدان أي بيانات.',
   },
   {
     q: 'كيف أدفع وأفعّل الاشتراك؟',
@@ -204,7 +207,7 @@ export default async function Home() {
                   href="/register"
                   className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-6 text-sm font-bold text-sidebar hover:bg-white/90"
                 >
-                  ابدأ تجربتك المجانية · 3 أشهر
+                  ابدأ مجانًا · تجربة 30 يومًا
                   <ArrowLeft className="size-4" />
                 </Link>
                 <a
@@ -388,7 +391,8 @@ export default async function Home() {
               الباقات والأسعار
             </h2>
             <p className="mt-3 max-w-2xl text-base leading-8 text-muted-foreground">
-              ابدأ بتجربة مجانية لمدة 3 أشهر بكل المزايا، ثم اختر الباقة والمدة المناسبة. كلما طالت المدة زاد التوفير.
+              الحضور والطلاب مجانًا دائمًا. جرّب الدرجات والامتحانات 30 يومًا مجانًا، ثم اختر باقة شهرية أو سنوية؛
+              السنوي يوفّر حتى 30%. الذكاء الاصطناعي ضمن الشاملة PRO.
             </p>
           </div>
           <PricingTable tiers={plans} />
@@ -425,7 +429,7 @@ export default async function Home() {
           <div className="hero-grid rounded-[28px] bg-sidebar p-8 text-center text-white sm:p-12">
             <h2 className="text-2xl font-bold sm:text-3xl">جاهز تبدأ؟</h2>
             <p className="mx-auto mt-3 max-w-lg text-sm leading-7 text-white/70">
-              أنشئ حسابك الآن وجرّب مسار 3 أشهر مجانًا.
+              أنشئ حسابك الآن مجانًا، وجرّب الدرجات والامتحانات 30 يومًا.
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-3">
               <Link

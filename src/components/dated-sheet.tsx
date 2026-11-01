@@ -39,6 +39,7 @@ const errors: Record<string, string> = {
   SCORE_RANGE: ar.scoreError,
   YEAR_CLOSED: ar.yearGradeReadonly,
   SUBSCRIPTION_READ_ONLY: ar.readOnly,
+  FEATURE_NOT_IN_PLAN: ar.gradeSheet.planLocked,
   FORBIDDEN: ar.academicDenied,
   NO_LOCAL_COPY: ar.attendanceSheet.errors.NO_LOCAL_COPY,
 };
@@ -152,8 +153,7 @@ export function DatedSheet({
   // The third month of a term: shown when the teacher adds it or when it has grades; removing it clears its grades,
   // so the term average goes back to the two months.
   const [third, setThird] = useState<(boolean | null)[]>([null, null]);
-  const hasThird = (i: number) =>
-    third[i] ?? !!scores?.some(r => r.columnId === monthly?.id && r.day === groups[i][2]);
+  const hasThird = (i: number) => third[i] ?? !!scores?.some(r => r.columnId === monthly?.id && r.day === groups[i][2]);
   const toggleThird = (i: number, on: boolean) => setThird(x => x.map((v, j) => (j === i ? on : v)));
   function removeThird(i: number) {
     if (!monthly) return;
@@ -168,7 +168,13 @@ export function DatedSheet({
   const slots = mode === 'daily' ? fullWeek : termMonths.flat();
   const open = (d: string) => (mode === 'daily' ? days.includes(d) : true);
   const termAverage = (list: DatedScore[], eid: string, i: number) =>
-    monthly ? mean(list.filter(r => r.enrollmentId === eid && r.columnId === monthly.id && groups[i].includes(r.day)).map(r => r.score)) : null;
+    monthly
+      ? mean(
+          list
+            .filter(r => r.enrollmentId === eid && r.columnId === monthly.id && groups[i].includes(r.day))
+            .map(r => r.score)
+        )
+      : null;
 
   // The monthly sheet needs one monthly column; it is added the first time the sheet opens.
   const creating = useRef(false);
@@ -254,7 +260,9 @@ export function DatedSheet({
         if (mode === 'monthly') {
           const touched = [...new Set(cells.map(c => c.enrollmentId))];
           await onTermAverages(
-            touched.flatMap(eid => terms.map((kind, i) => ({enrollmentId: eid, kind, score: termAverage(next, eid, i)})))
+            touched.flatMap(eid =>
+              terms.map((kind, i) => ({enrollmentId: eid, kind, score: termAverage(next, eid, i)}))
+            )
           );
         }
       } catch (e) {
@@ -308,10 +316,7 @@ export function DatedSheet({
     const rows = roster.map(({e, student}) =>
       mode === 'daily'
         ? [student.name, ...schoolDays.map(d => score(e.id, d))]
-        : [
-            student.name,
-            ...termMonths.flatMap((g, i) => [...g.map(d => score(e.id, d)), termAverage(list, e.id, i)]),
-          ]
+        : [student.name, ...termMonths.flatMap((g, i) => [...g.map(d => score(e.id, d)), termAverage(list, e.id, i)])]
     );
     const title = mode === 'daily' ? t.printDaily(c.name, monthLabel(month)) : t.printMonthly;
     return {
@@ -454,7 +459,11 @@ export function DatedSheet({
               <thead>
                 {mode === 'monthly' && (
                   <tr className="bg-muted">
-                    <th rowSpan={2} scope="col" className="border border-border px-2 py-2 text-right text-xs sm:text-sm">
+                    <th
+                      rowSpan={2}
+                      scope="col"
+                      className="border border-border px-2 py-2 text-right text-xs sm:text-sm"
+                    >
                       {t.student}
                     </th>
                     {termMonths.map((g, i) => (

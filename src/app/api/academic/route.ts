@@ -24,6 +24,8 @@ const statuses: Record<string, number> = {
   SUBJECT_IN_USE: 409,
   INVALID_INPUT: 400,
   SUBSCRIPTION_READ_ONLY: 403,
+  FEATURE_NOT_IN_PLAN: 403,
+  SECTION_LIMIT: 403,
   ENTITLEMENT_LIMIT: 403,
 };
 function failure(error: unknown) {

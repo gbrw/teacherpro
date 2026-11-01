@@ -114,6 +114,12 @@ export async function askMasar(actor: string, workspaceId: string, rawQuestion: 
     }
   }
   if (!aiConfigured()) throw new AcademicError('AI_NOT_CONFIGURED');
+  // Questions the local planner cannot answer need the AI, which is part of PRO.
+  const aiPlan = await transaction(
+    actor,
+    async c => (await c.query<{p: string | null}>('SELECT private.ai_plan($1) p', [workspaceId])).rows[0].p
+  ).catch(unavailable);
+  if (aiPlan === null) throw new AcademicError('AI_NOT_IN_PLAN');
   const before = await askLeft(actor, workspaceId).catch(unavailable);
   if (before === null) throw new AcademicError('FORBIDDEN');
   if (before <= 0) throw new AcademicError('AI_LIMIT');

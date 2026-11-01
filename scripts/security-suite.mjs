@@ -39,7 +39,7 @@ export async function securitySuite(db) {
     inputB = makeInput();
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial($1,$2,$3,$4)', [90, 100, 5, 2]);
+    await db.query('SELECT private.configure_trial($1,$2,$3,$4)', [30, 100, 5, 2]);
     await db.exec('GRANT UPDATE ON workspace_members,profiles,workspaces TO teacherpro_bootstrap');
     await db.exec('SET LOCAL SESSION AUTHORIZATION teacherpro_app');
     const role = await db.query(
@@ -61,8 +61,14 @@ export async function securitySuite(db) {
     pass('atomic onboarding and identical retry return one workspace');
     assert.equal((await db.query('SELECT count(*)::integer AS n FROM sections')).rows[0].n, 2);
     pass('onboarding preserves sections');
-    assert.equal((await db.query('SELECT count(*)::integer AS n FROM subscription_plans')).rows[0].n, 13);
-    pass('scoped trial and twelve published offers (three plans in four durations)');
+    const offers = (await db.query('SELECT code,period_months FROM subscription_plans WHERE published ORDER BY code'))
+      .rows;
+    assert.deepEqual(
+      offers.map(r => r.code),
+      ['exams_12m', 'exams_1m', 'grades_12m', 'grades_1m', 'pro_12m', 'pro_1m']
+    );
+    assert.ok(offers.every(r => [1, 12].includes(r.period_months)));
+    pass('six published offers (grades, exams, PRO), monthly or yearly');
     await failure(
       'SELECT private.onboard($1::jsonb)',
       [JSON.stringify({...inputA, schoolName: 'Different School'})],
@@ -94,7 +100,7 @@ export async function securitySuite(db) {
     pass('A cannot edit/delete B or self-grant membership');
     await failure('SET ROLE teacherpro_bootstrap', [], /permission denied/);
     pass('app cannot assume bootstrap role');
-    await failure('SELECT private.configure_trial(90,100,10,2)', [], /permission denied/);
+    await failure('SELECT private.configure_trial(30,100,10,2)', [], /permission denied/);
     pass('app cannot change plan configuration');
     await failure('ALTER TABLE workspaces DISABLE ROW LEVEL SECURITY', [], /must be owner|permission denied/);
     pass('app cannot disable RLS');

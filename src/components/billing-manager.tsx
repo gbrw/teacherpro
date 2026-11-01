@@ -1,17 +1,9 @@
 'use client';
 import {useState} from 'react';
 import {WorkspaceExportPanel} from './workspace-export-panel';
-import {
-  featureKeys,
-  featureNames,
-  limitKeys,
-  limitNames,
-  statusNames,
-  type BillingSnapshot,
-  type BillingCommand,
-} from '@/domain/billing';
+import {featureKeys, featureNames, statusNames, type BillingSnapshot, type BillingCommand} from '@/domain/billing';
 import {subscriptionRequestMessage, whatsappLink} from '@/domain/subscription-request';
-import {planCode, toPricedTiers} from '@/domain/plan-tiers';
+import {planCode, sectionLimit, toPricedTiers} from '@/domain/plan-tiers';
 import {PricingTable} from './pricing-table';
 import {useDigits} from './digits-provider';
 import {formatNumber} from '@/lib/digits';
@@ -37,7 +29,10 @@ export function BillingManager({
     [clock] = useState(() => Date.now());
   const e = state.subscription.entitlements,
     allowed = ['owner', 'admin'].includes(state.workspace.role),
-    effective = ['active', 'trialing'].includes(e.status) && Date.parse(e.endsAt) > clock;
+    effective = ['active', 'trialing'].includes(e.status) && Date.parse(e.endsAt) > clock,
+    free = e.plan?.free === true,
+    trialing = effective && e.status === 'trialing',
+    daysLeft = Math.max(0, Math.ceil((Date.parse(e.endsAt) - clock) / 864e5));
   async function refresh() {
     setBusy(true);
     try {
@@ -114,7 +109,7 @@ export function BillingManager({
   async function cancel() {
     if (
       !confirm(
-        'يبقى الاشتراك فعالًا حتى نهاية الفترة الحالية ثم يتوقف ولا يُجدَّد، وتبقى البيانات محفوظة للقراءة. هل تريد الإلغاء؟'
+        'يبقى الاشتراك فعالًا حتى نهاية الفترة الحالية، ثم ينتقل حسابك إلى الباقة المجانية وتبقى البيانات محفوظة. هل تريد الإلغاء؟'
       )
     )
       return;
@@ -138,7 +133,9 @@ export function BillingManager({
       <div>
         <h1 className="text-2xl font-bold">الاشتراك والباقات</h1>
         <p className="mt-2 text-sm leading-7 text-muted-foreground">
-          اشتراكك الأول تجربة مجانية لمدة 3 أشهر تقويمية. بعدها اختر باقة شهرية، أو 3 أشهر، أو 6 أشهر، أو سنوية.
+          الحساب الجديد يحصل مرة واحدة على تجربة مجانية لمدة 30 يومًا للدرجات والامتحانات (دون الذكاء الاصطناعي). بعدها
+          ينتقل تلقائيًا إلى الباقة المجانية الدائمة: الطلاب والصفوف والحضور وتقاريره تبقى تعمل، ولا تُحذف أي بيانات.
+          الباقات المدفوعة شهرية أو سنوية.
         </p>
       </div>
       <div className="rounded-2xl border border-border bg-card p-5 text-sm leading-7" role="note">
@@ -159,14 +156,32 @@ export function BillingManager({
       <section className="rounded-2xl border border-border bg-card p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold">{state.subscription.planName}</h2>
-            <p className="mt-2 text-sm">
-              الحالة:{' '}
-              {statusNames[effective ? e.status : ['active', 'trialing'].includes(e.status) ? 'expired' : e.status]}
-            </p>
-            <p className="mt-2 text-sm text-muted-foreground">
-              نهاية الفترة: <time>{new Date(e.endsAt).toLocaleDateString('ar-IQ', {timeZone: 'Asia/Baghdad'})}</time>
-            </p>
+            <h2 className="text-lg font-bold">{free ? 'الباقة المجانية' : state.subscription.planName}</h2>
+            {free ? (
+              <p className="mt-2 text-sm">
+                دائمة ولا تنتهي. رقِّ إلى باقة مدفوعة متى احتجت الدرجات أو الامتحانات أو الذكاء الاصطناعي.
+              </p>
+            ) : (
+              <>
+                <p className="mt-2 text-sm">
+                  الحالة:{' '}
+                  {statusNames[effective ? e.status : ['active', 'trialing'].includes(e.status) ? 'expired' : e.status]}
+                </p>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  نهاية الفترة:{' '}
+                  <time>{new Date(e.endsAt).toLocaleDateString('ar-IQ', {timeZone: 'Asia/Baghdad'})}</time>
+                </p>
+              </>
+            )}
+            {trialing && (
+              <p
+                role={daysLeft <= 7 ? 'alert' : undefined}
+                className={`mt-3 rounded-xl p-3 text-sm ${daysLeft <= 7 ? 'bg-amber-500/15 text-amber-900 dark:text-amber-200' : 'bg-primary/8'}`}
+              >
+                بقي من التجربة {number(daysLeft)} {daysLeft === 1 ? 'يوم' : 'يومًا'}.
+                {daysLeft <= 7 && ' بعدها ينتقل حسابك إلى المجانية؛ اشترك الآن لتستمر الدرجات والامتحانات.'}
+              </p>
+            )}
             {e.canceledAt && effective && (
               <p className="mt-2 text-sm">أُلغي التجديد؛ يبقى الاشتراك فعالًا حتى نهاية الفترة.</p>
             )}
@@ -179,19 +194,20 @@ export function BillingManager({
         </div>
         {!effective && (
           <p className="mt-4 text-sm leading-7">
-            البيانات محفوظة ومتاحة للقراءة. تعديل البيانات والميزات المدفوعة متوقف حتى تجديد الاشتراك الفعلي.
+            انتهت الفترة. ينتقل حسابك إلى الباقة المجانية عند فتح أي صفحة، وتبقى كل البيانات محفوظة.
           </p>
         )}
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          {limitKeys.map(k => (
-            <div key={k} className="rounded-xl bg-muted p-4">
-              <p className="text-sm">{limitNames[k]}</p>
-              <p className="mt-2 font-bold">
-                {number(state.usage[k])} / {e.limits[k] === null ? 'غير مهيأ' : number(e.limits[k]!)}
-              </p>
-              <p className="mt-2 text-xs text-muted-foreground">تحتسب البيانات المؤرشفة ضمن الاستخدام</p>
-            </div>
-          ))}
+        {free && (
+          <p className="mt-4 text-sm leading-7 text-muted-foreground">
+            الدرجات والامتحانات السابقة محفوظة ويمكنك عرضها وطباعتها؛ التعديل عليها يحتاج باقة الدرجات أو الامتحانات.
+          </p>
+        )}
+        <div className="mt-5 max-w-xs rounded-xl bg-muted p-4">
+          <p className="text-sm">الشعب النشطة</p>
+          <p className="mt-2 font-bold">
+            {number(e.plan?.activeSections ?? 0)} / {number(e.plan?.sectionLimit ?? sectionLimit)}
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">الشعب المؤرشفة لا تُحسب</p>
         </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {featureKeys.map(k => (
@@ -200,7 +216,7 @@ export function BillingManager({
             </p>
           ))}
         </div>
-        {allowed && effective && !e.canceledAt && (
+        {allowed && effective && !free && !e.canceledAt && (
           <button className="btn-secondary mt-5" disabled={busy} onClick={cancel}>
             إلغاء الاشتراك
           </button>

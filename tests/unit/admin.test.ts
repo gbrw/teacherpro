@@ -70,7 +70,7 @@ it('trial plan changes retain current subscription dates and explicit trial exte
       targetId: plan.id,
       baseVersion: plan.version,
       name: plan.name,
-      trialDays: 90,
+      trialDays: 30,
       limits: plan.limits,
       features: {...plan.features, offline_mode: false},
     },

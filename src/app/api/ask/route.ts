@@ -17,6 +17,7 @@ const body = z
 const codes: Record<string, number> = {
   FORBIDDEN: 403,
   AI_LIMIT: 429,
+  AI_NOT_IN_PLAN: 403,
   AI_NOT_CONFIGURED: 503,
   AI_REFUSED: 422,
   UNDERSTAND: 422,

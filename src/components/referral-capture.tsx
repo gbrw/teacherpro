@@ -18,7 +18,7 @@ export function ReferralCapture() {
   return (
     <p className="mb-6 flex items-center gap-2 rounded-xl bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
       <Gift className="size-4 shrink-0" />
-      دعاك صديقك إلى مسار. سجّل وجرّبه مجانًا 3 أشهر.
+      دعاك صديقك إلى مسار. سجّل مجانًا وجرّب الدرجات والامتحانات 30 يومًا.
     </p>
   );
 }

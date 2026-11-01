@@ -53,10 +53,10 @@ test('suspension and restoration need explicit confirmation and create reviewabl
 });
 test('trial and paid plan editors save explicit features, limits and catalogue prices', async ({page}) => {
   await tab(page, 'الباقات والأسعار');
-  const row = page.getByRole('row').filter({hasText: 'تجربة مجانية · 3 أشهر'});
+  const row = page.getByRole('row').filter({hasText: 'تجربة مجانية · 30 يومًا'});
   await row.getByRole('button', {name: 'تعديل', exact: true}).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('التجربة الأولى: 3 أشهر تقويمية ثابتة من تسجيل المدرسة.')).toBeVisible();
+  await expect(dialog.getByText(/التجربة الأولى: 30 يومًا مرة واحدة/)).toBeVisible();
   await dialog.getByLabel('العمل دون إنترنت', {exact: true}).uncheck();
   await confirm(page);
   await row.getByRole('button', {name: 'تفاصيل الباقة'}).click();
@@ -67,7 +67,7 @@ test('trial and paid plan editors save explicit features, limits and catalogue p
   await create.getByLabel('الاسم', {exact: true}).fill('باقة المدرسة');
   await create.getByLabel('رمز الباقة').fill('school_test');
   await create.getByLabel('السعر بالدينار العراقي').fill('30000');
-  await create.getByLabel('مدة الباقة بالأشهر').selectOption('3');
+  await create.getByLabel('مدة الباقة بالأشهر').selectOption('12');
   await create.getByLabel('الطلاب', {exact: true}).fill('300');
   await create.getByLabel('الصفوف', {exact: true}).fill('12');
   await create.getByLabel('السنوات الدراسية', {exact: true}).fill('5');

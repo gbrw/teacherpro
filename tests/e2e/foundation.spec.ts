@@ -24,17 +24,20 @@ test('Arabic landing page is RTL and fits viewport', async ({page}) => {
   // The page explains the platform and no longer links to the internal setup status.
   await expect(page.getByRole('heading', {name: 'كل ما يحتاجه المدرّس'})).toBeVisible();
   await expect(page.getByRole('link', {name: 'حالة إعداد المنصة'})).toHaveCount(0);
-  // Three plans, each with its own features; switching the duration changes the price.
+  // FREE, then three paid plans; switching to yearly changes the price.
   const plans = page.locator('#pricing article');
-  await expect(plans).toHaveCount(3);
-  await expect(plans.first()).toContainText('٥٬٠٠٠');
-  await page.getByRole('radio', {name: /^سنة/}).click();
-  await expect(plans.first()).toContainText('٤٠٬٠٠٠');
-  await expect(plans.first()).toContainText('توفير ٣٣%');
-  await expect(plans.nth(2).getByLabel('متاح')).toHaveCount(8);
-  await expect(plans.first().getByLabel('غير متاح')).toHaveCount(4);
+  await expect(plans).toHaveCount(4);
+  await expect(plans.first()).toContainText('المجانية');
+  await expect(plans.nth(1)).toContainText('٥٬٠٠٠');
+  await page.getByRole('radio', {name: /^سنوي/}).click();
+  await expect(plans.nth(1)).toContainText('٤٥٬٠٠٠');
+  await expect(plans.nth(1)).toContainText('توفّر ١٥٬٠٠٠ د.ع (٢٥%)');
+  // PRO has every paid feature; GRADES has neither the exam designer nor AI; FREE lists what is always included.
+  await expect(plans.nth(3).getByLabel('متاح', {exact: true})).toHaveCount(5);
+  await expect(plans.nth(1).getByLabel('غير متاح')).toHaveCount(2);
+  await expect(plans.first().getByLabel('متاح', {exact: true})).toHaveCount(6);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('link', {name: /ابدأ تجربتك المجانية · ٣ أشهر/}).click();
+  await page.getByRole('link', {name: /ابدأ مجانًا · تجربة ٣٠ يومًا/}).click();
   await expect(page).toHaveURL(/register/);
 });
 test('missing services fail closed and do not show a fabricated workspace', async ({page}) => {

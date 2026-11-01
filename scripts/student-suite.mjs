@@ -50,7 +50,7 @@ export async function studentSuite(db) {
   const student = (code, name = 'Test Student') => ({code, name, phone: '+964 7701234567', notes: 'Test note'});
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial(90,4,5,4)');
+    await db.query('SELECT private.configure_trial(30,4,5,4)');
     await db.exec('GRANT UPDATE ON subscriptions,workspace_members TO teacherpro_bootstrap');
     await db.exec('SET LOCAL SESSION AUTHORIZATION teacherpro_app');
     await bad({action: 'student.create'}, /UNAUTHENTICATED/);

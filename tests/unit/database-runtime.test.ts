@@ -25,6 +25,8 @@ it('sets transaction-local verified identity and commits before returning', asyn
     expect.stringContaining('current_user'),
     'BEGIN',
     expect.stringContaining("set_config('app.actor_id', $1, true)"),
+    // An ended trial or paid period becomes FREE before the request runs (migration 0045).
+    'SELECT private.subscription_lapse_mine()',
     'COMMIT',
   ]);
   expect(mocks.query.mock.calls[2][1]).toEqual(['actor']);

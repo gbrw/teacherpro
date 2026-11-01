@@ -42,7 +42,7 @@ export async function membersSuite(db) {
   };
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial(90,100,5,4)');
+    await db.query('SELECT private.configure_trial(30,100,5,4)');
     await as(owner);
     const wid = (await db.query('SELECT private.onboard($1::jsonb) id', [JSON.stringify(onboard)])).rows[0].id;
     assert.equal(

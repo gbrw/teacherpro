@@ -5,4 +5,4 @@ export const referralCookie = 'masar_ref';
 export const validReferralCode = (v: unknown): v is string => typeof v === 'string' && /^[0-9A-Fa-f]{8}$/.test(v);
 export const referralLink = (origin: string, code: string) => `${origin}/register?ref=${code}`;
 export const referralMessage = (link: string) =>
-  `أستخدم «مسار» لتسجيل الحضور والدرجات وطباعة التقارير، وأنصحك به. سجّل من رابطي وجرّبه مجانًا 3 أشهر:\n${link}`;
+  `أستخدم «مسار» لتسجيل الحضور والدرجات وطباعة التقارير، وأنصحك به. سجّل من رابطي مجانًا وجرّب الدرجات والامتحانات 30 يومًا:\n${link}`;

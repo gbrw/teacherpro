@@ -40,6 +40,9 @@ export async function transaction<T>(actorId: string, fn: (client: PoolClient) =
       "SELECT set_config('app.actor_id', $1, true), set_config('statement_timeout', '10s', true), set_config('lock_timeout', '3s', true), set_config('idle_in_transaction_session_timeout', '15s', true)",
       [actorId]
     );
+    // A trial or paid period that has ended becomes the permanent FREE plan before anything else is read or written
+    // (migration 0045), so the teacher never meets a read-only account.
+    if (actorId) await client.query('SELECT private.subscription_lapse_mine()');
     const result = await fn(client);
     await client.query('COMMIT');
     return result;

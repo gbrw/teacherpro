@@ -25,6 +25,7 @@ const errors: Record<string, string> = {
   VERSION_CONFLICT: ar.academicConflict,
   OPERATION_CONFLICT: ar.academicConflict,
   ENTITLEMENT_LIMIT: ar.academicQuota,
+  SECTION_LIMIT: ar.sectionLimit,
   SUBJECT_IN_USE: ar.subjectInUse,
   DUPLICATE_NAME: ar.duplicateName,
   INVALID_INPUT: ar.academicInvalid,

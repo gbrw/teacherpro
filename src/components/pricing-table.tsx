@@ -2,21 +2,23 @@
 import {useState, type ReactNode} from 'react';
 import Link from 'next/link';
 import {Check, Minus} from 'lucide-react';
-import {limitNames} from '@/domain/billing';
 import {formatNumber} from '@/lib/digits';
 import {useDigits} from './digits-provider';
 import {billingPeriods} from '@/domain/subscription-policy';
 import {
   featureDescriptions,
+  freeIncludes,
   periodNames,
   planName,
+  savingAmount,
   savingPercent,
+  sectionLimit,
   tierFeatureOrder,
   type Period,
   type PricedTier,
 } from '@/domain/plan-tiers';
 
-// Three plan cards with a duration switch. `cta` renders each card's action (e.g. a WhatsApp request);
+// FREE, then the three paid plans with a monthly/yearly switch. `cta` renders each card's action (e.g. a WhatsApp request);
 // without it the card links to `ctaHref`.
 export function PricingTable({
   tiers,
@@ -24,12 +26,15 @@ export function PricingTable({
   ctaHref = '/register',
   ctaLabel = 'ابدأ تجربتك المجانية',
   current,
+  showFree = true,
 }: {
   tiers: PricedTier[];
   cta?: (tier: PricedTier, months: Period) => ReactNode;
   ctaHref?: string;
   ctaLabel?: string;
   current?: string;
+  // The FREE card (hidden where only paid upgrades are offered).
+  showFree?: boolean;
 }) {
   const digits = useDigits();
   const number = (v: number) => formatNumber(v, digits);
@@ -46,7 +51,7 @@ export function PricingTable({
         <div
           role="radiogroup"
           aria-label="مدة الاشتراك"
-          className="inline-grid grid-cols-4 gap-1 rounded-2xl border border-border bg-card p-1"
+          className="inline-grid grid-cols-2 gap-1 rounded-2xl border border-border bg-card p-1"
         >
           {periods.map(p => {
             const saving = bestSaving(p);
@@ -59,7 +64,7 @@ export function PricingTable({
                 onClick={() => setMonths(p)}
                 className={`min-h-12 rounded-xl px-3 text-sm font-semibold sm:px-5 ${months === p ? 'bg-primary text-white' : 'hover:bg-muted'}`}
               >
-                {periodNames[p]}
+                {p === 12 ? 'سنوي' : 'شهري'}
                 {saving > 0 && (
                   <span
                     className={`block text-[11px] font-normal ${months === p ? 'text-white/85' : 'text-emerald-700 dark:text-emerald-400'}`}
@@ -72,7 +77,36 @@ export function PricingTable({
           })}
         </div>
       </div>
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className={`grid gap-5 sm:grid-cols-2 ${showFree ? 'xl:grid-cols-4' : 'lg:grid-cols-3'}`}>
+        {showFree && (
+          <article aria-label="المجانية" className="flex flex-col rounded-3xl border border-border bg-card p-6 sm:p-7">
+            <h3 className="text-xl font-bold">المجانية</h3>
+            <p className="mt-1 text-sm text-muted-foreground">دائمة، لكل مدرّس</p>
+            <div className="my-6">
+              <p className="text-4xl font-extrabold tracking-tight">
+                {number(0)} <span className="text-base font-semibold text-muted-foreground">د.ع</span>
+              </p>
+              <p className="mt-2 text-sm text-muted-foreground">بلا مدة، ولا تتوقف</p>
+            </div>
+            <ul className="mb-7 flex-1 space-y-3 border-t border-border pt-5 text-sm">
+              {freeIncludes.map(x => (
+                <li key={x} className="flex items-start gap-2">
+                  <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label="متاح" />
+                  {x}
+                </li>
+              ))}
+              <li className="flex items-start gap-2">
+                <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label="متاح" />
+                حتى {number(sectionLimit)} شعب نشطة
+              </li>
+            </ul>
+            {!cta && (
+              <Link href={ctaHref} className="btn-secondary">
+                {ctaLabel}
+              </Link>
+            )}
+          </article>
+        )}
         {tiers.map(t => {
           const price = t.prices[months];
           const saving = price && t.prices[1] ? savingPercent(t.prices as Record<Period, number>, months) : 0;
@@ -103,20 +137,16 @@ export function PricingTable({
                     </p>
                     {saving > 0 && (
                       <p className="mt-2 inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
-                        توفير {number(saving)}% مقارنة بالدفع الشهري
+                        توفّر {number(savingAmount(t.prices as Record<Period, number>, months))} د.ع ({number(saving)}%)
+                        مقارنة بالدفع الشهري
                       </p>
                     )}
                   </>
                 )}
               </div>
-              <ul className="mb-5 space-y-2 border-y border-border py-5 text-sm">
-                {(['max_students', 'max_classes', 'max_academic_years'] as const).map(k => (
-                  <li key={k} className="flex justify-between gap-3">
-                    <span className="text-muted-foreground">{limitNames[k]}</span>
-                    <b>حتى {number(t.limits[k])}</b>
-                  </li>
-                ))}
-              </ul>
+              <p className="mb-5 border-y border-border py-4 text-sm">
+                كل ما في المجانية، وحتى <b>{number(sectionLimit)}</b> شعب نشطة
+              </p>
               <ul className="mb-7 flex-1 space-y-3 text-sm">
                 {tierFeatureOrder.map(k => (
                   <li key={k} className={`flex items-start gap-2 ${t.features[k] ? '' : 'text-muted-foreground'}`}>

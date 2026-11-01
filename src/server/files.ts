@@ -10,7 +10,15 @@ import {aiConfigured, answerDocument} from './ai';
 const fail = (e: unknown): never => {
   const code = e instanceof Error ? e.message : '';
   throw new AcademicError(
-    ['FORBIDDEN', 'NOT_FOUND', 'INVALID_INPUT', 'FILES_QUOTA', 'AI_LIMIT', 'SUBSCRIPTION_READ_ONLY'].includes(code)
+    [
+      'FORBIDDEN',
+      'NOT_FOUND',
+      'INVALID_INPUT',
+      'FILES_QUOTA',
+      'AI_LIMIT',
+      'AI_NOT_IN_PLAN',
+      'SUBSCRIPTION_READ_ONLY',
+    ].includes(code)
       ? code
       : 'SERVICE_UNAVAILABLE'
   );
@@ -26,7 +34,9 @@ export async function listFiles(actor: string, workspaceId: string) {
     ).rows;
     const left = (await c.query<{n: number | null}>('SELECT private.ai_left($1) n', [workspaceId])).rows[0].n;
     if (left === null) throw new AcademicError('FORBIDDEN');
-    return {files, aiLeft: left, aiConfigured: aiConfigured()};
+    // AI answers are part of PRO (or a trial that started before the 2026-11 plans).
+    const plan = (await c.query<{p: string | null}>('SELECT private.ai_plan($1) p', [workspaceId])).rows[0].p;
+    return {files, aiLeft: left, aiConfigured: aiConfigured(), aiAllowed: plan !== null};
   }).catch(fail);
 }
 // A ten-minute private link to one file, signed with the teacher's own session.

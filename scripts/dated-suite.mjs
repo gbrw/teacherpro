@@ -50,7 +50,7 @@ export async function datedSuite(db) {
   let bookId;
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial(90,100,5,4)');
+    await db.query('SELECT private.configure_trial(30,100,5,4)');
     await db.exec('SET LOCAL SESSION AUTHORIZATION teacherpro_app');
     await db.query("SELECT set_config('app.actor_id',$1,true)", [b]);
     const foreign = (await db.query('SELECT private.onboard($1::jsonb) id', [JSON.stringify(input())])).rows[0].id;
@@ -59,13 +59,19 @@ export async function datedSuite(db) {
     let s = await snapshot();
     const ac = s.roster.academic;
     const placement = {yearId: ac.years[0].id, classId: ac.classes[0].id, sectionId: ac.sections[0].id};
-    await call('student_mutate', await cmd('student.create', {...placement, code: 'D-1', name: 'Student', phone: '', notes: ''}));
+    await call(
+      'student_mutate',
+      await cmd('student.create', {...placement, code: 'D-1', name: 'Student', phone: '', notes: ''})
+    );
     const cls = (await snapshot()).roster.academic.classes[0];
     await call(
       'academic_mutate',
       await cmd('class.subjects', {targetId: cls.id, baseVersion: cls.version, subjectIds: [ac.subjects[0].id]})
     );
-    await call('grade_mutate', await cmd('book.create', {...placement, sectionId: undefined, subjectId: ac.subjects[0].id}));
+    await call(
+      'grade_mutate',
+      await cmd('book.create', {...placement, sectionId: undefined, subjectId: ac.subjects[0].id})
+    );
     s = await snapshot();
     bookId = s.books[0].id;
     await call('grade_mutate', await cmd('column.create', {bookId, name: 'Homework', kind: 'homework', maxScore: 10}));
@@ -79,7 +85,11 @@ export async function datedSuite(db) {
     assert.equal((await save([{enrollmentId: eid, columnId: homework, day: '2026-10-04', score: 8}])).saved, 1);
     await save([{enrollmentId: eid, columnId: homework, day: '2026-10-04', score: 9.5}]);
     await save([{enrollmentId: eid, columnId: monthly, day: '2026-10-01', score: 7}]);
-    const rows = (await db.query('SELECT column_id,day::text,score::float n FROM dated_scores WHERE workspace_id=$1 ORDER BY day', [wid])).rows;
+    const rows = (
+      await db.query('SELECT column_id,day::text,score::float n FROM dated_scores WHERE workspace_id=$1 ORDER BY day', [
+        wid,
+      ])
+    ).rows;
     assert.deepEqual(
       rows.map(r => [r.column_id, r.day, r.n]),
       [
@@ -94,18 +104,34 @@ export async function datedSuite(db) {
     await rejects([{enrollmentId: eid, columnId: homework, day: '2026-10-05', score: 11}], /SCORE_RANGE/);
     await rejects([{enrollmentId: eid, columnId: col('first_term').id, day: '2026-10-05', score: 5}], /INVALID_CELL/);
     await rejects([{enrollmentId: randomUUID(), columnId: homework, day: '2026-10-05', score: 5}], /INVALID_CELL/);
-    await rejects([{enrollmentId: eid, columnId: homework, day: '2026-10-05', score: 5}], /FORBIDDEN/, {workspaceId: foreign});
-    pass('holidays, days outside the year, mid-month monthly days, high scores, term columns and other schools are refused');
+    await rejects([{enrollmentId: eid, columnId: homework, day: '2026-10-05', score: 5}], /FORBIDDEN/, {
+      workspaceId: foreign,
+    });
+    pass(
+      'holidays, days outside the year, mid-month monthly days, high scores, term columns and other schools are refused'
+    );
     await save([{enrollmentId: eid, columnId: homework, day: '2026-10-04', score: null}]);
-    assert.equal((await db.query('SELECT count(*)::int n FROM dated_scores WHERE workspace_id=$1', [wid])).rows[0].n, 1);
+    assert.equal(
+      (await db.query('SELECT count(*)::int n FROM dated_scores WHERE workspace_id=$1', [wid])).rows[0].n,
+      1
+    );
     pass('an empty score clears the day');
     await db.exec('SAVEPOINT raw');
     await assert.rejects(db.query('DELETE FROM dated_scores WHERE workspace_id=$1', [wid]), /permission denied/);
     await db.exec('ROLLBACK TO SAVEPOINT raw');
     pass('the runtime cannot change dated grades directly');
     const student = s.roster.students[0];
-    await call('academic_delete', {workspaceId: wid, kind: 'student', targetId: student.id, preview: false, confirmName: student.name});
-    assert.equal((await db.query('SELECT count(*)::int n FROM dated_scores WHERE workspace_id=$1', [wid])).rows[0].n, 0);
+    await call('academic_delete', {
+      workspaceId: wid,
+      kind: 'student',
+      targetId: student.id,
+      preview: false,
+      confirmName: student.name,
+    });
+    assert.equal(
+      (await db.query('SELECT count(*)::int n FROM dated_scores WHERE workspace_id=$1', [wid])).rows[0].n,
+      0
+    );
     pass('deleting the student removes the dated grades');
   } finally {
     await db.exec('ROLLBACK');

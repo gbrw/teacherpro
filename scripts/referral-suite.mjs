@@ -47,7 +47,7 @@ export async function referralSuite(db) {
   };
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial(90,100,10,4)');
+    await db.query('SELECT private.configure_trial(30,100,10,4)');
     const paid = (
       await db.query(
         "INSERT INTO subscription_plans(code,name,trial_days,price_iqd,period_months,published) VALUES('referral_paid','Paid',1,5000,1,true) RETURNING id"
@@ -113,6 +113,38 @@ export async function referralSuite(db) {
     assert.equal(revived.status, 'trialing');
     assert.ok(revived.e > new Date(Date.now() + 27 * 864e5));
     pass('an expired inviter gets the month from today');
+    // FREE (0045): a friend moving to FREE is not a payment; upgrading from FREE is, and a FREE inviter gets a trial month.
+    const host = randomUUID(),
+      guest = randomUUID();
+    const hw = await onboard(host, 'host@example.com');
+    const gw = await onboard(guest, 'guest@example.com');
+    assert.equal(await claim(guest, code(hw)), true);
+    await su();
+    const freePlan = (await db.query("SELECT id FROM subscription_plans WHERE code='free'")).rows[0].id;
+    await db.query(
+      "UPDATE subscriptions SET plan_id=$2,status='active',current_period_end='9999-12-31' WHERE workspace_id=$1",
+      [gw, freePlan]
+    );
+    await db.query(
+      "UPDATE subscriptions SET plan_id=$2,status='active',current_period_end='9999-12-31' WHERE workspace_id=$1",
+      [hw, freePlan]
+    );
+    assert.equal((await info(host, hw)).rewardedAt, null);
+    await su();
+    await db.query('UPDATE subscriptions SET plan_id=$2 WHERE workspace_id=$1', [gw, paid]);
+    assert.ok((await info(host, hw)).rewardedAt);
+    await su();
+    const hostSub = (
+      await db.query(
+        'SELECT p.code,s.status,s.current_period_end e FROM subscriptions s JOIN subscription_plans p ON p.id=s.plan_id WHERE s.workspace_id=$1',
+        [hw]
+      )
+    ).rows[0];
+    assert.equal(hostSub.code, 'trial');
+    assert.equal(hostSub.status, 'trialing');
+    const left = (hostSub.e - Date.now()) / 864e5;
+    assert.ok(left > 27 && left < 32, String(left));
+    pass('moving to FREE is not a payment; upgrading from FREE rewards the inviter, who gets a trial month');
   } finally {
     await db.exec('ROLLBACK');
     await db.exec(`SET SESSION AUTHORIZATION "${original.replaceAll('"', '""')}"`);

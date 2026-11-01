@@ -5,30 +5,29 @@ test.beforeEach(async ({page}) => {
 });
 test('subscription navigation, usage and plans are available on desktop and phone', async ({page}) => {
   await expect(page.getByRole('heading', {name: 'الاشتراك والباقات', exact: true})).toBeVisible();
-  for (const name of ['الباقة الأساسية', 'الباقة المتقدمة', 'الباقة الاحترافية'])
+  for (const name of ['المجانية', 'الدرجات', 'الامتحانات', 'الشاملة PRO'])
     await expect(page.getByRole('heading', {name, exact: true})).toBeVisible();
-  await expect(page.locator('article')).toHaveCount(3);
-  for (const name of ['شهر', '3 أشهر', '6 أشهر', 'سنة'])
+  await expect(page.locator('article')).toHaveCount(4);
+  for (const name of ['شهري', 'سنوي'])
     await expect(page.getByRole('radio', {name: new RegExp(`^${name}`)})).toBeVisible();
-  await expect(page.getByText('تحتسب البيانات المؤرشفة ضمن الاستخدام')).toHaveCount(3);
+  await expect(page.getByRole('radio')).toHaveCount(2);
+  await expect(page.getByText('الشعب المؤرشفة لا تُحسب')).toBeVisible();
+  await expect(page.getByText(/بقي من التجربة/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(
     true
   );
   await page.screenshot({path: test.info().outputPath('billing.png'), fullPage: true});
 });
-test('subscribing opens a WhatsApp chat with the chosen plan and a request code, without personal details', async ({page}) => {
+test('subscribing opens a WhatsApp chat with the chosen plan and a request code, without personal details', async ({
+  page,
+}) => {
   const link = page.getByRole('link', {name: 'طلب الاشتراك عبر واتساب'}).first();
   await expect(page.getByRole('link', {name: 'طلب الاشتراك عبر واتساب'})).toHaveCount(3);
-  await page.getByRole('radio', {name: /^6 أشهر/}).click();
+  await page.getByRole('radio', {name: /^سنوي/}).click();
   const href = await link.getAttribute('href');
   expect(href!.startsWith('https://wa.me/9647730694474?text=')).toBe(true);
   const text = decodeURIComponent(new URL(href!).searchParams.get('text')!);
-  for (const part of [
-    'الباقة المطلوبة: الباقة الأساسية · 6 أشهر',
-    '٢٢٬٠٠٠',
-    'رمز الطلب: 10000000',
-  ])
-    expect(text).toContain(part);
+  for (const part of ['الباقة المطلوبة: الدرجات · سنوي', '٤٥٬٠٠٠', 'رمز الطلب: 10000000']) expect(text).toContain(part);
   for (const part of ['teacher@example.com', 'مدرسة المستقبل', '10000000-0000-4000-8000-000000000001'])
     expect(text).not.toContain(part);
   expect(await link.getAttribute('target')).toBe('_blank');
@@ -41,7 +40,7 @@ test('confirmed cancellation stops renewal but keeps the current period usable',
   await page.getByRole('button', {name: 'إلغاء الاشتراك', exact: true}).click();
   await expect(page.getByText('الحالة: تجريبي', {exact: true})).toBeVisible();
   await expect(page.getByText('أُلغي التجديد؛ يبقى الاشتراك فعالًا حتى نهاية الفترة.', {exact: true})).toBeVisible();
-  await expect(page.getByText('تحتسب البيانات المؤرشفة ضمن الاستخدام')).toHaveCount(3);
+  await expect(page.getByText('الشعب المؤرشفة لا تُحسب')).toBeVisible();
   await expect(page.getByRole('button', {name: 'إلغاء الاشتراك', exact: true})).toHaveCount(0);
 });
 test('actual billing and webhook fail closed without services', async ({page, request}) => {

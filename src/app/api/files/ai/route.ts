@@ -15,6 +15,7 @@ const codes: Record<string, number> = {
   NOT_FOUND: 404,
   INVALID_INPUT: 400,
   AI_LIMIT: 429,
+  AI_NOT_IN_PLAN: 403,
   AI_NOT_CONFIGURED: 503,
   AI_REFUSED: 422,
   EMPTY_FILE: 422,

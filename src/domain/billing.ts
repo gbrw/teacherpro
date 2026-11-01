@@ -11,6 +11,8 @@ export const featureKeys = [
   'backup_export',
   'advanced_analytics',
   'exam_designer',
+  'grades',
+  'ai',
 ] as const;
 export type FeatureKey = (typeof featureKeys)[number];
 export const limitKeys = ['max_students', 'max_classes', 'max_academic_years'] as const;
@@ -22,6 +24,15 @@ export type Entitlements = {
   canceledAt?: string | null;
   features: Record<FeatureKey, boolean>;
   limits: Record<LimitKey, number | null>;
+  // From migration 0045: the plan's code and the active-section count against the platform limit.
+  plan?: {
+    planCode: string;
+    planName: string;
+    free: boolean;
+    ai: 'pro' | 'legacy' | null;
+    sectionLimit: number | null;
+    activeSections: number;
+  } | null;
 };
 export const featureNames: Record<FeatureKey, string> = {
   export_pdf: 'طباعة وحفظ PDF',
@@ -32,6 +43,8 @@ export const featureNames: Record<FeatureKey, string> = {
   backup_export: 'تصدير نسخة احتياطية',
   advanced_analytics: 'الإحصائيات المتقدمة',
   exam_designer: 'تصميم الأسئلة الامتحانية',
+  grades: 'الدرجات والمعدلات والكشوف',
+  ai: 'خدمات الذكاء الاصطناعي',
 };
 export const limitNames: Record<LimitKey, string> = {
   max_students: 'الطلاب',

@@ -41,7 +41,7 @@ export async function accountSuite(db) {
   });
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial(90,100,10,4)');
+    await db.query('SELECT private.configure_trial(30,100,10,4)');
     await db.query('SELECT private.provision_platform_admin($1::jsonb)', [
       JSON.stringify({
         operationId: randomUUID(),
@@ -75,7 +75,13 @@ export async function accountSuite(db) {
       }),
     ]);
     await db.query('SELECT private.file_register($1::jsonb)', [
-      JSON.stringify({workspaceId: wid, path: `${wid}/${randomUUID()}`, name: 'ملف.pdf', mime: 'application/pdf', size: 900}),
+      JSON.stringify({
+        workspaceId: wid,
+        path: `${wid}/${randomUUID()}`,
+        name: 'ملف.pdf',
+        mime: 'application/pdf',
+        size: 900,
+      }),
     ]);
     await db.query('SELECT private.exam_save($1::jsonb)', [
       JSON.stringify({action: 'create', workspaceId: wid, title: 'Exam', document: {header: {right: 'School'}}}),
@@ -101,8 +107,8 @@ export async function accountSuite(db) {
     });
     pass('the own school is erased with its files and exams; the profile is anonymized without an email');
     assert.equal(
-      (await db.query('SELECT status FROM workspace_members WHERE workspace_id=$1 AND profile_id=$2', [other, a])).rows[0]
-        .status,
+      (await db.query('SELECT status FROM workspace_members WHERE workspace_id=$1 AND profile_id=$2', [other, a]))
+        .rows[0].status,
       'revoked'
     );
     assert.equal((await db.query('SELECT status FROM workspaces WHERE id=$1', [other])).rows[0].status, 'active');
@@ -115,12 +121,27 @@ export async function accountSuite(db) {
     await as(operator);
     const snap = async tab => (await db.query("SELECT private.admin_snapshot($1,1,'','') s", [tab])).rows[0].s;
     const users = await snap('users');
-    assert.equal(users.rows.some(r => r.id === a), false);
-    assert.equal(users.rows.some(r => r.id === b), true);
+    assert.equal(
+      users.rows.some(r => r.id === a),
+      false
+    );
+    assert.equal(
+      users.rows.some(r => r.id === b),
+      true
+    );
     const schools = await snap('workspaces');
-    assert.equal(schools.rows.some(r => r.id === wid), false);
-    assert.equal(schools.rows.some(r => r.id === other), true);
-    assert.equal((await snap('subscriptions')).rows.some(r => r.workspaceId === wid), false);
+    assert.equal(
+      schools.rows.some(r => r.id === wid),
+      false
+    );
+    assert.equal(
+      schools.rows.some(r => r.id === other),
+      true
+    );
+    assert.equal(
+      (await snap('subscriptions')).rows.some(r => r.workspaceId === wid),
+      false
+    );
     pass('the admin panel no longer lists the deleted account or its erased school');
     // Signing up again with the same email: a new sign-in, but no second trial.
     const again = randomUUID(),
@@ -133,7 +154,9 @@ export async function accountSuite(db) {
         )
       ).rows[0].status;
     await as(again);
-    await db.query('SELECT private.onboard($1::jsonb)', [JSON.stringify({...input(), signInEmail: ' Leaving@Example.com '})]);
+    await db.query('SELECT private.onboard($1::jsonb)', [
+      JSON.stringify({...input(), signInEmail: ' Leaving@Example.com '}),
+    ]);
     await as(fresh);
     await db.query('SELECT private.onboard($1::jsonb)', [JSON.stringify({...input(), signInEmail: 'new@example.com'})]);
     await su();

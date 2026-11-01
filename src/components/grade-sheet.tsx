@@ -45,6 +45,7 @@ const starterColumns = [
 const errors: Record<string, string> = {
   YEAR_CLOSED: ar.yearGradeReadonly,
   SUBSCRIPTION_READ_ONLY: ar.readOnly,
+  FEATURE_NOT_IN_PLAN: ar.gradeSheet.planLocked,
   VERSION_CONFLICT: ar.academicConflict,
   OPERATION_CONFLICT: ar.academicConflict,
   SCORE_RANGE: ar.scoreError,
@@ -70,9 +71,12 @@ export function GradeSheet({
   demo = false,
   saveLocal,
   dated,
+  gradesEnabled = true,
 }: {
   initial: GradeSnapshot;
   demo?: boolean;
+  // False on plans without grades (FREE, EXAMS): the sheet opens read-only; nothing recorded is hidden.
+  gradesEnabled?: boolean;
   saveLocal?: (cmd: GradeCommand | DatedOfflineCommand) => Promise<void>;
   dated?: DatedScore[];
 }) {
@@ -111,7 +115,8 @@ export function GradeSheet({
   const scale = gradeScale(cls?.name);
   // Primary one to three: one sheet, laid out like the grade card.
   const card = scale === 10;
-  const editable = year?.status === 'open' && ['active', 'trialing'].includes(ws.subscriptionStatus) && !!book;
+  const editable =
+    gradesEnabled && year?.status === 'open' && ['active', 'trialing'].includes(ws.subscriptionStatus) && !!book;
   const allColumns = useMemo(
     () =>
       s.columns
@@ -377,6 +382,17 @@ export function GradeSheet({
   return (
     <div className="space-y-4">
       {demo && <p className="demo-banner">{ar.demoNotice}</p>}
+      {!gradesEnabled && (
+        <p role="note" className="rounded-xl border border-primary/30 bg-primary/6 p-4 text-sm leading-7">
+          {t.planLocked}{' '}
+          <a
+            className="font-semibold text-primary underline-offset-4 hover:underline"
+            href={`/subscription?workspace=${ws.id}`}
+          >
+            {t.planLockedLink}
+          </a>
+        </p>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold">
@@ -495,7 +511,7 @@ export function GradeSheet({
       {!book ? (
         <div className="panel space-y-3 p-6 text-sm">
           <p>{subjects.length ? t.noBook : t.noSubjects}</p>
-          {subjects.length > 0 && year?.status === 'open' && (
+          {subjects.length > 0 && year?.status === 'open' && gradesEnabled && (
             <button className="btn-primary" disabled={busy} onClick={createBook}>
               {t.createBook}
             </button>

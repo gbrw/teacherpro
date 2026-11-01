@@ -19,6 +19,8 @@ const codes: Record<string, number> = {
   HOLIDAY: 400,
   DATE_OUTSIDE_YEAR: 400,
   SUBSCRIPTION_READ_ONLY: 403,
+  FEATURE_NOT_IN_PLAN: 403,
+  SECTION_LIMIT: 403,
   INVALID_INPUT: 400,
 };
 function failure(e: unknown) {

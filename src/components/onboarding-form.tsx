@@ -321,7 +321,7 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
       }
       const code = body.error?.code;
       setError(
-        code === 'ENTITLEMENT_LIMIT'
+        code === 'ENTITLEMENT_LIMIT' || code === 'SECTION_LIMIT'
           ? ar.quotaReached
           : code === 'TRIAL_NOT_CONFIGURED'
             ? ar.trialMissing

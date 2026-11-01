@@ -22,6 +22,7 @@ import {datedSuite} from './dated-suite.mjs';
 import {accountSuite} from './account-suite.mjs';
 import {referralSuite} from './referral-suite.mjs';
 import {feedbackSuite} from './feedback-suite.mjs';
+import {plansSuite} from './plans-suite.mjs';
 import {ownerMigrationSuite} from './owner-migration-suite.mjs';
 const db = new PGlite();
 try {
@@ -48,6 +49,7 @@ try {
   await accountSuite(db);
   await referralSuite(db);
   await feedbackSuite(db);
+  await plansSuite(db);
   await ownerMigrationSuite();
 } catch (error) {
   console.error(error.message);

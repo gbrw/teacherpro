@@ -73,7 +73,7 @@ it('commercial plan configuration is explicit and strict', () => {
   expect(planConfigSchema.safeParse(input).success).toBe(true);
   expect(planConfigSchema.safeParse({...input, priceIqd: 0}).success).toBe(false);
   expect(planConfigSchema.safeParse({...input, features: {export_pdf: true}}).success).toBe(false);
-  expect(featureKeys).toHaveLength(8);
+  expect(featureKeys).toHaveLength(10);
 });
 it('Wayl signatures require exact raw bytes, strict hex and constant-length HMAC', () => {
   const signature = createHmac('sha256', secret).update(raw).digest('hex');

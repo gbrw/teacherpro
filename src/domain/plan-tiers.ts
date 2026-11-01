@@ -1,12 +1,14 @@
 import {featureKeys, type FeatureKey, type LimitKey} from './billing';
 import {billingPeriods} from './subscription-policy';
 
-// Three plans, each with its own features and limits, each sold for 1, 3, 6 or 12 months.
-// In the database every plan-and-duration is one row coded `<tier>_<months>m` (e.g. basic_3m); prices and limits
-// below are the initial catalogue and can be changed later from the central admin panel.
-export const tierKeys = ['basic', 'plus', 'pro'] as const;
+// FREE plus three paid plans (2026-11 plan), each sold monthly or yearly. In the database every paid plan-and-duration
+// is one row coded `<tier>_<months>m` (e.g. grades_12m); FREE is the row `free`, never sold. Prices below are the
+// initial catalogue (still to be confirmed by the market) and can be changed from the admin panel.
+export const tierKeys = ['grades', 'exams', 'pro'] as const;
 export type TierKey = (typeof tierKeys)[number];
 export type Period = (typeof billingPeriods)[number];
+// At most this many active sections on every plan (platform_limits.max_active_sections).
+export const sectionLimit = 6;
 
 export type Tier = {
   key: TierKey;
@@ -19,55 +21,60 @@ export type Tier = {
 };
 
 const off = Object.fromEntries(featureKeys.map(k => [k, false])) as Record<FeatureKey, boolean>;
+const base = {
+  ...off,
+  export_pdf: true,
+  export_excel: true,
+  offline_mode: true,
+  backup_export: true,
+  academic_rollover: true,
+};
+const limits = {max_students: 1000, max_classes: sectionLimit, max_academic_years: 50};
+// What FREE always includes; shown as the first card.
+export const freeFeatures: Record<FeatureKey, boolean> = base;
 export const tiers: Tier[] = [
   {
-    key: 'basic',
-    name: 'الباقة الأساسية',
-    audience: 'لمدرّس يبدأ بصفوف قليلة',
+    key: 'grades',
+    name: 'الدرجات',
+    audience: 'الدرجات والمعدلات والكشوف',
     highlight: false,
-    prices: {1: 5000, 3: 12000, 6: 22000, 12: 40000},
-    features: {...off, export_pdf: true, export_excel: true, offline_mode: true, backup_export: true},
-    limits: {max_students: 150, max_classes: 5, max_academic_years: 2},
+    prices: {1: 5000, 12: 45000},
+    features: {...base, grades: true, advanced_reports: true, advanced_analytics: true},
+    limits,
   },
   {
-    key: 'plus',
-    name: 'الباقة المتقدمة',
-    audience: 'لمدرّس متعدد الصفوف والمدارس',
-    highlight: true,
-    prices: {1: 8000, 3: 20000, 6: 38000, 12: 70000},
-    features: {
-      ...off,
-      export_pdf: true,
-      export_excel: true,
-      offline_mode: true,
-      backup_export: true,
-      advanced_reports: true,
-      academic_rollover: true,
-      exam_designer: true,
-    },
-    limits: {max_students: 400, max_classes: 15, max_academic_years: 5},
+    key: 'exams',
+    name: 'الامتحانات',
+    audience: 'منشئ الأسئلة والامتحانات',
+    highlight: false,
+    prices: {1: 7000, 12: 60000},
+    features: {...base, exam_designer: true},
+    limits,
   },
   {
     key: 'pro',
-    name: 'الباقة الاحترافية',
-    audience: 'لأعداد الطلاب الكبيرة وكل المزايا',
-    highlight: false,
-    prices: {1: 12000, 3: 30000, 6: 56000, 12: 100000},
+    name: 'الشاملة PRO',
+    audience: 'كل المزايا مع الذكاء الاصطناعي',
+    highlight: true,
+    prices: {1: 12000, 12: 100000},
     features: Object.fromEntries(featureKeys.map(k => [k, true])) as Record<FeatureKey, boolean>,
-    limits: {max_students: 1500, max_classes: 40, max_academic_years: 10},
+    limits,
   },
 ];
 
-export const periodNames: Record<Period, string> = {1: 'شهر', 3: '3 أشهر', 6: '6 أشهر', 12: 'سنة'};
+export const periodNames: Record<Period, string> = {1: 'شهر', 12: 'سنة'};
 export const planCode = (tier: TierKey, months: Period) => `${tier}_${months}m`;
 export function parsePlanCode(code: string): {tier: TierKey; months: Period} | null {
-  const m = /^(basic|plus|pro)_(1|3|6|12)m$/.exec(code);
+  const m = /^(grades|exams|pro)_(1|12)m$/.exec(code);
   return m ? {tier: m[1] as TierKey, months: Number(m[2]) as Period} : null;
 }
-export const planName = (tier: {name: string}, months: Period) => `${tier.name} · ${periodNames[months]}`;
+export const planName = (tier: {name: string}, months: Period) => `${tier.name} · ${months === 12 ? 'سنوي' : 'شهري'}`;
 // Saving against paying monthly for the same time, as a whole percentage (0 for the monthly price itself).
 export const savingPercent = (prices: Record<Period, number>, months: Period) =>
   Math.max(0, Math.round((1 - prices[months] / (prices[1] * months)) * 100));
+// The same saving in dinars.
+export const savingAmount = (prices: Record<Period, number>, months: Period) =>
+  Math.max(0, prices[1] * months - prices[months]);
 
 // What each feature means for a teacher, in plain words (shown on the pricing cards).
 export const featureDescriptions: Record<FeatureKey, string> = {
@@ -75,20 +82,27 @@ export const featureDescriptions: Record<FeatureKey, string> = {
   export_excel: 'تصدير Excel وCSV',
   offline_mode: 'العمل دون إنترنت',
   backup_export: 'نسخة احتياطية كاملة لبياناتك',
-  advanced_reports: 'تقارير الطالب والنتائج والشهري والسنوي والكشف الرسمي',
   academic_rollover: 'ترحيل الطلاب للسنة الجديدة',
-  advanced_analytics: 'الإحصائيات المتقدمة وتقرير النجاح والرسوب',
-  exam_designer: 'تصميم أوراق الأسئلة الامتحانية وطباعتها',
+  grades: 'الدرجات اليومية والشهرية والفصلية والمعدلات',
+  advanced_reports: 'الكشوف الرسمية وتقارير الطالب والنتائج',
+  advanced_analytics: 'الإحصائيات وتقرير النجاح والرسوب',
+  exam_designer: 'منشئ الأسئلة وطباعة الامتحانات',
+  ai: 'الذكاء الاصطناعي: اسأل مسار، وتلخيص الملفات وحلّها',
 };
 export const tierFeatureOrder: FeatureKey[] = [
-  'export_pdf',
-  'export_excel',
-  'offline_mode',
-  'backup_export',
+  'grades',
   'advanced_reports',
-  'academic_rollover',
-  'exam_designer',
   'advanced_analytics',
+  'exam_designer',
+  'ai',
+];
+// Always included, on every plan including FREE.
+export const freeIncludes = [
+  'إدارة الطلاب والصفوف والشعب',
+  'الحضور والغياب وتقاريره',
+  'استيراد الطلاب من Excel',
+  'طباعة PDF وتصدير Excel',
+  'العمل دون إنترنت',
 ];
 
 // Public pricing table rows: one per tier, with the published price of each duration (missing durations are absent).

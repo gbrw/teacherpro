@@ -28,7 +28,7 @@ export async function stageSuite(db) {
   });
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial(90,500,30,4)');
+    await db.query('SELECT private.configure_trial(30,500,30,4)');
     await as(randomUUID());
     await db.exec('SAVEPOINT unknown');
     await assert.rejects(

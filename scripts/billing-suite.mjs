@@ -37,6 +37,8 @@ export async function billingSuite(db) {
       'backup_export',
       'advanced_analytics',
       'exam_designer',
+      'grades',
+      'ai',
     ].map(k => [k, k !== 'backup_export'])
   );
   const plan = {
@@ -63,7 +65,7 @@ export async function billingSuite(db) {
   const snap = async wid => (await db.query('SELECT private.billing_snapshot($1) state', [wid])).rows[0].state;
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial(90,100,5,4)');
+    await db.query('SELECT private.configure_trial(30,100,5,4)');
     await db.exec('GRANT UPDATE(role) ON workspace_members TO teacherpro_bootstrap');
     const pid = (await db.query('SELECT private.configure_plan($1::jsonb) id', [JSON.stringify(plan)])).rows[0].id;
     await failure(

@@ -56,7 +56,7 @@ export async function adminSuite(db) {
   };
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial(90,100,5,4)');
+    await db.query('SELECT private.configure_trial(30,100,5,4)');
     for (const [id, roleCode] of [
       [operator, 'operator'],
       [auditor, 'auditor'],
@@ -201,7 +201,7 @@ export async function adminSuite(db) {
     await mutate(
       command('trial.configure', trial, {
         name: 'Configured Trial',
-        trialDays: 90,
+        trialDays: 30,
         features: {...features, export_pdf: true},
         limits,
       })

@@ -42,7 +42,7 @@ export async function deleteSuite(db) {
   });
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial(90,100,10,4)');
+    await db.query('SELECT private.configure_trial(30,100,10,4)');
     await as(b);
     const foreign = (await db.query('SELECT private.onboard($1::jsonb) id', [JSON.stringify(input())])).rows[0].id;
     await as(a);

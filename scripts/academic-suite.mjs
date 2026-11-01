@@ -47,7 +47,7 @@ export async function academicSuite(db) {
   });
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial($1,$2,$3,$4)', [90, 100, 2, 3]);
+    await db.query('SELECT private.configure_trial($1,$2,$3,$4)', [30, 100, 2, 3]);
     await db.exec('GRANT UPDATE ON workspace_members,subscriptions,classes TO teacherpro_bootstrap');
     await db.exec('SET LOCAL SESSION AUTHORIZATION teacherpro_app');
     await db.query("SELECT set_config('app.actor_id',$1,true)", [a]);

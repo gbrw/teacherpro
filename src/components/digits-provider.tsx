@@ -36,8 +36,7 @@ function normalize(root: Node, to: Digits) {
 }
 export function DigitsProvider({value, children}: {value: Digits; children: ReactNode}) {
   useEffect(() => {
-    let observer: MutationObserver | undefined,
-      timer: ReturnType<typeof setTimeout> | undefined;
+    let observer: MutationObserver | undefined, timer: ReturnType<typeof setTimeout> | undefined;
     // Start only once the page has loaded and React has hydrated the streamed parts; changing server-rendered text
     // before that makes React discard it.
     const start = () => {

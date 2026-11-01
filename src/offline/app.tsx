@@ -323,7 +323,10 @@ function App() {
         </div>
         <p className="text-sm text-muted-foreground">{ar.offlineSimpleHint}</p>
         {current && now - Date.parse(current.savedAt) > staleDays * 86400000 && (
-          <p role="status" className="flex items-center gap-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-100">
+          <p
+            role="status"
+            className="flex items-center gap-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-100"
+          >
             <TriangleAlert className="size-4 shrink-0" />
             {ar.offlineStale(Math.floor((now - Date.parse(current.savedAt)) / 86400000))}
           </p>
@@ -370,7 +373,12 @@ function App() {
               {current && (
                 <div className="flex flex-wrap gap-1 rounded-xl bg-muted p-1" role="group" aria-label={ar.offlineWhat}>
                   {tabs.map(([key, Icon]) => (
-                    <button key={key} aria-pressed={tab === key} className={tabClass(tab === key)} onClick={() => setTab(key)}>
+                    <button
+                      key={key}
+                      aria-pressed={tab === key}
+                      className={tabClass(tab === key)}
+                      onClick={() => setTab(key)}
+                    >
                       <Icon className="size-4" />
                       {ar.offlineTabs[key]}
                     </button>
@@ -435,8 +443,12 @@ function App() {
                     saveLocal={keep}
                   />
                 )}
-                {tab === 'students' && <OfflineStudents key={`${current.id}:${epoch}`} roster={current.state.grades.roster} />}
-                {tab === 'stats' && <StatsView key={`${current.id}:${epoch}`} initial={current.state} demo={current.mode === 'demo'} />}
+                {tab === 'students' && (
+                  <OfflineStudents key={`${current.id}:${epoch}`} roster={current.state.grades.roster} />
+                )}
+                {tab === 'stats' && (
+                  <StatsView key={`${current.id}:${epoch}`} initial={current.state} demo={current.mode === 'demo'} />
+                )}
                 {tab === 'exams' && (
                   <ExamDesigner
                     key={current.id}

@@ -32,6 +32,7 @@ import {
   emptyBranch,
   emptyPoint,
   emptyQuestion,
+  bankToNode,
   examDocumentSchema,
   examFonts,
   fontNames,
@@ -63,9 +64,19 @@ import {ExamPaper} from './exam-paper';
 import {EquationDialog, NodeTools, PrintCheck} from './exam-tools';
 import {useDigits} from './digits-provider';
 import {ar} from '@/i18n/ar';
+import {QuestionBank} from './question-bank';
+import {teacherSubjectKinds} from '@/domain/exam-defaults';
 import {draftsFor, dropDraft, findDraft, isOffline, keepDraft, uploadDrafts} from '@/lib/exam-drafts';
 
-type Defaults = {school: string; year: string; classes: string[]; subjects: string[]};
+type Defaults = {
+  school: string;
+  year: string;
+  classes: string[];
+  subjects: string[];
+  // Optional so saved demo defaults keep working.
+  subjectRefs?: {id: string; name: string}[];
+  classSubjects?: Record<string, string[]>;
+};
 type Props = {workspaceId: string; demo?: boolean; enabled: boolean; initialExams: ExamSummary[]; defaults: Defaults};
 const demoKey = 'masar-demo-exams';
 const day = (v: string) =>
@@ -653,6 +664,7 @@ function ExamEditor({
           <details className="panel group">
             <summary className="cursor-pointer list-none px-5 py-4 font-bold">{ar.examFormat}</summary>
             <StylePanel
+              kinds={teacherSubjectKinds(defaults.subjects)}
               style={doc.style}
               setStyle={setStyle}
               detected={detectSubject([doc.header.right, doc.header.center, doc.header.left].join('\n'))}
@@ -696,6 +708,19 @@ function ExamEditor({
               label={ar.examAddQuestion}
               disabled={doc.questions.length >= 40}
             />
+            <details className="panel p-4">
+              <summary className="cursor-pointer font-semibold">{ar.questionBank.fromBank}</summary>
+              <div className="mt-3">
+                <QuestionBank
+                  workspaceId={workspaceId}
+                  subjects={defaults.subjectRefs ?? []}
+                  demo={demo}
+                  onPick={picked =>
+                    change(d => editList(d, [], list => [...list, ...picked.map(bankToNode)].slice(0, 40)))
+                  }
+                />
+              </div>
+            </details>
           </section>
         </div>
         <div className={`min-w-0 lg:sticky lg:top-24 ${view === 'preview' ? '' : 'hidden lg:block'}`}>
@@ -1197,7 +1222,9 @@ function HeaderPanel({
 }) {
   const h = doc.header;
   const [cls, setCls] = useState(defaults.classes[0] ?? '');
-  const [subject, setSubject] = useState(defaults.subjects[0] ?? '');
+  const [subject, setSubject] = useState(
+    defaults.classSubjects?.[defaults.classes[0] ?? '']?.[0] ?? defaults.subjects[0] ?? ''
+  );
   const zone = (key: 'right' | 'center' | 'left', label: string) => (
     <label className="field">
       <span className="text-xs">{label}</span>
@@ -1215,7 +1242,16 @@ function HeaderPanel({
       <div className="flex flex-wrap items-end gap-2 rounded-xl bg-muted p-3">
         <label className="field">
           <span className="text-xs">{ar.classes}</span>
-          <select className="control !min-h-10" value={cls} onChange={e => setCls(e.target.value)}>
+          <select
+            className="control !min-h-10"
+            value={cls}
+            onChange={e => {
+              setCls(e.target.value);
+              // Only the chosen class's own subjects are offered.
+              const own = defaults.classSubjects?.[e.target.value];
+              if (own?.length && !own.includes(subject)) setSubject(own[0]);
+            }}
+          >
             {defaults.classes.map(c => (
               <option key={c}>{c}</option>
             ))}
@@ -1224,7 +1260,7 @@ function HeaderPanel({
         <label className="field">
           <span className="text-xs">{ar.subjects}</span>
           <select className="control !min-h-10" value={subject} onChange={e => setSubject(e.target.value)}>
-            {defaults.subjects.map(c => (
+            {(defaults.classSubjects?.[cls] ?? defaults.subjects).map(c => (
               <option key={c}>{c}</option>
             ))}
           </select>
@@ -1358,10 +1394,13 @@ function LogoPicker({
 }
 
 function StylePanel({
+  kinds,
   style: s,
   setStyle,
   detected,
 }: {
+  // The subject kinds the teacher teaches (the list is not every subject in the country).
+  kinds: SubjectKind[];
   style: ExamStyle;
   setStyle: (p: Partial<ExamStyle>) => void;
   detected: SubjectKind;
@@ -1392,7 +1431,9 @@ function StylePanel({
     <div className="grid gap-4 border-t border-border p-4 sm:grid-cols-2 sm:p-5">
       {select('subject', ar.examTools.subject, [
         ['auto', ar.examTools.auto(subjectNames[detected])],
-        ...subjectKinds.map(k => [k, subjectNames[k]] as [ExamStyle['subject'], string]),
+        ...subjectKinds
+          .filter(k => kinds.includes(k) || k === s.subject)
+          .map(k => [k, subjectNames[k]] as [ExamStyle['subject'], string]),
       ])}
       <label className="field">
         <span className="text-xs">

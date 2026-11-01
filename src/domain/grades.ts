@@ -290,18 +290,24 @@ export const exemptionFor = (workspace: {exemptionEnabled?: boolean}, className?
 export const tenPointClass = (name: string) => /^(الأول|الاول|الثاني|الثالث)\s+(ال)?ابتدائي/.test(name.trim());
 // Primary one to three keep a grade card: four months, mid-year, four months, the final exam (all out of 10).
 // How the annual work and the result follow from these is set later by the school; until then no result is shown.
-export const primaryMonths = ['تشرين الأول', 'تشرين الثاني', 'كانون الأول', 'كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار'];
+export const primaryMonths = [
+  'تشرين الأول',
+  'تشرين الثاني',
+  'كانون الأول',
+  'كانون الثاني',
+  'شباط',
+  'آذار',
+  'نيسان',
+  'أيار',
+];
 export function primaryCardColumns(columns: GradeColumn[]) {
   const live = columns.filter(c => !c.archived && c.enabled);
   const month = (name: string) => live.find(c => c.kind === 'monthly' && c.name === name);
   const mid = live.find(c => c.kind === 'mid_year');
   const exam = live.find(c => c.kind === 'final_exam');
-  return [
-    ...primaryMonths.slice(0, 4).map(month),
-    mid,
-    ...primaryMonths.slice(4).map(month),
-    exam,
-  ].filter((c): c is GradeColumn => !!c);
+  return [...primaryMonths.slice(0, 4).map(month), mid, ...primaryMonths.slice(4).map(month), exam].filter(
+    (c): c is GradeColumn => !!c
+  );
 }
 export const gradeScale = (className?: string | null) => (className && tenPointClass(className) ? 10 : 100);
 const onScale = (v: number | null, scale: number) => (v === null || scale === 100 ? v : Math.round(v * scale) / 100);

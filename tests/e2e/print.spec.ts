@@ -9,7 +9,9 @@ const pages = async (page: Page) => {
   const pdf = await page.pdf({preferCSSPageSize: true});
   return (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
 };
-test('a short report prints on one page without the skip link, with the platform footer and the date', async ({page}) => {
+test('a short report prints on one page without the skip link, with the platform footer and the date', async ({
+  page,
+}) => {
   await page.goto('/demo/reports');
   await page.waitForSelector('#report-print');
   await expect(page.locator('#report-print .report-date')).toContainText('التاريخ');

@@ -102,7 +102,11 @@ export function FollowUpList({
         </ul>
       )}
       {list.length > 8 && (
-        <button type="button" className="w-full border-t border-border p-3 text-sm text-primary" onClick={() => setAll(v => !v)}>
+        <button
+          type="button"
+          className="w-full border-t border-border p-3 text-sm text-primary"
+          onClick={() => setAll(v => !v)}
+        >
           {all ? t.showLess : t.showAll(list.length)}
         </button>
       )}

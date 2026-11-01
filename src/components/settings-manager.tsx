@@ -352,16 +352,14 @@ function SettingsContent({
         <section className="rounded-2xl border border-red-500/30 bg-card p-6">
           <h2 className="text-sm font-bold text-red-700 dark:text-red-300">{ar.settingsPage.deleteTitle}</h2>
           <p className="mt-3 text-sm leading-7 text-muted-foreground">{ar.settingsPage.deleteHint}</p>
-          <button type="button" className="btn-secondary mt-4 text-red-700 dark:text-red-300" onClick={() => setDeleting(true)}>
+          <button
+            type="button"
+            className="btn-secondary mt-4 text-red-700 dark:text-red-300"
+            onClick={() => setDeleting(true)}
+          >
             {ar.settingsPage.deleteRequest}
           </button>
-          {deleting && (
-            <AccountDeleteDialog
-              demo={demo}
-              hasPassword={hasPassword}
-              onClose={() => setDeleting(false)}
-            />
-          )}
+          {deleting && <AccountDeleteDialog demo={demo} hasPassword={hasPassword} onClose={() => setDeleting(false)} />}
         </section>
       </div>
     </WorkspaceShell>

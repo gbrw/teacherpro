@@ -33,7 +33,9 @@ test('«ملفاتي» lists, uploads, previews inside the app, searches and del
   await expect(page.getByText('واجب الرياضيات - الأسبوع الثالث.pdf')).toBeVisible();
   await page.getByLabel('رفع ملفات').setInputFiles({name: 'ورقة عمل.png', mimeType: 'image/png', buffer: png});
   await expect(page.getByText('ورقة عمل.png')).toBeVisible();
-  await page.getByLabel('رفع ملفات').setInputFiles({name: 'برنامج.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('x')});
+  await page
+    .getByLabel('رفع ملفات')
+    .setInputFiles({name: 'برنامج.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('x')});
   await expect(page.getByText(/نوع الملف غير مدعوم/)).toBeVisible();
   // Preview opens inside the page, without leaving it.
   const url = page.url();

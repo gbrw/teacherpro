@@ -31,7 +31,9 @@ export async function ownerMigrationSuite() {
     if (plans.rows[0].n !== 0) throw new Error('BACKUP_EXPORT_NOT_ENABLED_FOR_ALL_PLANS');
     // Row-level security is forced on the admin roles, so the permission updates must really have reached the rows.
     await db.exec('BEGIN;GRANT teacherpro_bootstrap TO CURRENT_USER;');
-    const roles = await db.query("SELECT code,permissions p FROM platform_admin_roles WHERE code IN('operator','support')");
+    const roles = await db.query(
+      "SELECT code,permissions p FROM platform_admin_roles WHERE code IN('operator','support')"
+    );
     await db.exec('REVOKE teacherpro_bootstrap FROM CURRENT_USER;COMMIT;');
     const perms = Object.fromEntries(roles.rows.map(r => [r.code, r.p]));
     if (!perms.operator?.includes('feedback.moderate') || !perms.operator?.includes('support.tickets'))

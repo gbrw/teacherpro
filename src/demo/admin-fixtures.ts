@@ -128,7 +128,7 @@ export function createDemoAdmin(): AdminDemoData {
         planCode: 'trial',
         planName: 'تجربة مجانية · 30 يومًا',
         status: 'trialing',
-        endsAt: '2026-10-20T08:00:00Z',
+        endsAt: new Date(Date.now() + 20 * 86400000).toISOString(),
       },
       {
         id: id(31),

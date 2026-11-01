@@ -177,7 +177,7 @@ export function TimetableManager({
           {t.week}
         </h2>
         {!sections.length && <p className="p-4 text-sm text-muted-foreground">{t.noSections}</p>}
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t.week}>
           <table className="w-full min-w-[560px] table-fixed border-collapse text-sm">
             <thead>
               <tr>

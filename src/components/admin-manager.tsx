@@ -23,9 +23,11 @@ import {
   ToggleRight,
   Info,
   MessagesSquare,
+  Gauge,
   type LucideIcon,
 } from 'lucide-react';
 import {FeedbackAdmin} from './feedback-admin';
+import {PlatformAdmin} from './platform-admin';
 import {feedbackAr} from '@/i18n/feedback-ar';
 import {liveFeedbackApi} from '@/lib/feedback-client';
 import {createFeedbackDemo} from '@/demo/feedback-demo';
@@ -637,6 +639,11 @@ export function AdminManager({
   const canModerate = initial.identity.permissions.includes('feedback.moderate'),
     canTickets = initial.identity.permissions.includes('support.tickets');
   const [center, setCenter] = useState(openFeedback && (canModerate || canTickets));
+  // «الحدود واستهلاك الذكاء الاصطناعي» (migration 0051): limits need plans.read, the usage report overview.read.
+  const canLimits = initial.identity.permissions.includes('plans.read'),
+    canWriteLimits = initial.identity.permissions.includes('plans.write'),
+    canUsage = initial.identity.permissions.includes('overview.read');
+  const [platform, setPlatform] = useState(false);
   const [feedbackApi] = useState(() => (demoData ? createFeedbackDemo() : liveFeedbackApi));
   const [state, setState] = useState(initial),
     [dataset, setDataset] = useState(demoData),
@@ -840,21 +847,22 @@ export function AdminManager({
               return (
                 <li key={t} className="shrink-0">
                   <button
-                    aria-current={current && !center ? 'page' : undefined}
+                    aria-current={current && !center && !platform ? 'page' : undefined}
                     disabled={busy}
                     onClick={() => {
                       setCenter(false);
+                      setPlatform(false);
                       setQ('');
                       setNotice('');
                       void load(t, 1, '', '');
                     }}
-                    className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-right text-sm transition ${current && !center ? 'bg-primary text-primary-foreground shadow-sm' : 'border border-border bg-card hover:bg-muted lg:border-transparent lg:bg-transparent'}`}
+                    className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-right text-sm transition ${current && !center && !platform ? 'bg-primary text-primary-foreground shadow-sm' : 'border border-border bg-card hover:bg-muted lg:border-transparent lg:bg-transparent'}`}
                   >
                     <Icon className="size-5 shrink-0" />
                     <span className="min-w-0">
                       <span className="block whitespace-nowrap font-bold">{a.tabs[t]}</span>
                       <span
-                        className={`hidden text-xs lg:block ${current && !center ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}
+                        className={`hidden text-xs lg:block ${current && !center && !platform ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}
                       >
                         {a.tabDescriptions[t]}
                       </span>
@@ -866,16 +874,19 @@ export function AdminManager({
             {(canModerate || canTickets) && (
               <li className="shrink-0">
                 <button
-                  aria-current={center ? 'page' : undefined}
+                  aria-current={center && !platform ? 'page' : undefined}
                   disabled={busy}
-                  onClick={() => setCenter(true)}
-                  className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-right text-sm transition ${center ? 'bg-primary text-primary-foreground shadow-sm' : 'border border-border bg-card hover:bg-muted lg:border-transparent lg:bg-transparent'}`}
+                  onClick={() => {
+                    setPlatform(false);
+                    setCenter(true);
+                  }}
+                  className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-right text-sm transition ${center && !platform ? 'bg-primary text-primary-foreground shadow-sm' : 'border border-border bg-card hover:bg-muted lg:border-transparent lg:bg-transparent'}`}
                 >
                   <MessagesSquare className="size-5 shrink-0" />
                   <span className="min-w-0">
                     <span className="block whitespace-nowrap font-bold">{feedbackAr.admin.title}</span>
                     <span
-                      className={`hidden text-xs lg:block ${center ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}
+                      className={`hidden text-xs lg:block ${center && !platform ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}
                     >
                       {feedbackAr.admin.description}
                     </span>
@@ -883,9 +894,38 @@ export function AdminManager({
                 </button>
               </li>
             )}
+            {(canLimits || canUsage) && (
+              <li className="shrink-0">
+                <button
+                  aria-current={platform ? 'page' : undefined}
+                  disabled={busy}
+                  onClick={() => {
+                    setCenter(false);
+                    setPlatform(true);
+                  }}
+                  className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-right text-sm transition ${platform ? 'bg-primary text-primary-foreground shadow-sm' : 'border border-border bg-card hover:bg-muted lg:border-transparent lg:bg-transparent'}`}
+                >
+                  <Gauge className="size-5 shrink-0" />
+                  <span className="min-w-0">
+                    <span className="block whitespace-nowrap font-bold">{ar.platformAdmin.title}</span>
+                    <span
+                      className={`hidden text-xs lg:block ${platform ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}
+                    >
+                      {ar.platformAdmin.description}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            )}
           </ul>
         </nav>
-        {center ? (
+        {platform ? (
+          <main className="min-w-0 space-y-5">
+            {dataset && <p className="rounded-xl bg-primary/8 p-4 text-sm leading-7">{a.demo}</p>}
+            <h1 className="text-2xl font-bold">{ar.platformAdmin.title}</h1>
+            <PlatformAdmin canRead={canLimits} canWrite={canWriteLimits} canUsage={canUsage} demo={!!dataset} />
+          </main>
+        ) : center ? (
           <main className="min-w-0 space-y-5">
             {dataset && <p className="rounded-xl bg-primary/8 p-4 text-sm leading-7">{a.demo}</p>}
             <h1 className="text-2xl font-bold">{feedbackAr.admin.title}</h1>

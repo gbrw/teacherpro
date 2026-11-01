@@ -25,7 +25,11 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         summary,
-        message: parentMessage(summary, snapshot.grades.roster.academic.workspace.schoolName, settings.profile.fullName),
+        message: parentMessage(
+          summary,
+          snapshot.grades.roster.academic.workspace.schoolName,
+          settings.profile.fullName
+        ),
       },
       {headers: {'Cache-Control': 'no-store'}}
     );

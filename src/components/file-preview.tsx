@@ -7,7 +7,15 @@ import type {TeacherFile} from '@/domain/files';
 const t = ar.filesPage;
 // Shows a file inside the app: images as they are, PDF pages drawn one under another (so phones show them too), and
 // Word documents as plain formatted text. The bytes are fetched once and never leave the page.
-export function FilePreview({file, load, onClose}: {file: TeacherFile; load: () => Promise<Blob>; onClose: () => void}) {
+export function FilePreview({
+  file,
+  load,
+  onClose,
+}: {
+  file: TeacherFile;
+  load: () => Promise<Blob>;
+  onClose: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -26,7 +34,10 @@ export function FilePreview({file, load, onClose}: {file: TeacherFile; load: () 
         setImage(url);
       } else if (file.mime === 'application/pdf') {
         const pdfjs = await import('pdfjs-dist');
-        pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
+        pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+          'pdfjs-dist/build/pdf.worker.min.mjs',
+          import.meta.url
+        ).toString();
         const task = pdfjs.getDocument({data: new Uint8Array(await blob.arrayBuffer())});
         cleanup = () => void task.destroy();
         const doc = await task.promise;

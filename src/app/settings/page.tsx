@@ -19,11 +19,5 @@ export default async function SettingsPage({searchParams}: {searchParams: Promis
   const requested = (await searchParams).workspace,
     ws = requested ? spaces.find(s => s.id === requested) : spaces[0];
   if (!ws) notFound();
-  return (
-    <SettingsManager
-      key={ws.id}
-      initial={await getSettings(user.id, ws.id)}
-      hasPassword={await hasPassword()}
-    />
-  );
+  return <SettingsManager key={ws.id} initial={await getSettings(user.id, ws.id)} hasPassword={await hasPassword()} />;
 }

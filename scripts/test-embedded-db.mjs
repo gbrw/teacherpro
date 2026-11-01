@@ -28,6 +28,8 @@ import {gradeHistorySuite} from './grade-history-suite.mjs';
 import {quizSuite} from './quiz-suite.mjs';
 import {bankSuite} from './bank-suite.mjs';
 import {aiProSuite} from './ai-pro-suite.mjs';
+import {platformSuite} from './platform-suite.mjs';
+import {planBookSuite} from './plan-book-suite.mjs';
 import {ownerMigrationSuite} from './owner-migration-suite.mjs';
 const db = new PGlite();
 try {
@@ -60,6 +62,8 @@ try {
   await quizSuite(db);
   await bankSuite(db);
   await aiProSuite(db);
+  await platformSuite(db);
+  await planBookSuite(db);
   await ownerMigrationSuite();
 } catch (error) {
   console.error(error.message);

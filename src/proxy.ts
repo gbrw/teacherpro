@@ -18,6 +18,7 @@ const protectedPages = [
   '/timetable',
   '/help',
   '/quizzes',
+  '/plan-book',
 ];
 export async function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');

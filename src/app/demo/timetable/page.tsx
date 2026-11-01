@@ -12,9 +12,28 @@ export default async function DemoTimetable() {
   const section = academic.sections.find(s => !s.archived);
   const initial = {
     ...emptyCalendar,
-    holidays: [{id: '00000000-0000-4000-8000-000000000071', name: 'عطلة نصف السنة', startsOn: '2027-01-24', endsOn: '2027-02-04'}],
+    holidays: [
+      {
+        id: '00000000-0000-4000-8000-000000000071',
+        name: 'عطلة نصف السنة',
+        startsOn: '2027-01-24',
+        endsOn: '2027-02-04',
+      },
+    ],
     slots: section
-      ? [{id: '00000000-0000-4000-8000-000000000072', weekday: 0, period: 1, sectionId: section.id, subjectId: academic.subjects[0]?.id ?? null, startsAt: '08:00', endsAt: '08:45', note: '', version: 1}]
+      ? [
+          {
+            id: '00000000-0000-4000-8000-000000000072',
+            weekday: 0,
+            period: 1,
+            sectionId: section.id,
+            subjectId: academic.subjects[0]?.id ?? null,
+            startsAt: '08:00',
+            endsAt: '08:45',
+            note: '',
+            version: 1,
+          },
+        ]
       : [],
   };
   return (

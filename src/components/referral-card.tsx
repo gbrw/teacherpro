@@ -78,9 +78,7 @@ export function ReferralCard({referral}: {referral: Referral}) {
           </p>
         </>
       )}
-      <p className="mt-3 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-        {status}
-      </p>
+      <p className="mt-3 text-sm font-semibold text-emerald-800 dark:text-emerald-300">{status}</p>
     </section>
   );
 }

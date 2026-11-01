@@ -23,7 +23,19 @@ async function shot(name, path, {width = 1280, height = 800, prepare} = {}) {
 }
 const markAttendance = async page => {
   const rows = page.getByRole('table', {name: 'الحضور والغياب'}).locator('tbody tr');
-  const marks = [[0, 0, 1], [1, 0, 1], [2, 0, 2], [3, 0, 1], [0, 1, 1], [1, 1, 3], [2, 1, 1], [3, 1, 1], [0, 2, 1], [1, 2, 1], [2, 2, 1]];
+  const marks = [
+    [0, 0, 1],
+    [1, 0, 1],
+    [2, 0, 2],
+    [3, 0, 1],
+    [0, 1, 1],
+    [1, 1, 3],
+    [2, 1, 1],
+    [3, 1, 1],
+    [0, 2, 1],
+    [1, 2, 1],
+    [2, 2, 1],
+  ];
   for (const [r, c, taps] of marks)
     for (let i = 0; i < taps; i++) {
       const cell = rows.nth(r).locator('td button').nth(c);

@@ -38,7 +38,8 @@ export async function POST(request: Request, {params}: {params: Promise<{token: 
     // own: by typed name when starting, by attempt afterwards (autosave runs every 20 seconds). Starts are also capped per
     // quiz in the database.
     const who = call.data.action === 'start' ? call.data.name.toLowerCase() : call.data.attemptId;
-    if (!(await rateLimit(request, `quiz:${token.data}:${call.data.action}:${who}`))) return apiError('RATE_LIMITED', 429);
+    if (!(await rateLimit(request, `quiz:${token.data}:${call.data.action}:${who}`)))
+      return apiError('RATE_LIMITED', 429);
     return NextResponse.json(await studentCall(token.data, call.data), headers);
   } catch (e) {
     return failure(e);

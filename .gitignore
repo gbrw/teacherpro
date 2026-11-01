@@ -16,3 +16,4 @@ tmp/
 .vercel
 .env*
 .claude/
+apply-*.sql

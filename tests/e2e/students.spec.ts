@@ -116,7 +116,9 @@ test('actual Excel import and export work in the browser', async ({page}) => {
   expect(exported.worksheets[0].getCell('B2').text).toBe('EXCEL-1');
   expect(exported.worksheets[0].getCell('E2').text).toBe("'@TEST");
 });
-test('any file of names imports, with or without a sequence column; the template is Arabic names only', async ({page}) => {
+test('any file of names imports, with or without a sequence column; the template is Arabic names only', async ({
+  page,
+}) => {
   await page.getByRole('button', {name: 'استيراد الطلاب'}).click();
   const dialog = page.getByRole('dialog');
   const template = page.waitForEvent('download');

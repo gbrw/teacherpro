@@ -32,7 +32,10 @@ export async function GET(request: Request) {
     if (params.has('open')) {
       const file = z.uuid().safeParse(params.get('open'));
       if (!file.success) return apiError('INVALID_INPUT', 400);
-      return NextResponse.json({url: await openFile(u.id, id.data, file.data)}, {headers: {'Cache-Control': 'no-store'}});
+      return NextResponse.json(
+        {url: await openFile(u.id, id.data, file.data)},
+        {headers: {'Cache-Control': 'no-store'}}
+      );
     }
     return NextResponse.json(await listFiles(u.id, id.data), {headers: {'Cache-Control': 'no-store'}});
   } catch (e) {

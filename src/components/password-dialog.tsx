@@ -5,7 +5,15 @@ import {ar} from '@/i18n/ar';
 
 const t = ar.passwordDialog;
 // Changing the password inside the app: the current password, then the new one twice.
-export function PasswordDialog({demo = false, onClose, onChanged}: {demo?: boolean; onClose: () => void; onChanged: () => void}) {
+export function PasswordDialog({
+  demo = false,
+  onClose,
+  onChanged,
+}: {
+  demo?: boolean;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -99,7 +107,11 @@ export function PasswordDialog({demo = false, onClose, onChanged}: {demo?: boole
           />
         </label>
         <p className="text-xs text-muted-foreground">{t.hint}</p>
-        <button type="button" className="flex items-center gap-1.5 text-sm text-primary" onClick={() => setShow(s => !s)}>
+        <button
+          type="button"
+          className="flex items-center gap-1.5 text-sm text-primary"
+          onClick={() => setShow(s => !s)}
+        >
           {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
           {show ? t.hide : t.show}
         </button>

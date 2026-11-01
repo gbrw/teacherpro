@@ -10,7 +10,15 @@ import {readJson, InvalidBody} from '@/lib/http-body';
 export const runtime = 'nodejs';
 const envelope = z
   .object({
-    action: z.enum(['login', 'register', 'forgot-password', 'reset-password', 'logout', 'change-password', 'delete-account']),
+    action: z.enum([
+      'login',
+      'register',
+      'forgot-password',
+      'reset-password',
+      'logout',
+      'change-password',
+      'delete-account',
+    ]),
     email: z.string().optional(),
     password: z.string().optional(),
     currentPassword: z.string().optional(),
@@ -64,7 +72,9 @@ export async function POST(request: Request) {
       if (input.data.confirm?.trim() !== 'احذف حسابي') return apiError('INVALID_INPUT', 400);
       const {data, error} = await client.auth.getUser();
       if (error || !data.user) return apiError('UNAUTHENTICATED', 401);
-      const providers = (data.user.app_metadata?.providers as string[] | undefined) ?? [data.user.app_metadata?.provider];
+      const providers = (data.user.app_metadata?.providers as string[] | undefined) ?? [
+        data.user.app_metadata?.provider,
+      ];
       if (providers.includes('email')) {
         const current = z.string().min(1).max(128).safeParse(input.data.currentPassword);
         if (!current.success || !data.user.email) return apiError('WRONG_PASSWORD', 400);
@@ -82,7 +92,10 @@ export async function POST(request: Request) {
         if (code === 'PROTECTED_ADMIN') return apiError('PROTECTED_ADMIN', 409);
         throw e;
       }
-      return NextResponse.json({redirect: '/'}, {headers: {'Cache-Control': 'no-store', 'Clear-Site-Data': '"storage"'}});
+      return NextResponse.json(
+        {redirect: '/'},
+        {headers: {'Cache-Control': 'no-store', 'Clear-Site-Data': '"storage"'}}
+      );
     }
     const password = z.string().min(12).max(128).safeParse(input.data.password);
     if (!password.success) return apiError('INVALID_INPUT', 400);

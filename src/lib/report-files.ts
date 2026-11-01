@@ -87,7 +87,11 @@ export async function reportXlsx(doc: ReportDocument) {
   for (const [index, table] of doc.tables.entries()) {
     const top = heading(doc, Math.max(3, table.columns.length));
     // The sheet is named after its table (Excel allows 31 characters and no : \ / ? * [ ]).
-    let name = (table.title || doc.title || `تقرير ${index + 1}`).replace(/[:\\/?*[\]]/g, ' ').trim().slice(0, 28) || 'تقرير';
+    let name =
+      (table.title || doc.title || `تقرير ${index + 1}`)
+        .replace(/[:\\/?*[\]]/g, ' ')
+        .trim()
+        .slice(0, 28) || 'تقرير';
     for (let n = 2; used.has(name); n++) name = `${name.slice(0, 26)} ${n}`;
     used.add(name);
     const sheet = wb.addWorksheet(name, {

@@ -64,7 +64,9 @@ describe('«أجب عن N فقط» and the total', () => {
   });
   it('the instruction says how many and the marks of each', () => {
     const doc = exam([25, 25, 25, 25, 25], 4);
-    expect(paperInstruction(doc, {...doc.style, digits: 'latn'})).toBe('ملاحظة: أجب عن أربعة أسئلة فقط، لكل سؤال 25 درجة');
+    expect(paperInstruction(doc, {...doc.style, digits: 'latn'})).toBe(
+      'ملاحظة: أجب عن أربعة أسئلة فقط، لكل سؤال 25 درجة'
+    );
     expect(chooseText(3, doc.style, 'parts')).toBe('(أجب عن ثلاثة فقط)');
     expect(chooseText(4, {...doc.style, language: 'en'}, 'parts')).toBe('(Choose four only)');
   });
@@ -104,11 +106,19 @@ describe('papers saved before these tools', () => {
   it('open with the new parts empty', () => {
     const doc = exam([10]);
     const old = JSON.parse(JSON.stringify(doc));
-    for (const q of old.questions) for (const k of ['section', 'choose', 'answer', 'table', 'figure', 'quote']) delete q[k];
+    for (const q of old.questions)
+      for (const k of ['section', 'choose', 'answer', 'table', 'figure', 'quote']) delete q[k];
     for (const k of ['subject', 'choose', 'pageNumbers', 'fitOnePage']) delete old.style[k];
     delete old.header.teacher;
     const parsed = examDocumentSchema.parse(old);
-    expect(parsed.questions[0]).toMatchObject({section: '', choose: 0, answer: 'lines', table: null, figure: null, quote: null});
+    expect(parsed.questions[0]).toMatchObject({
+      section: '',
+      choose: 0,
+      answer: 'lines',
+      table: null,
+      figure: null,
+      quote: null,
+    });
     expect(parsed.style).toMatchObject({subject: 'auto', choose: 0, pageNumbers: true, fitOnePage: false});
     expect(parsed.header.teacher).toBe('');
   });

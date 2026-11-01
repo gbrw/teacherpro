@@ -487,3 +487,21 @@ export const blankParts = (text: string) => text.split(/(?:\.{3,}|…+|_{3,})/);
 export const blankMarks = /(?:\.{3,}|…+|_{3,})/g;
 
 export const examNumber = numberIn;
+
+// A question from the bank (online-quiz shape) as a question of the paper. Answers stay out of the paper.
+export function bankToNode(q: {
+  type: 'mcq' | 'tf' | 'short' | 'essay';
+  text: string;
+  points: number;
+  choices?: {text: string}[];
+}): ExamQuestion {
+  const kind: QuestionKind = q.type === 'mcq' ? 'mcq' : q.type === 'tf' ? 'truefalse' : 'text';
+  const node = emptyQuestion(kind);
+  return {
+    ...node,
+    text: q.text,
+    marks: q.points,
+    options: q.type === 'mcq' ? (q.choices ?? []).map(c => c.text).slice(0, 8) : node.options,
+    lines: q.type === 'essay' ? 5 : q.type === 'short' ? 1 : 0,
+  };
+}

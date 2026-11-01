@@ -17,7 +17,11 @@ describe('following up students', () => {
         status: 'absent',
       });
     for (let i = 0; i < absenceLimit; i++)
-      s.attendance.sessions.push({...session, id: s.attendance.records.at(-1 - i)!.sessionId, date: `2026-10-0${i + 1}`});
+      s.attendance.sessions.push({
+        ...session,
+        id: s.attendance.records.at(-1 - i)!.sessionId,
+        date: `2026-10-0${i + 1}`,
+      });
     const summary = studentSummary(s, e.id)!;
     expect(summary.absences).toBeGreaterThanOrEqual(absenceLimit);
     expect(summary.reasons).toContain('absences');
@@ -28,7 +32,9 @@ describe('following up students', () => {
     expect(message).toContain('مدرسة المستقبل');
   });
   it('turns Iraqi phone numbers into WhatsApp links', () => {
-    expect(whatsappTo('0770 123 4567', 'مرحبا')).toBe('https://wa.me/9647701234567?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7');
+    expect(whatsappTo('0770 123 4567', 'مرحبا')).toBe(
+      'https://wa.me/9647701234567?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7'
+    );
     expect(whatsappTo('+964 770 123 4567', 'x')).toBe('https://wa.me/9647701234567?text=x');
     expect(whatsappTo('', 'x')).toBeNull();
   });

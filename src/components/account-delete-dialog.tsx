@@ -34,7 +34,11 @@ export function AccountDeleteDialog({
       const r = await fetch('/api/auth', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({action: 'delete-account', confirm: phrase.trim(), currentPassword: password || undefined}),
+        body: JSON.stringify({
+          action: 'delete-account',
+          confirm: phrase.trim(),
+          currentPassword: password || undefined,
+        }),
       });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.error?.code ?? '');
@@ -56,7 +60,10 @@ export function AccountDeleteDialog({
       }}
     >
       <form className="space-y-4 p-6" onSubmit={submit}>
-        <h2 id="account-delete-title" className="flex items-center gap-2 text-lg font-bold text-red-700 dark:text-red-300">
+        <h2
+          id="account-delete-title"
+          className="flex items-center gap-2 text-lg font-bold text-red-700 dark:text-red-300"
+        >
           <Trash2 className="size-5" />
           {t.title}
         </h2>

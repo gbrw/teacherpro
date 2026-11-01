@@ -27,7 +27,12 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 // The browser's install offer (Android Chrome, Windows Chrome/Edge), when it has made one.
-export const useInstallOffer = () => useSyncExternalStore(subscribe, () => offer, () => null);
+export const useInstallOffer = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => offer,
+    () => null
+  );
 export async function installNow() {
   if (!offer) return false;
   await offer.prompt();

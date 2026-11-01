@@ -30,7 +30,10 @@ test('browse, vote once, and a new proposal stays private until approved', async
   await expect(page.getByRole('tab', {name: 'اقتراحاتي'})).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('تصدير الدرجات بتنسيق آخر')).toBeVisible();
   await expect(page.getByText('بانتظار المراجعة').first()).toBeVisible();
-  await page.getByRole('tab', {name: /الاقتراحات/}).first().click();
+  await page
+    .getByRole('tab', {name: /الاقتراحات/})
+    .first()
+    .click();
   await expect(page.getByText('تصدير الدرجات بتنسيق آخر')).toHaveCount(0);
 });
 
@@ -83,7 +86,9 @@ test('no horizontal scrolling at phone width', async ({page}, info) => {
   for (const tab of ['ideas', 'new', 'report', 'tickets']) {
     await page.goto(`/demo/help?tab=${tab}`);
     await page.locator('#help-panel').waitFor();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
     expect(overflow, tab).toBeLessThanOrEqual(1);
   }
 });

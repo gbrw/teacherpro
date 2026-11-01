@@ -9,6 +9,7 @@ import {
   ClipboardList,
   CalendarCheck,
   CalendarDays,
+  BookOpen,
   FileText,
   BarChart3,
   FilePenLine,
@@ -40,6 +41,7 @@ type Tab =
   | 'grades'
   | 'attendance'
   | 'timetable'
+  | 'planBook'
   | 'reports'
   | 'stats'
   | 'exams'
@@ -61,6 +63,7 @@ const groups: {title: string; items: Item[]}[] = [
       {tab: 'grades', label: ar.grades, icon: ClipboardList},
       {tab: 'attendance', label: ar.attendance, icon: CalendarCheck},
       {tab: 'timetable', label: ar.timetable.nav, icon: CalendarDays},
+      {tab: 'planBook', label: ar.planBook.nav, icon: BookOpen},
       {tab: 'reports', label: ar.reports, icon: FileText},
       {tab: 'stats', label: ar.statsPage.title, icon: BarChart3},
       {tab: 'exams', label: ar.exams, icon: FilePenLine},
@@ -93,6 +96,7 @@ const paths: Record<Tab, string> = {
   grades: '/grades',
   attendance: '/attendance',
   timetable: '/timetable',
+  planBook: '/plan-book',
   reports: '/reports',
   stats: '/stats',
   exams: '/exams',

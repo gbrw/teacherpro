@@ -71,9 +71,12 @@ const tailwindPath = require.resolve('@tailwindcss/postcss');
 const postcss = (await import(pathToFileURL(createRequire(tailwindPath).resolve('postcss')).href)).default;
 const tailwind = (await import(pathToFileURL(tailwindPath).href)).default;
 const globals = resolve('src/app/globals.css');
-const compiled = await postcss([tailwind({base: process.cwd(), optimize: true})]).process(await readFile(globals, 'utf8'), {
-  from: globals,
-});
+const compiled = await postcss([tailwind({base: process.cwd(), optimize: true})]).process(
+  await readFile(globals, 'utf8'),
+  {
+    from: globals,
+  }
+);
 const css = fontCss + compiled.css,
   cssHash = createHash('sha256').update(css).digest('hex').slice(0, 12),
   cssPath = `/offline-assets/style-${cssHash}.css`;

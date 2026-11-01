@@ -2,7 +2,14 @@
 import {ClassOptions} from './class-options';
 import {convertDigits, useDigits} from './digits-provider';
 import {requireReportFeatures, type Entitlements} from '@/domain/billing';
-import {useEffect, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode} from 'react';
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import {Download, FileDown, Printer} from 'lucide-react';
 import {
   buildReport,
@@ -627,9 +634,13 @@ function ReportsWorkspace({
         const element = window.document.getElementById('report-print');
         if (!element) throw new Error('PDF_RENDER');
         const {reportToPdf} = await import('@/lib/report-pdf');
-        const file = new File([await reportToPdf(element, document.orientation, {pageFooter: pageFooterText()})], 'masar-report.pdf', {
-          type: 'application/pdf',
-        });
+        const file = new File(
+          [await reportToPdf(element, document.orientation, {pageFooter: pageFooterText()})],
+          'masar-report.pdf',
+          {
+            type: 'application/pdf',
+          }
+        );
         if (tapStillActive()) await deliverPdf(file);
         else setPdfFile(file);
       }
@@ -1123,7 +1134,12 @@ async function footerForPrint(orientation: 'portrait' | 'landscape') {
   const previous = el.style.width;
   el.classList.add('print-measure');
   el.style.width = `${width}mm`;
-  fitFooterToPage(el, (height - 12) * mm, 'tr, .report-table, p, dl, .report-metadata, .report-signatures', '.report-end');
+  fitFooterToPage(
+    el,
+    (height - 12) * mm,
+    'tr, .report-table, p, dl, .report-metadata, .report-signatures',
+    '.report-end'
+  );
   el.style.width = previous;
   el.classList.remove('print-measure');
   window.addEventListener('afterprint', () => el.querySelectorAll('.footer-spacer').forEach(e => e.remove()), {

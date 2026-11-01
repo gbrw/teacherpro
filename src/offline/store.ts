@@ -269,7 +269,14 @@ export function conflicts(pending: Pending[], remote: ReportSnapshot) {
         };
       });
     if (cmd.action === 'session.create')
-      return [{operationId: q.operationId, label: `${scope || cmd.date} · ${ar.attendanceSheet.newDay}`, mine: cmd.date, server: null}];
+      return [
+        {
+          operationId: q.operationId,
+          label: `${scope || cmd.date} · ${ar.attendanceSheet.newDay}`,
+          mine: cmd.date,
+          server: null,
+        },
+      ];
     return cmd.records.map(r => {
       const row = remote.attendance.records.find(
         c => c.sessionId === cmd.sessionId && c.enrollmentId === r.enrollmentId

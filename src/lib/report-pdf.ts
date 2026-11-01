@@ -20,8 +20,7 @@ function slicesOf(height: number, contentHeight: number, cuts: number[], forced:
   for (let start = 0; start < height; ) {
     const limit = start + contentHeight;
     const hard = forced.find(y => y > start + 1 && y <= limit);
-    const end =
-      hard ?? (limit >= height ? height : (cuts.filter(y => y > start + 40 && y <= limit).at(-1) ?? limit));
+    const end = hard ?? (limit >= height ? height : (cuts.filter(y => y > start + 40 && y <= limit).at(-1) ?? limit));
     slices.push([start, end]);
     start = end;
   }
@@ -43,7 +42,12 @@ export function fitFooterToPage(root: HTMLElement, contentHeight: number, cuts: 
     .filter(y => y > 0 && y <= footStart)
     .sort((a, b) => a - b);
   // Where the last page starts, using the same rule as the page slicing below (forced breaks included).
-  const pages = slicesOf(footStart, contentHeight, breaks, forcedBreaks(root, top).filter(y => y <= footStart));
+  const pages = slicesOf(
+    footStart,
+    contentHeight,
+    breaks,
+    forcedBreaks(root, top).filter(y => y <= footStart)
+  );
   const start = pages.length ? pages.at(-1)![0] : 0;
   const room = contentHeight - (footStart - start);
   const spacer = (height: number) => {

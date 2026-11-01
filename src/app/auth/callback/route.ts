@@ -18,7 +18,11 @@ export async function GET(request: Request) {
       if (!error)
         return NextResponse.redirect(
           new URL(
-            type === 'recovery' ? '/reset-password' : type === 'email_change' ? '/settings?email=changed' : '/dashboard',
+            type === 'recovery'
+              ? '/reset-password'
+              : type === 'email_change'
+                ? '/settings?email=changed'
+                : '/dashboard',
             config().APP_URL
           )
         );

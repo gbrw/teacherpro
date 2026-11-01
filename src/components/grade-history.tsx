@@ -63,7 +63,7 @@ export function GradeHistory({
         )}
         {rows && !rows.length && <p className="text-muted-foreground">{demo ? t.demo : t.empty}</p>}
         {rows && rows.length > 0 && (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t.title}>
             <table className="w-full min-w-[520px] border-collapse">
               <thead>
                 <tr className="text-xs text-muted-foreground">

@@ -19,7 +19,7 @@ const demoLimits: PlatformLimits = Object.fromEntries(
     k,
     {
       value: {
-        max_active_sections: 6,
+        max_active_sections: 10,
         ai_text_monthly: 100,
         ai_vision_monthly: 20,
         ai_cost_text_iqd: 0,

@@ -7,8 +7,10 @@ import {billingPeriods} from './subscription-policy';
 export const tierKeys = ['grades', 'exams', 'pro'] as const;
 export type TierKey = (typeof tierKeys)[number];
 export type Period = (typeof billingPeriods)[number];
-// At most this many active sections on every plan (platform_limits.max_active_sections).
-export const sectionLimit = 6;
+// Active sections allowed on each plan (its «max_classes» limit); the plans stack, so each allows more than the one
+// below. sectionLimit is FREE's value, also the platform fallback (platform_limits.max_active_sections).
+export const sectionLimits = {free: 10, grades: 15, exams: 20, pro: 30} as const;
+export const sectionLimit = sectionLimits.free;
 
 export type Tier = {
   key: TierKey;
@@ -29,7 +31,7 @@ const base = {
   backup_export: true,
   academic_rollover: true,
 };
-const limits = {max_students: 1000, max_classes: sectionLimit, max_academic_years: 50};
+const limits = (sections: number) => ({max_students: 1000, max_classes: sections, max_academic_years: 50});
 // What FREE always includes; shown as the first card.
 export const freeFeatures: Record<FeatureKey, boolean> = base;
 export const tiers: Tier[] = [
@@ -40,16 +42,16 @@ export const tiers: Tier[] = [
     highlight: false,
     prices: {1: 5000, 12: 45000},
     features: {...base, grades: true, advanced_reports: true, advanced_analytics: true},
-    limits,
+    limits: limits(sectionLimits.grades),
   },
   {
     key: 'exams',
     name: 'الامتحانات',
-    audience: 'منشئ الأسئلة والامتحانات',
+    audience: 'كل ما في الدرجات، مع الامتحانات والاختبارات',
     highlight: false,
     prices: {1: 7000, 12: 60000},
-    features: {...base, exam_designer: true},
-    limits,
+    features: {...base, grades: true, advanced_reports: true, advanced_analytics: true, exam_designer: true},
+    limits: limits(sectionLimits.exams),
   },
   {
     key: 'pro',
@@ -58,7 +60,7 @@ export const tiers: Tier[] = [
     highlight: true,
     prices: {1: 12000, 12: 100000},
     features: Object.fromEntries(featureKeys.map(k => [k, true])) as Record<FeatureKey, boolean>,
-    limits,
+    limits: limits(sectionLimits.pro),
   },
 ];
 

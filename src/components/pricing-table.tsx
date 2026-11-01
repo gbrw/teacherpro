@@ -145,7 +145,8 @@ export function PricingTable({
                 )}
               </div>
               <p className="mb-5 border-y border-border py-4 text-sm">
-                كل ما في المجانية، وحتى <b>{number(sectionLimit)}</b> شعب نشطة
+                {t.key === 'grades' ? 'كل ما في المجانية' : t.key === 'exams' ? 'كل ما في الدرجات' : 'كل ما في الامتحانات'}،
+                وحتى <b>{number(t.limits.max_classes)}</b> شعبة نشطة
               </p>
               <ul className="mb-7 flex-1 space-y-3 text-sm">
                 {tierFeatureOrder.map(k => (

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 // 2026-11 plans: a new account gets a 30-day trial of grades and exams without AI; when any period ends the school moves
 // to the permanent FREE plan (students, sections and attendance keep working, grades become read-only, no data is lost);
-// AI is PRO only; at most six active sections; upgrading from FREE starts the paid period today.
+// AI is PRO only; active sections follow the plan (FREE 10 … PRO 30, trial 20); upgrading from FREE starts the paid period today.
 export async function plansSuite(db) {
   const original = (await db.query('SELECT session_user n')).rows[0].n;
   let count = 0;
@@ -66,12 +66,20 @@ export async function plansSuite(db) {
   };
   await db.exec('BEGIN');
   try {
-    await db.query('SELECT private.configure_trial(30,1000,6,50)');
+    await db.query('SELECT private.configure_trial(30,1000,20,50)');
     await as(teacher);
-    // Seven sections cannot be created at sign-up.
+    // Twenty-one sections cannot be created at sign-up (the trial allows twenty).
     await reject(
       'SELECT private.onboard($1::jsonb)',
-      [JSON.stringify(input(['A', 'B', 'C', 'D', 'E', 'F', 'G']))],
+      [
+        JSON.stringify({
+          ...input(),
+          classes: [
+            {name: 'First', sections: Array.from({length: 11}, (_, i) => `S${i + 1}`)},
+            {name: 'Second', sections: Array.from({length: 10}, (_, i) => `T${i + 1}`)},
+          ],
+        }),
+      ],
       /SECTION_LIMIT/
     );
     wid = (await db.query('SELECT private.onboard($1::jsonb) id', [JSON.stringify(input(['A', 'B']))])).rows[0].id;
@@ -86,33 +94,33 @@ export async function plansSuite(db) {
     assert.equal(e.features.ai, false);
     assert.equal(e.plan.planCode, 'trial');
     await reject("SELECT private.ai_take($1,'summary',NULL)", [wid], /AI_NOT_IN_PLAN/);
-    pass('a new account gets a 30-day trial of grades and exams without AI, and cannot start with seven sections');
+    pass('a new account gets a 30-day trial of grades and exams without AI, and cannot start with more sections than the trial allows');
 
-    // Six active sections at most; archived ones do not count.
+    // Twenty active sections at most in the trial; archived ones do not count.
     let ac = await academic();
     const cls = ac.classes[0];
-    for (const name of ['C', 'D', 'E', 'F'])
+    for (const name of Array.from({length: 18}, (_, i) => `S${i + 3}`))
       await call('academic_mutate', await command('section.create', {classId: cls.id, name}));
     await reject(
       'SELECT private.academic_mutate($1::jsonb)',
-      [JSON.stringify(await command('section.create', {classId: cls.id, name: 'G'}))],
+      [JSON.stringify(await command('section.create', {classId: cls.id, name: 'S21'}))],
       /SECTION_LIMIT/
     );
     ac = await academic();
-    const last = ac.sections.find(x => x.name === 'F');
+    const last = ac.sections.find(x => x.name === 'S20');
     await call('academic_mutate', await command('section.archive', {targetId: last.id, baseVersion: last.version}));
-    await call('academic_mutate', await command('section.create', {classId: cls.id, name: 'G'}));
+    await call('academic_mutate', await command('section.create', {classId: cls.id, name: 'S21'}));
     ac = await academic();
-    const archived = ac.sections.find(x => x.name === 'F');
+    const archived = ac.sections.find(x => x.name === 'S20');
     await reject(
       'SELECT private.academic_mutate($1::jsonb)',
       [JSON.stringify(await command('section.restore', {targetId: archived.id, baseVersion: archived.version}))],
       /SECTION_LIMIT/
     );
     e = await entitlements();
-    assert.equal(e.plan.activeSections, 6);
-    assert.equal(e.plan.sectionLimit, 6);
-    pass('six active sections at most; archiving frees a place and restoring past the limit is refused');
+    assert.equal(e.plan.activeSections, 20);
+    assert.equal(e.plan.sectionLimit, 20);
+    pass('the trial allows twenty active sections; archiving frees a place and restoring past the limit is refused');
 
     // Grades work in the trial.
     const placement = {yearId: ac.years[0].id, classId: cls.id, sectionId: ac.sections[0].id};
@@ -161,6 +169,7 @@ export async function plansSuite(db) {
     assert.equal(e.features.grades, false);
     assert.equal(e.features.export_pdf, true);
     assert.equal(e.features.ai, false);
+    assert.equal(e.plan.sectionLimit, 10);
     pass("an ended trial becomes FREE on the next request, only for that teacher's school");
 
     // FREE: students, sections and attendance keep working; grades stay readable but cannot change.
@@ -212,14 +221,16 @@ export async function plansSuite(db) {
       await gradeCmd('column.create', {bookId: (await books()).books[0].id, name: 'New', kind: 'custom', maxScore: 20})
     );
     await reject("SELECT private.ai_take($1,'summary',NULL)", [wid], /AI_NOT_IN_PLAN/);
-    pass('upgrading from FREE starts twelve months from today; GRADES unlocks grades but not AI');
+    await as(teacher);
+    assert.equal((await entitlements()).plan.sectionLimit, 15);
+    pass('upgrading from FREE starts twelve months from today; GRADES unlocks grades (15 sections) but not AI');
 
     // Year rollover is never blocked by the section limit.
     await su();
     const rollerSections = Number(
       (await db.query('SELECT count(*) n FROM sections WHERE workspace_id=$1 AND archived_at IS NULL', [wid])).rows[0].n
     );
-    assert.equal(rollerSections, 6);
+    assert.equal(rollerSections, 20);
     await db.exec('SET LOCAL ROLE teacherpro_rollover');
     // The rollover role can add a section above the limit (as it does when it copies a year).
     const yid = ac.years[0].id;

@@ -22,24 +22,29 @@ it('unconfigured local preview presents GRADES, EXAMS and PRO with the proposed 
   ]);
   expect(m.transaction).not.toHaveBeenCalled();
 });
-it('PRO includes everything in GRADES and EXAMS; only PRO has AI; yearly saves money', () => {
+it('the plans stack: each includes everything below it and allows more sections; only PRO has AI', () => {
   const [grades, exams, pro] = tiers;
-  for (const low of [grades, exams]) {
+  for (const [low, high] of [
+    [grades, exams],
+    [exams, pro],
+  ]) {
     for (const k of Object.keys(low.features) as (keyof typeof low.features)[])
-      if (low.features[k]) expect(pro.features[k]).toBe(true);
+      if (low.features[k]) expect(high.features[k]).toBe(true);
+    expect(high.limits.max_classes).toBeGreaterThan(low.limits.max_classes);
+    expect(high.prices[1]).toBeGreaterThan(low.prices[1]);
     expect(low.features.ai).toBe(false);
-    expect(pro.prices[1]).toBeGreaterThan(low.prices[1]);
   }
+  expect(grades.limits.max_classes).toBeGreaterThan(sectionLimit);
+  expect(sectionLimit).toBe(10);
   expect(pro.features.ai).toBe(true);
   expect(grades.features.grades).toBe(true);
   expect(grades.features.exam_designer).toBe(false);
   expect(exams.features.exam_designer).toBe(true);
-  expect(exams.features.grades).toBe(false);
+  expect(exams.features.grades).toBe(true);
   expect(savingAmount(grades.prices, 12)).toBe(15000);
   expect(savingPercent(grades.prices, 12)).toBe(25);
   expect(savingAmount(exams.prices, 12)).toBe(24000);
   expect(savingAmount(pro.prices, 12)).toBe(44000);
-  expect(tiers.every(t => t.limits.max_classes === sectionLimit)).toBe(true);
   expect(parsePlanCode(planCode('exams', 12))).toEqual({tier: 'exams', months: 12});
   expect(parsePlanCode('basic_1m')).toBeNull();
   expect(parsePlanCode('pro_6m')).toBeNull();

@@ -199,7 +199,7 @@ export function BillingManager({
         )}
         {free && (
           <p className="mt-4 text-sm leading-7 text-muted-foreground">
-            الدرجات والامتحانات السابقة محفوظة ويمكنك عرضها وطباعتها؛ التعديل عليها يحتاج باقة الدرجات أو الامتحانات.
+            الدرجات والامتحانات السابقة محفوظة ويمكنك عرضها وطباعتها؛ التعديل عليها يحتاج باقة الدرجات أو أعلى.
           </p>
         )}
         <div className="mt-5 max-w-xs rounded-xl bg-muted p-4">

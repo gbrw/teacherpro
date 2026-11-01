@@ -52,7 +52,7 @@ export async function platformSuite(db) {
 
     await as(operator);
     const limits = await one('SELECT private.platform_limits_list() r');
-    assert.equal(limits.max_active_sections.value, 6);
+    assert.equal(limits.max_active_sections.value, 10);
     assert.equal(limits.ai_cost_text_iqd.value, 0);
     for (const who of [support, teacher]) {
       await as(who);
@@ -95,7 +95,7 @@ export async function platformSuite(db) {
       await db.query("SELECT metadata FROM platform_audit_logs WHERE action='limit.update' ORDER BY created_at")
     ).rows;
     assert.equal(logs.length, 2);
-    assert.deepEqual(logs[0].metadata, {key: 'max_active_sections', before: 6, after: 8});
+    assert.deepEqual(logs[0].metadata, {key: 'max_active_sections', before: 10, after: 8});
     assert.equal(
       Number((await db.query("SELECT value FROM platform_limits WHERE key='max_active_sections'")).rows[0].value),
       8

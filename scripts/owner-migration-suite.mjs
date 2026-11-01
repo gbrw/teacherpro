@@ -34,6 +34,16 @@ export async function ownerMigrationSuite() {
     const roles = await db.query(
       "SELECT code,permissions p FROM platform_admin_roles WHERE code IN('operator','support')"
     );
+    // Plan values too (0054 then 0055): EXAMS includes grades and each plan has its own section limit.
+    const tiers = (
+      await db.query(
+        "SELECT p.code,p.max_sections m,(SELECT f.enabled FROM plan_features f WHERE f.plan_id=p.id AND f.feature_key='grades') g FROM subscription_plans p WHERE p.code IN('free','grades_1m','exams_1m','pro_12m')"
+      )
+    ).rows;
+    const tier = Object.fromEntries(tiers.map(r => [r.code, r]));
+    if (tier.free?.m !== 10 || tier.grades_1m?.m !== 15 || tier.exams_1m?.m !== 20 || tier.pro_12m?.m !== 30)
+      throw new Error('PLAN_SECTION_LIMITS_NOT_SET');
+    if (tier.exams_1m?.g !== true) throw new Error('EXAMS_WITHOUT_GRADES');
     await db.exec('REVOKE teacherpro_bootstrap FROM CURRENT_USER;COMMIT;');
     const perms = Object.fromEntries(roles.rows.map(r => [r.code, r.p]));
     if (!perms.operator?.includes('feedback.moderate') || !perms.operator?.includes('support.tickets'))
@@ -44,6 +54,6 @@ export async function ownerMigrationSuite() {
     await db.close();
   }
   console.log(
-    `${count} migrations applied by a non-superuser owner without lingering helper memberships; backup export enabled for every plan.`
+    `${count} migrations applied by a non-superuser owner without lingering helper memberships; backup export enabled for every plan; plans stack with their own section limits.`
   );
 }

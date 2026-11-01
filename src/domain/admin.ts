@@ -20,6 +20,8 @@ export const adminPermissions = [
   'flags.read',
   'flags.write',
   'support.read',
+  'feedback.moderate',
+  'support.tickets',
 ] as const;
 export type AdminPermission = (typeof adminPermissions)[number];
 export const adminTabs = [

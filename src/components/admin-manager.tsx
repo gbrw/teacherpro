@@ -22,8 +22,13 @@ import {
   History,
   ToggleRight,
   Info,
+  MessagesSquare,
   type LucideIcon,
 } from 'lucide-react';
+import {FeedbackAdmin} from './feedback-admin';
+import {feedbackAr} from '@/i18n/feedback-ar';
+import {liveFeedbackApi} from '@/lib/feedback-client';
+import {createFeedbackDemo} from '@/demo/feedback-demo';
 import {Brand} from './brand';
 import {ThemeToggle} from './theme-toggle';
 import {adminAr as a} from '@/i18n/admin-ar';
@@ -618,7 +623,20 @@ function display(row: AdminRow, key: string) {
   if (key === 'environment') return a.test;
   return String(value);
 }
-export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoData?: AdminDemoData}) {
+export function AdminManager({
+  initial,
+  demoData,
+  openFeedback = false,
+}: {
+  initial: AdminSnapshot;
+  demoData?: AdminDemoData;
+  openFeedback?: boolean;
+}) {
+  // «مركز الملاحظات والبلاغات» has its own data and paging, so it sits beside the snapshot tabs.
+  const canModerate = initial.identity.permissions.includes('feedback.moderate'),
+    canTickets = initial.identity.permissions.includes('support.tickets');
+  const [center, setCenter] = useState(openFeedback && (canModerate || canTickets));
+  const [feedbackApi] = useState(() => (demoData ? createFeedbackDemo() : liveFeedbackApi));
   const [state, setState] = useState(initial),
     [dataset, setDataset] = useState(demoData),
     [q, setQ] = useState(''),
@@ -821,20 +839,21 @@ export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoD
               return (
                 <li key={t} className="shrink-0">
                   <button
-                    aria-current={current ? 'page' : undefined}
+                    aria-current={current && !center ? 'page' : undefined}
                     disabled={busy}
                     onClick={() => {
+                      setCenter(false);
                       setQ('');
                       setNotice('');
                       void load(t, 1, '', '');
                     }}
-                    className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-right text-sm transition ${current ? 'bg-primary text-primary-foreground shadow-sm' : 'border border-border bg-card hover:bg-muted lg:border-transparent lg:bg-transparent'}`}
+                    className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-right text-sm transition ${current && !center ? 'bg-primary text-primary-foreground shadow-sm' : 'border border-border bg-card hover:bg-muted lg:border-transparent lg:bg-transparent'}`}
                   >
                     <Icon className="size-5 shrink-0" />
                     <span className="min-w-0">
                       <span className="block whitespace-nowrap font-bold">{a.tabs[t]}</span>
                       <span
-                        className={`hidden text-xs lg:block ${current ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}
+                        className={`hidden text-xs lg:block ${current && !center ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}
                       >
                         {a.tabDescriptions[t]}
                       </span>
@@ -843,246 +862,276 @@ export function AdminManager({initial, demoData}: {initial: AdminSnapshot; demoD
                 </li>
               );
             })}
+            {(canModerate || canTickets) && (
+              <li className="shrink-0">
+                <button
+                  aria-current={center ? 'page' : undefined}
+                  disabled={busy}
+                  onClick={() => setCenter(true)}
+                  className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-right text-sm transition ${center ? 'bg-primary text-primary-foreground shadow-sm' : 'border border-border bg-card hover:bg-muted lg:border-transparent lg:bg-transparent'}`}
+                >
+                  <MessagesSquare className="size-5 shrink-0" />
+                  <span className="min-w-0">
+                    <span className="block whitespace-nowrap font-bold">{feedbackAr.admin.title}</span>
+                    <span
+                      className={`hidden text-xs lg:block ${center ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}
+                    >
+                      {feedbackAr.admin.description}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            )}
           </ul>
         </nav>
-        <main className="min-w-0 space-y-5">
-          {dataset && <p className="rounded-xl bg-primary/8 p-4 text-sm leading-7">{a.demo}</p>}
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="text-2xl font-bold">{a.tabs[state.tab]}</h1>
-              {hint && <p className="mt-1 max-w-3xl text-sm leading-7 text-muted-foreground">{hint}</p>}
-            </div>
-            <button className="btn-secondary gap-2" disabled={busy} onClick={() => load()}>
-              <RefreshCw className="size-4" />
-              {a.refresh}
-            </button>
-          </div>
-          {error && !editor && (
-            <p
-              role="alert"
-              className="rounded-xl border border-red-500/30 bg-red-500/8 p-4 text-sm text-red-600 dark:text-red-300"
-            >
-              {error}
-            </p>
-          )}
-          {notice && (
-            <p
-              role="status"
-              className="rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-4 text-sm text-emerald-800 dark:text-emerald-200"
-            >
-              {notice}
-            </p>
-          )}
-          {state.tab === 'overview' && state.overview && (
-            <Overview
-              overview={state.overview}
-              busy={busy}
-              can={t => state.identity.permissions.includes(tabPermission[t])}
-              go={(t, query = '', status: AdminFilter = '') => {
-                setQ(query);
-                setNotice('');
-                void load(t, 1, query, status);
-              }}
-            />
-          )}
-          {state.tab === 'support' && state.support && (
-            <section className="panel space-y-4 p-5">
-              <p className="text-sm leading-7">{a.supportHint}</p>
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                <div className="rounded-xl bg-muted p-3">
-                  <dt className="text-xs text-muted-foreground">{a.role}</dt>
-                  <dd className="font-bold">{state.identity.roleName}</dd>
-                </div>
-                <div className="rounded-xl bg-muted p-3">
-                  <dt className="text-xs text-muted-foreground">{a.live}</dt>
-                  <dd className="font-bold">{a.disabled}</dd>
-                </div>
-                <div className="rounded-xl bg-muted p-3">
-                  <dt className="text-xs text-muted-foreground">{a.runtime}</dt>
-                  <dd>
-                    <bdi dir="ltr">{state.support.runtimeRole}</bdi>
-                  </dd>
-                </div>
-                <div className="rounded-xl bg-muted p-3">
-                  <dt className="text-xs text-muted-foreground">{a.tabs.support}</dt>
-                  <dd className="font-bold">{state.support.servicesConfigured ? a.configured : a.unconfigured}</dd>
-                </div>
-              </dl>
-              <h2 className="font-bold">{a.role}</h2>
-              <div className="grid gap-2 text-sm sm:grid-cols-2">
-                {state.identity.permissions.map(p => (
-                  <p key={p}>✓ {a.permissions[p]}</p>
-                ))}
+        {center ? (
+          <main className="min-w-0 space-y-5">
+            {dataset && <p className="rounded-xl bg-primary/8 p-4 text-sm leading-7">{a.demo}</p>}
+            <h1 className="text-2xl font-bold">{feedbackAr.admin.title}</h1>
+            <FeedbackAdmin api={feedbackApi} moderate={canModerate} tickets={canTickets} />
+          </main>
+        ) : (
+          <main className="min-w-0 space-y-5">
+            {dataset && <p className="rounded-xl bg-primary/8 p-4 text-sm leading-7">{a.demo}</p>}
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="text-2xl font-bold">{a.tabs[state.tab]}</h1>
+                {hint && <p className="mt-1 max-w-3xl text-sm leading-7 text-muted-foreground">{hint}</p>}
               </div>
-              <p className="text-xs leading-6 text-muted-foreground">{a.privacy}</p>
-            </section>
-          )}
-          {!['overview', 'support'].includes(state.tab) && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <form
-                  className="flex w-full flex-wrap gap-2 sm:w-auto"
-                  role="search"
-                  onSubmit={e => {
-                    e.preventDefault();
-                    void load(state.tab, 1, q);
-                  }}
-                >
-                  <input
-                    className={field + ' min-w-0 flex-1 sm:w-96 sm:flex-none'}
-                    type="search"
-                    aria-label={a.searchFor[state.tab] ?? a.search}
-                    placeholder={a.searchFor[state.tab] ?? a.search}
-                    maxLength={80}
-                    value={q}
-                    onChange={e => setQ(e.target.value)}
-                  />
-                  <button className="btn-primary gap-2" disabled={busy}>
-                    <Search className="size-4" />
-                    {a.applySearch}
-                  </button>
-                  {appliedQ && (
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      disabled={busy}
-                      onClick={() => {
-                        setQ('');
-                        void load(state.tab, 1, '');
-                      }}
-                    >
-                      {a.clearSearch}
+              <button className="btn-secondary gap-2" disabled={busy} onClick={() => load()}>
+                <RefreshCw className="size-4" />
+                {a.refresh}
+              </button>
+            </div>
+            {error && !editor && (
+              <p
+                role="alert"
+                className="rounded-xl border border-red-500/30 bg-red-500/8 p-4 text-sm text-red-600 dark:text-red-300"
+              >
+                {error}
+              </p>
+            )}
+            {notice && (
+              <p
+                role="status"
+                className="rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-4 text-sm text-emerald-800 dark:text-emerald-200"
+              >
+                {notice}
+              </p>
+            )}
+            {state.tab === 'overview' && state.overview && (
+              <Overview
+                overview={state.overview}
+                busy={busy}
+                can={t => state.identity.permissions.includes(tabPermission[t])}
+                go={(t, query = '', status: AdminFilter = '') => {
+                  setQ(query);
+                  setNotice('');
+                  void load(t, 1, query, status);
+                }}
+              />
+            )}
+            {state.tab === 'support' && state.support && (
+              <section className="panel space-y-4 p-5">
+                <p className="text-sm leading-7">{a.supportHint}</p>
+                <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                  <div className="rounded-xl bg-muted p-3">
+                    <dt className="text-xs text-muted-foreground">{a.role}</dt>
+                    <dd className="font-bold">{state.identity.roleName}</dd>
+                  </div>
+                  <div className="rounded-xl bg-muted p-3">
+                    <dt className="text-xs text-muted-foreground">{a.live}</dt>
+                    <dd className="font-bold">{a.disabled}</dd>
+                  </div>
+                  <div className="rounded-xl bg-muted p-3">
+                    <dt className="text-xs text-muted-foreground">{a.runtime}</dt>
+                    <dd>
+                      <bdi dir="ltr">{state.support.runtimeRole}</bdi>
+                    </dd>
+                  </div>
+                  <div className="rounded-xl bg-muted p-3">
+                    <dt className="text-xs text-muted-foreground">{a.tabs.support}</dt>
+                    <dd className="font-bold">{state.support.servicesConfigured ? a.configured : a.unconfigured}</dd>
+                  </div>
+                </dl>
+                <h2 className="font-bold">{a.role}</h2>
+                <div className="grid gap-2 text-sm sm:grid-cols-2">
+                  {state.identity.permissions.map(p => (
+                    <p key={p}>✓ {a.permissions[p]}</p>
+                  ))}
+                </div>
+                <p className="text-xs leading-6 text-muted-foreground">{a.privacy}</p>
+              </section>
+            )}
+            {!['overview', 'support'].includes(state.tab) && (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <form
+                    className="flex w-full flex-wrap gap-2 sm:w-auto"
+                    role="search"
+                    onSubmit={e => {
+                      e.preventDefault();
+                      void load(state.tab, 1, q);
+                    }}
+                  >
+                    <input
+                      className={field + ' min-w-0 flex-1 sm:w-96 sm:flex-none'}
+                      type="search"
+                      aria-label={a.searchFor[state.tab] ?? a.search}
+                      placeholder={a.searchFor[state.tab] ?? a.search}
+                      maxLength={80}
+                      value={q}
+                      onChange={e => setQ(e.target.value)}
+                    />
+                    <button className="btn-primary gap-2" disabled={busy}>
+                      <Search className="size-4" />
+                      {a.applySearch}
+                    </button>
+                    {appliedQ && (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        disabled={busy}
+                        onClick={() => {
+                          setQ('');
+                          void load(state.tab, 1, '');
+                        }}
+                      >
+                        {a.clearSearch}
+                      </button>
+                    )}
+                  </form>
+                  {state.tab === 'plans' && allowed('plans.write') && (
+                    <button className="btn-primary" disabled={busy} onClick={() => open('plan.create', null)}>
+                      {a.createPlan}
                     </button>
                   )}
-                </form>
-                {state.tab === 'plans' && allowed('plans.write') && (
-                  <button className="btn-primary" disabled={busy} onClick={() => open('plan.create', null)}>
-                    {a.createPlan}
-                  </button>
+                </div>
+                {state.tab === 'subscriptions' && (
+                  <div className="flex flex-wrap gap-2" role="group" aria-label={a.filterLabel}>
+                    {adminFilters.map(f => (
+                      <button
+                        key={f || 'all'}
+                        type="button"
+                        aria-pressed={filter === f}
+                        disabled={busy}
+                        className={`min-h-10 rounded-full border px-4 text-sm font-bold transition ${filter === f ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted'}`}
+                        onClick={() => load('subscriptions', 1, appliedQ, f)}
+                      >
+                        {a.filters[f]}
+                      </button>
+                    ))}
+                  </div>
                 )}
-              </div>
-              {state.tab === 'subscriptions' && (
-                <div className="flex flex-wrap gap-2" role="group" aria-label={a.filterLabel}>
-                  {adminFilters.map(f => (
-                    <button
-                      key={f || 'all'}
-                      type="button"
-                      aria-pressed={filter === f}
-                      disabled={busy}
-                      className={`min-h-10 rounded-full border px-4 text-sm font-bold transition ${filter === f ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted'}`}
-                      onClick={() => load('subscriptions', 1, appliedQ, f)}
-                    >
-                      {a.filters[f]}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {state.tab === 'payments' && <p className="text-sm leading-7 text-muted-foreground">{a.paymentsHint}</p>}
-              {state.tab === 'flags' && (
-                <p className="rounded-xl border border-amber-500/30 bg-amber-500/8 p-4 text-sm leading-7">
-                  {a.flagsHint}
-                </p>
-              )}
-              {busy ? (
-                <div className="panel space-y-3 p-5" role="status">
-                  <p>{a.loading}</p>
-                  {[1, 2, 3].map(n => (
-                    <div key={n} className="h-10 animate-pulse rounded-xl bg-muted" />
-                  ))}
-                </div>
-              ) : !state.rows.length ? (
-                <p className="panel p-6 text-sm">{a.empty}</p>
-              ) : (
-                <div className="panel max-w-full overflow-x-auto">
-                  <table className="admin-table w-full text-right text-sm" aria-label={a.tabs[state.tab]}>
-                    <thead className="bg-muted">
-                      <tr>
-                        {columns[state.tab]?.map(([k, label]) => (
-                          <th key={k} className="whitespace-nowrap px-4 py-3" scope="col">
-                            {label}
-                          </th>
-                        ))}
-                        {state.tab !== 'payments' && (
-                          <th className="px-4 py-3" scope="col">
-                            <span className="sr-only">{a.action}</span>
-                          </th>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {state.rows.map(row => (
-                        <tr key={row.id} className="border-t border-border">
+                {state.tab === 'payments' && (
+                  <p className="text-sm leading-7 text-muted-foreground">{a.paymentsHint}</p>
+                )}
+                {state.tab === 'flags' && (
+                  <p className="rounded-xl border border-amber-500/30 bg-amber-500/8 p-4 text-sm leading-7">
+                    {a.flagsHint}
+                  </p>
+                )}
+                {busy ? (
+                  <div className="panel space-y-3 p-5" role="status">
+                    <p>{a.loading}</p>
+                    {[1, 2, 3].map(n => (
+                      <div key={n} className="h-10 animate-pulse rounded-xl bg-muted" />
+                    ))}
+                  </div>
+                ) : !state.rows.length ? (
+                  <p className="panel p-6 text-sm">{a.empty}</p>
+                ) : (
+                  <div className="panel max-w-full overflow-x-auto">
+                    <table className="admin-table w-full text-right text-sm" aria-label={a.tabs[state.tab]}>
+                      <thead className="bg-muted">
+                        <tr>
                           {columns[state.tab]?.map(([k, label]) => (
-                            <td key={k} data-label={label} className="min-w-28 max-w-xs px-4 py-3 align-top">
-                              {cell(row, k)}
-                            </td>
+                            <th key={k} className="whitespace-nowrap px-4 py-3" scope="col">
+                              {label}
+                            </th>
                           ))}
                           {state.tab !== 'payments' && (
-                            <td className="admin-actions px-4 py-3 align-top">
-                              <div className="flex flex-wrap gap-2">
-                                {rowButtons(row).map(b => (
-                                  <button
-                                    key={b.label}
-                                    disabled={busy}
-                                    className={`${b.tone === 'primary' ? 'btn-primary' : 'btn-secondary'} whitespace-nowrap ${b.tone === 'danger' ? 'text-red-600 dark:text-red-300' : ''}`}
-                                    onClick={b.run}
-                                  >
-                                    {b.label}
-                                  </button>
-                                ))}
-                              </div>
-                            </td>
+                            <th className="px-4 py-3" scope="col">
+                              <span className="sr-only">{a.action}</span>
+                            </th>
                           )}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {state.total > 25 ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-                  <p>
-                    {a.total}: {number(state.total)} · {a.page}: {number(state.page)}
-                  </p>
-                  <div className="flex gap-2">
-                    <button
-                      className="btn-secondary"
-                      disabled={busy || state.page <= 1}
-                      onClick={() => load(state.tab, state.page - 1)}
-                    >
-                      {a.previous}
-                    </button>
-                    <button
-                      className="btn-secondary"
-                      disabled={busy || state.page * 25 >= state.total}
-                      onClick={() => load(state.tab, state.page + 1)}
-                    >
-                      {a.next}
-                    </button>
+                      </thead>
+                      <tbody>
+                        {state.rows.map(row => (
+                          <tr key={row.id} className="border-t border-border">
+                            {columns[state.tab]?.map(([k, label]) => (
+                              <td key={k} data-label={label} className="min-w-28 max-w-xs px-4 py-3 align-top">
+                                {cell(row, k)}
+                              </td>
+                            ))}
+                            {state.tab !== 'payments' && (
+                              <td className="admin-actions px-4 py-3 align-top">
+                                <div className="flex flex-wrap gap-2">
+                                  {rowButtons(row).map(b => (
+                                    <button
+                                      key={b.label}
+                                      disabled={busy}
+                                      className={`${b.tone === 'primary' ? 'btn-primary' : 'btn-secondary'} whitespace-nowrap ${b.tone === 'danger' ? 'text-red-600 dark:text-red-300' : ''}`}
+                                      onClick={b.run}
+                                    >
+                                      {b.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                </div>
-              ) : (
-                state.total > 0 && (
-                  <p className="text-sm text-muted-foreground">
-                    {a.total}: {number(state.total)}
-                  </p>
-                )
-              )}
-            </>
-          )}
-          {editor && (
-            <AdminEditor
-              key={editor.operationId}
-              editor={editor}
-              busy={busy}
-              serverError={error}
-              onClose={() => setEditor(null)}
-              onSubmit={save}
-            />
-          )}
-          {audit && <AuditDetails row={audit} onClose={() => setAudit(null)} />}
-          {details && <PlanDetails plan={details} onClose={() => setDetails(null)} />}
-        </main>
+                )}
+                {state.total > 25 ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <p>
+                      {a.total}: {number(state.total)} · {a.page}: {number(state.page)}
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        className="btn-secondary"
+                        disabled={busy || state.page <= 1}
+                        onClick={() => load(state.tab, state.page - 1)}
+                      >
+                        {a.previous}
+                      </button>
+                      <button
+                        className="btn-secondary"
+                        disabled={busy || state.page * 25 >= state.total}
+                        onClick={() => load(state.tab, state.page + 1)}
+                      >
+                        {a.next}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  state.total > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      {a.total}: {number(state.total)}
+                    </p>
+                  )
+                )}
+              </>
+            )}
+            {editor && (
+              <AdminEditor
+                key={editor.operationId}
+                editor={editor}
+                busy={busy}
+                serverError={error}
+                onClose={() => setEditor(null)}
+                onSubmit={save}
+              />
+            )}
+            {audit && <AuditDetails row={audit} onClose={() => setAudit(null)} />}
+            {details && <PlanDetails plan={details} onClose={() => setDetails(null)} />}
+          </main>
+        )}
       </div>
     </div>
   );

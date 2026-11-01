@@ -222,6 +222,8 @@ export const adminAr = {
     'flags.read': 'قراءة مفاتيح التشغيل',
     'flags.write': 'إدارة مفاتيح التشغيل',
     'support.read': 'قراءة معلومات الدعم',
+    'feedback.moderate': 'مراجعة الاقتراحات ونشرها',
+    'support.tickets': 'متابعة بلاغات المشاكل',
   } satisfies Record<AdminPermission, string>,
   flags: {
     allow_trial_onboarding: 'تسجيل مدارس جديدة',

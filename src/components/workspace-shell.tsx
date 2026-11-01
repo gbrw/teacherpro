@@ -20,7 +20,10 @@ import {
   X,
   LogOut,
   Loader2,
+  LifeBuoy,
+  Bug,
 } from 'lucide-react';
+import {feedbackAr} from '@/i18n/feedback-ar';
 import {Brand} from './brand';
 import {SupportButton, TelegramIcon, supportTelegram} from './support-button';
 import {ThemeToggle} from './theme-toggle';
@@ -41,7 +44,8 @@ type Tab =
   | 'academic'
   | 'promotion'
   | 'subscription'
-  | 'settings';
+  | 'settings'
+  | 'help';
 type Item = {tab: Tab; label: string; icon: typeof LayoutDashboard; short?: string};
 // Daily tasks first; setup and account items are grouped below so the menu reads in the order a teacher works.
 const groups: {title: string; items: Item[]}[] = [
@@ -70,6 +74,7 @@ const groups: {title: string; items: Item[]}[] = [
     items: [
       {tab: 'subscription', label: ar.subscription, icon: CreditCard},
       {tab: 'settings', label: ar.settings, icon: Settings},
+      {tab: 'help', label: feedbackAr.nav, icon: LifeBuoy},
     ],
   },
 ];
@@ -89,6 +94,7 @@ const paths: Record<Tab, string> = {
   promotion: '/promotion',
   subscription: '/subscription',
   settings: '/settings',
+  help: '/help',
 };
 function tabFor(pathname: string): Tab {
   const last = pathname.replace(/\/$/, '').split('/').at(-1) ?? '';
@@ -173,6 +179,29 @@ export function WorkspaceShell({
       clearInterval(timer);
     };
   }, [demo, workspaceId, router]);
+  // Unread replies and notices from «المساعدة وتطوير مسار», shown on its menu item.
+  const [helpBadge, setHelpBadge] = useState(0);
+  useEffect(() => {
+    if (demo) return;
+    let alive = true;
+    const load = () =>
+      void fetch('/api/feedback?view=counts', {cache: 'no-store'})
+        .then(r => (r.ok ? r.json() : null))
+        .then(c => alive && c && setHelpBadge((c.notifications ?? 0) + (c.tickets ?? 0)))
+        .catch(() => {});
+    load();
+    document.addEventListener('visibilitychange', load);
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', load);
+    };
+  }, [demo, pathname]);
+  // The report link carries the page the teacher is on (path only), so the report starts with it.
+  const reportHref = () => {
+    const q = new URLSearchParams({tab: 'report', from: pathname.replace(/^\/demo(?=\/)/, '').slice(0, 300)});
+    if (workspaceId) q.set('workspace', workspaceId);
+    return `${demo ? '/demo' : ''}/help?${q}`;
+  };
   const drawer = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -271,8 +300,21 @@ export function WorkspaceShell({
             : `flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold ${active ? 'bg-[var(--sidebar-active)] text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'}`
         }
       >
-        <item.icon className="size-5 shrink-0" />
-        {item.label}
+        <span className="relative">
+          <item.icon className="size-5 shrink-0" />
+          {item.tab === 'help' && helpBadge > 0 && compact && (
+            <span className="absolute -end-1.5 -top-1 size-2.5 rounded-full bg-red-500" aria-hidden />
+          )}
+        </span>
+        <span className="min-w-0 flex-1">{item.label}</span>
+        {item.tab === 'help' && helpBadge > 0 && !compact && (
+          <span
+            className="rounded-full bg-red-500 px-1.5 text-xs text-white"
+            aria-label={`${helpBadge} ${feedbackAr.newBadge}`}
+          >
+            {helpBadge}
+          </span>
+        )}
       </Link>
     );
   };
@@ -374,6 +416,14 @@ export function WorkspaceShell({
           >
             <TelegramIcon />
           </a>
+          <Link
+            href={reportHref()}
+            aria-label={feedbackAr.reportShort}
+            title={feedbackAr.reportShort}
+            className="icon-button text-muted-foreground hover:text-foreground"
+          >
+            <Bug className="size-4" />
+          </Link>
           <InstallGuide />
           <ThemeToggle />
         </div>

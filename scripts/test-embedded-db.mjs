@@ -21,6 +21,7 @@ import {filesSuite} from './files-suite.mjs';
 import {datedSuite} from './dated-suite.mjs';
 import {accountSuite} from './account-suite.mjs';
 import {referralSuite} from './referral-suite.mjs';
+import {feedbackSuite} from './feedback-suite.mjs';
 import {ownerMigrationSuite} from './owner-migration-suite.mjs';
 const db = new PGlite();
 try {
@@ -46,6 +47,7 @@ try {
   await datedSuite(db);
   await accountSuite(db);
   await referralSuite(db);
+  await feedbackSuite(db);
   await ownerMigrationSuite();
 } catch (error) {
   console.error(error.message);

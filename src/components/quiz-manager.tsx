@@ -2,6 +2,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {ArrowRight, Copy, Loader2, Plus, QrCode, Trash2} from 'lucide-react';
 import {ar} from '@/i18n/ar';
+import {appendText, DictateButton} from './dictate-button';
 import type {AcademicSnapshot} from '@/domain/academic';
 import {
   newId,
@@ -484,15 +485,19 @@ function QuestionEditor({
         </button>
       </div>
       <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
-        <label className="field">
-          <span>{t.questionText}</span>
+        <div className="field">
+          <span className="flex items-center justify-between gap-2">
+            <label htmlFor={`text-${q.id}`}>{t.questionText}</label>
+            <DictateButton label={t.questionText} onText={v => onChange({...q, text: appendText(q.text, v)})} />
+          </span>
           <textarea
+            id={`text-${q.id}`}
             className="control min-h-16 leading-7"
             maxLength={4000}
             value={q.text}
             onChange={e => onChange({...q, text: e.target.value})}
           />
-        </label>
+        </div>
         <label className="field">
           <span>{t.points}</span>
           <input
@@ -525,6 +530,15 @@ function QuestionEditor({
                 value={c.text}
                 onChange={e =>
                   onChange({...q, choices: q.choices.map(x => (x.id === c.id ? {...x, text: e.target.value} : x))})
+                }
+              />
+              <DictateButton
+                label={t.choice(k + 1)}
+                onText={v =>
+                  onChange({
+                    ...q,
+                    choices: q.choices.map(x => (x.id === c.id ? {...x, text: appendText(x.text, v)} : x)),
+                  })
                 }
               />
               {q.choices.length > 2 && (

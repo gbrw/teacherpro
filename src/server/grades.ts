@@ -51,3 +51,36 @@ export const saveDated = (actor: string, cmd: DatedSave) =>
     );
     return rows;
   });
+// The latest changes of one grade book (migration 0047): who changed which mark, when, from what to what.
+export type GradeChange = {
+  id: number;
+  at: string;
+  day: string | null;
+  before: number | null;
+  after: number | null;
+  enrollmentId: string;
+  student: string | null;
+  columnId: string;
+  column: string | null;
+  by: string | null;
+};
+export async function gradeHistory(actor: string, workspaceId: string, bookId: string, enrollmentId: string | null) {
+  try {
+    return await transaction(
+      actor,
+      async c =>
+        (
+          await c.query<{h: GradeChange[]}>('SELECT private.grade_history($1,$2,$3,NULL,200) h', [
+            workspaceId,
+            bookId,
+            enrollmentId,
+          ])
+        ).rows[0].h
+    );
+  } catch (e) {
+    const code = e instanceof Error ? e.message : '';
+    throw new AcademicError(
+      ['FORBIDDEN', 'NOT_FOUND', 'UNAUTHENTICATED'].includes(code) ? code : 'SERVICE_UNAVAILABLE'
+    );
+  }
+}

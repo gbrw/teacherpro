@@ -1,6 +1,7 @@
 'use client';
 import {useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {useSearchParams} from 'next/navigation';
+import {GradeHistory} from './grade-history';
 import {ClipboardList} from 'lucide-react';
 import {DatedSheet} from './dated-sheet';
 import type {DatedOfflineCommand, DatedScore} from '@/domain/dated';
@@ -508,6 +509,7 @@ export function GradeSheet({
           </select>
         </label>
       </div>
+      {book && <GradeHistory key={book.id} workspaceId={ws.id} bookId={book.id} demo={demo || !!saveLocal} />}
       {!book ? (
         <div className="panel space-y-3 p-6 text-sm">
           <p>{subjects.length ? t.noBook : t.noSubjects}</p>

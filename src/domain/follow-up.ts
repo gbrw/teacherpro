@@ -16,6 +16,7 @@ export type StudentSummary = {
   sectionName: string;
   absences: number;
   excused: number;
+  leave: number;
   lastAbsences: string[];
   subjects: SubjectSummary[];
   reasons: ('absences' | 'low')[];
@@ -64,6 +65,7 @@ export function studentSummary(s: ReportSnapshot, enrollmentId: string): Student
     sectionName: a.sections.find(x => x.id === e.sectionId)?.name ?? '',
     absences: absentDays.length,
     excused: own.filter(r => r.status === 'excused').length,
+    leave: own.filter(r => r.status === 'leave').length,
     lastAbsences: absentDays.slice(0, 5),
     subjects,
     reasons,
@@ -81,7 +83,9 @@ export function needsFollowUp(s: ReportSnapshot, yearId: string, classId: string
     )
     .map(e => studentSummary(s, e.id))
     .filter((x): x is StudentSummary => !!x && x.reasons.length > 0)
-    .sort((x, y) => y.reasons.length - x.reasons.length || y.absences - x.absences || x.name.localeCompare(y.name, 'ar'));
+    .sort(
+      (x, y) => y.reasons.length - x.reasons.length || y.absences - x.absences || x.name.localeCompare(y.name, 'ar')
+    );
 }
 const day = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number);
@@ -106,7 +110,10 @@ export function parentMessage(x: StudentSummary, school: string, teacher: string
 }
 // A WhatsApp link to the parent's number (Iraqi numbers written 07… become 9647…); null when there is no number.
 export function whatsappTo(phone: string, text: string) {
-  let digits = phone.replace(/[^\d+]/g, '').replace(/^\+/, '').replace(/^00/, '');
+  let digits = phone
+    .replace(/[^\d+]/g, '')
+    .replace(/^\+/, '')
+    .replace(/^00/, '');
   if (/^07\d{9}$/.test(digits)) digits = '964' + digits.slice(1);
   if (!/^\d{8,15}$/.test(digits)) return null;
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;

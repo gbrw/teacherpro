@@ -474,7 +474,8 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
       {label: 'حاضر', value: stats.present},
       {label: 'غائب', value: stats.absent},
       {label: 'متأخر', value: stats.late},
-      {label: 'مجاز', value: stats.excused},
+      {label: 'غياب بعذر', value: stats.excused},
+      {label: 'إجازة', value: stats.leave},
       {label: 'غير مسجل', value: stats.unmarked},
       {label: 'نسبة الحضور', value: stats.rate, suffix: '%'}
     );
@@ -502,6 +503,7 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
       t.present + t.late + t.absent ? (t.absent / (t.present + t.late + t.absent)) * 100 : null;
     const over = (t: ReturnType<typeof attendanceStats>) => limit !== null && (absence(t) ?? 0) >= limit;
     const late = stats.late > 0;
+    const leave = stats.leave > 0;
     if (o.kind !== 'student')
       tables.push({
         title: `ملخص حضور الطلاب${period}`,
@@ -512,7 +514,8 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
           'حاضر',
           'غائب',
           ...(late ? ['متأخر'] : []),
-          'مجاز',
+          'غياب بعذر',
+          ...(leave ? ['إجازة'] : []),
           'نسبة الحضور %',
           ...(limit !== null ? [`تجاوز حد الغياب ${limit}%`] : []),
         ],
@@ -526,6 +529,7 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
             t.absent,
             ...(late ? [t.late] : []),
             t.excused,
+            ...(leave ? [t.leave] : []),
             t.rate,
             ...(limit !== null ? [over(t) ? 'نعم' : 'لا'] : []),
           ];
@@ -534,8 +538,24 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     else
       tables.push({
         title: 'ملخص الحضور',
-        columns: ['حاضر', 'غائب', ...(late ? ['متأخر'] : []), 'مجاز', 'نسبة الحضور %'],
-        rows: [[stats.present, stats.absent, ...(late ? [stats.late] : []), stats.excused, stats.rate]],
+        columns: [
+          'حاضر',
+          'غائب',
+          ...(late ? ['متأخر'] : []),
+          'غياب بعذر',
+          ...(leave ? ['إجازة'] : []),
+          'نسبة الحضور %',
+        ],
+        rows: [
+          [
+            stats.present,
+            stats.absent,
+            ...(late ? [stats.late] : []),
+            stats.excused,
+            ...(leave ? [stats.leave] : []),
+            stats.rate,
+          ],
+        ],
       });
     if (o.kind === 'student')
       tables.push({
@@ -548,9 +568,14 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
             return [
               dateText(session.date),
               session.subjectId ? (a.subjects.find(x => x.id === session.subjectId)?.name ?? '') : 'حضور عام',
-              {present: 'حاضر', absent: 'غائب', late: 'متأخر', excused: 'مجاز', unmarked: 'غير مسجل'}[
-                r.status ?? 'unmarked'
-              ],
+              {
+                present: 'حاضر',
+                absent: 'غائب',
+                late: 'متأخر',
+                excused: 'غياب بعذر',
+                leave: 'إجازة',
+                unmarked: 'غير مسجل',
+              }[r.status ?? 'unmarked'],
               r.notes,
             ];
           })
@@ -559,7 +584,15 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     if (o.kind === 'year')
       tables.push({
         title: 'الحضور بحسب الشهر',
-        columns: ['الشهر', 'حاضر', 'غائب', ...(late ? ['متأخر'] : []), 'مجاز', 'نسبة الحضور %'],
+        columns: [
+          'الشهر',
+          'حاضر',
+          'غائب',
+          ...(late ? ['متأخر'] : []),
+          'غياب بعذر',
+          ...(leave ? ['إجازة'] : []),
+          'نسبة الحضور %',
+        ],
         rows: [...new Set(sessions.map(r => r.date.slice(0, 7)))].sort().map(month => {
           const ids = new Set(sessions.filter(r => r.date.startsWith(month)).map(r => r.id));
           const t = attendanceStats(records.filter(r => ids.has(r.sessionId)));
@@ -568,11 +601,11 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
             year: 'numeric',
             timeZone: 'UTC',
           });
-          return [name, t.present, t.absent, ...(late ? [t.late] : []), t.excused, t.rate];
+          return [name, t.present, t.absent, ...(late ? [t.late] : []), t.excused, ...(leave ? [t.leave] : []), t.rate];
         }),
       });
     notes.push(
-      'الحضور يمثل فرص الجلسات، والمتأخر ضمن الحضور، والمجاز وغير المسجل خارج النسبة. الجلسات المؤرشفة مستبعدة، وتبقى سجلات المنسحبين والمؤرشفين ضمن التاريخ. اختيار مادة يستبعد جلسات الحضور العام. التقرير الشهري يعرض الحضور خلال الشهر فقط.'
+      'الحضور يمثل فرص الجلسات، والمتأخر ضمن الحضور، والغياب بعذر والإجازة وغير المسجل خارج النسبة. الجلسات المؤرشفة مستبعدة، وتبقى سجلات المنسحبين والمؤرشفين ضمن التاريخ. اختيار مادة يستبعد جلسات الحضور العام. التقرير الشهري يعرض الحضور خلال الشهر فقط.'
     );
   }
   if (tables.reduce((n, t) => n + t.rows.length, 0) > 10000) throw new AcademicError('REPORT_LIMIT');

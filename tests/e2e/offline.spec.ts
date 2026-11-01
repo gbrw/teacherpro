@@ -48,7 +48,7 @@ test('the offline page uses the same sheets as the platform', async ({page}) => 
   await termSheet(page);
   for (const h of ['السعي السنوي', 'الدرجة النهائية', 'النتيجة'])
     await expect(page.getByRole('table').locator('thead')).toContainText(h);
-  // Attendance: the weekly register with ✓ ✗ م.
+  // Attendance: the weekly register with ✓ ✗ ت ع ج.
   await page.getByRole('button', {name: 'الحضور', exact: true}).click();
   await expect(page.getByRole('table', {name: 'الحضور والغياب'})).toBeVisible();
   await expect(page.getByRole('tablist', {name: 'أسابيع الشهر'})).toBeVisible();

@@ -1,7 +1,8 @@
 import {z} from 'zod';
 import {AcademicError} from './academic';
 import type {StudentSnapshot} from './students';
-export const attendanceStates = ['present', 'absent', 'late', 'excused'] as const;
+// excused = «غياب بعذر», leave = «إجازة» (migration 0046); neither counts towards the attendance rate.
+export const attendanceStates = ['present', 'absent', 'late', 'excused', 'leave'] as const;
 export const attendanceDate = z.iso.date().refine(d => d >= '1900-01-01' && d <= '9999-12-31');
 const base = {operationId: z.uuid(), workspaceId: z.uuid(), workspaceVersion: z.int().positive()};
 const target = {targetId: z.uuid(), baseVersion: z.int().positive()};
@@ -93,7 +94,11 @@ export function requireAttendanceAction(s: AttendanceSnapshot, c: AttendanceComm
   if (!['active', 'trialing'].includes(ws.subscriptionStatus) || Date.parse(ws.subscriptionEndsAt) <= now)
     fail('SUBSCRIPTION_READ_ONLY');
   // Record saves are protected by per-record versions; only session changes require the current workspace version.
-  if (c.action !== 'attendance.save' && !(c.action === 'session.create' && c.sessionId) && ws.version !== c.workspaceVersion)
+  if (
+    c.action !== 'attendance.save' &&
+    !(c.action === 'session.create' && c.sessionId) &&
+    ws.version !== c.workspaceVersion
+  )
     fail('VERSION_CONFLICT');
   const session =
     c.action === 'session.create' ? c : s.sessions.find(r => r.id === ('targetId' in c ? c.targetId : c.sessionId));
@@ -144,9 +149,9 @@ export function requireAttendanceAction(s: AttendanceSnapshot, c: AttendanceComm
       }
   }
 }
-// Rate counts recorded opportunities: late is attended, excused is excluded; unmarked is never absent.
+// Rate counts recorded opportunities: late is attended, excused and leave are excluded; unmarked is never absent.
 export function attendanceStats(records: Pick<AttendanceRecord, 'status'>[]) {
-  const counts = {present: 0, absent: 0, late: 0, excused: 0, unmarked: 0};
+  const counts = {present: 0, absent: 0, late: 0, excused: 0, leave: 0, unmarked: 0};
   for (const r of records) counts[r.status ?? 'unmarked']++;
   const denominator = counts.present + counts.absent + counts.late;
   return {...counts, rate: denominator ? ((counts.present + counts.late) / denominator) * 100 : null};

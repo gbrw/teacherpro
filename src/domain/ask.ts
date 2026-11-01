@@ -53,7 +53,7 @@ export const askPageNames: Record<(typeof askPages)[number], string> = {
   settings: ar.settings,
 };
 
-const attendanceNames = {present: 'حاضر', absent: 'غائب', late: 'متأخر', excused: 'مجاز'} as const;
+const attendanceNames = {present: 'حاضر', absent: 'غائب', late: 'متأخر', excused: 'غياب بعذر', leave: 'إجازة'} as const;
 const resultNames: Record<OverallStatus, string> = {
   passed: 'ناجح',
   second_round: 'دور ثان',
@@ -88,7 +88,8 @@ export const datasets: Record<DatasetName, {label: string; about: string; fields
         {key: 'present', label: 'أيام الحضور', type: 'number'},
         {key: 'absences', label: 'أيام الغياب', type: 'number'},
         {key: 'late', label: 'أيام التأخر', type: 'number'},
-        {key: 'excused', label: 'أيام الإجازة', type: 'number'},
+        {key: 'excused', label: 'أيام الغياب بعذر', type: 'number'},
+        {key: 'leave', label: 'أيام الإجازة', type: 'number'},
         {key: 'absenceRate', label: 'نسبة الغياب %', type: 'number'},
         {key: 'lastAbsence', label: 'آخر غياب', type: 'date'},
         {key: 'average', label: 'المعدل العام', type: 'number'},
@@ -449,6 +450,7 @@ const studentRows = (s: ReportSnapshot, years: Set<string>, withOverall: boolean
       absences: absentDays.length,
       late: count('late'),
       excused: count('excused'),
+      leave: count('leave'),
       absenceRate: own.length ? round((absentDays.length / own.length) * 100, 1) : null,
       lastAbsence: absentDays.at(-1) ?? null,
       average: overall?.average ?? null,

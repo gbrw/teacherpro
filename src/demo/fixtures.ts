@@ -2,7 +2,7 @@ export type DemoStudent = {
   id: string;
   name: string;
   score: number | null;
-  attendance: 'present' | 'absent' | 'late' | 'excused';
+  attendance: 'present' | 'absent' | 'late' | 'excused' | 'leave';
 };
 export const demoStudents: DemoStudent[] = [
   {id: 'demo-1', name: 'محمد حسن', score: 87, attendance: 'present'},

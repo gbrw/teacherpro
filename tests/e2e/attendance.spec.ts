@@ -3,7 +3,7 @@ test.beforeEach(async ({page}) => {
   test.skip(process.env.ENABLE_LOCAL_DEMO === 'false', 'Local demo is opt-in.');
   await page.goto('/demo/attendance');
 });
-test('a weekly sheet from Sunday to Thursday: one tap cycles ✓, ✗, م and empty', async ({page}) => {
+test('a weekly sheet from Sunday to Thursday: one tap cycles ✓, ✗, ت, ع, ج and empty', async ({page}) => {
   await expect(page.getByRole('heading', {name: 'الحضور والغياب', level: 1})).toBeVisible();
   const table = page.getByRole('table', {name: 'الحضور والغياب'});
   const heads = table.locator('thead th');
@@ -22,10 +22,10 @@ test('a weekly sheet from Sunday to Thursday: one tap cycles ✓, ✗, م and em
   await expect(cell).toHaveText('✓');
   await cell.click();
   await expect(cell).toHaveText('✗');
-  await cell.click();
-  await expect(cell).toHaveText('م');
-  await cell.click();
-  await expect(cell).toHaveText('');
+  for (const m of ['ت', 'ع', 'ج', '']) {
+    await cell.click();
+    await expect(cell).toHaveText(m);
+  }
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
 });
 test('“all present” fills only the empty cells of a day', async ({page}) => {

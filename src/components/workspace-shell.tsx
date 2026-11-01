@@ -8,6 +8,7 @@ import {
   School,
   ClipboardList,
   CalendarCheck,
+  CalendarDays,
   FileText,
   BarChart3,
   FilePenLine,
@@ -37,6 +38,7 @@ type Tab =
   | 'students'
   | 'grades'
   | 'attendance'
+  | 'timetable'
   | 'reports'
   | 'stats'
   | 'exams'
@@ -56,6 +58,7 @@ const groups: {title: string; items: Item[]}[] = [
       {tab: 'students', label: ar.students, icon: Users},
       {tab: 'grades', label: ar.grades, icon: ClipboardList},
       {tab: 'attendance', label: ar.attendance, icon: CalendarCheck},
+      {tab: 'timetable', label: ar.timetable.nav, icon: CalendarDays},
       {tab: 'reports', label: ar.reports, icon: FileText},
       {tab: 'stats', label: ar.statsPage.title, icon: BarChart3},
       {tab: 'exams', label: ar.exams, icon: FilePenLine},
@@ -86,6 +89,7 @@ const paths: Record<Tab, string> = {
   students: '/students',
   grades: '/grades',
   attendance: '/attendance',
+  timetable: '/timetable',
   reports: '/reports',
   stats: '/stats',
   exams: '/exams',

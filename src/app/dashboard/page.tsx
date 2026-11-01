@@ -1,6 +1,9 @@
 import {redirect, notFound} from 'next/navigation';
 import {WorkspaceShell} from '@/components/workspace-shell';
 import {DashboardView} from '@/components/dashboard-view';
+import {TodayLessons} from '@/components/today-lessons';
+import {calendarOrDefault} from '@/server/calendar';
+import {getAcademic} from '@/server/academic';
 import {requireActor} from '@/server/auth';
 import {readiness} from '@/server/config';
 import {listWorkspaces} from '@/server/workspaces';
@@ -19,8 +22,19 @@ export default async function Dashboard({searchParams}: {searchParams: Promise<{
   const requested = (await searchParams).workspace;
   const ws = requested ? spaces.find(w => w.id === requested) : spaces[0];
   if (!ws) notFound();
+  const [calendar, academic] = await Promise.all([
+    calendarOrDefault(user.id, ws.id),
+    getAcademic(user.id, ws.id).catch(() => null),
+  ]);
   return (
     <WorkspaceShell name={ws.name} school={ws.school_name} workspaceId={ws.id}>
+      <TodayLessons
+        calendar={calendar}
+        academic={academic}
+        href={`/timetable?workspace=${ws.id}`}
+        // eslint-disable-next-line react-hooks/purity -- server render: the request time decides which day is today.
+        now={Date.now()}
+      />
       <DashboardView
         // eslint-disable-next-line react-hooks/purity -- server render: the request time decides the subscription notice.
         now={Date.now()}

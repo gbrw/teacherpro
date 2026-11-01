@@ -13,28 +13,32 @@ import {
   type AttendanceSnapshot,
   type AttendanceStatus,
 } from '@/domain/attendance';
+import {defaultWeekdays, holidayOn, type Holiday} from '@/domain/calendar';
 
 const t = ar.attendanceSheet;
-// One tap moves a cell to the next mark: ✓ present → ✗ absent → م excused → empty.
-const cycle: (AttendanceStatus | null)[] = ['present', 'absent', 'excused', null];
-const mark: Record<AttendanceStatus, string> = {present: '✓', absent: '✗', excused: 'م', late: 'ت'};
+// One tap moves a cell to the next mark; the common pair (present, absent) comes first:
+// ✓ present → ✗ absent → ت late → ع excused → ج leave → empty.
+const cycle: (AttendanceStatus | null)[] = ['present', 'absent', 'late', 'excused', 'leave', null];
+const mark: Record<AttendanceStatus, string> = {present: '✓', absent: '✗', excused: 'ع', late: 'ت', leave: 'ج'};
 const tone: Record<AttendanceStatus, string> = {
   present: 'text-emerald-600 dark:text-emerald-400',
   absent: 'text-red-600 dark:text-red-400',
   excused: 'text-amber-600 dark:text-amber-400',
   late: 'text-sky-600 dark:text-sky-400',
+  leave: 'text-violet-600 dark:text-violet-400',
 };
 // Phones show the one-letter day marks of a paper register (ح ن ث ر خ ج س).
 const shortDays = ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const day = (s: string) => new Date(`${s}T00:00:00Z`);
-// The school days (Sunday to Thursday) of a month, grouped into its weeks.
-export function monthWeeks(month: string) {
+// The school's working days of a month (Sunday to Thursday unless the school set others), grouped into weeks that start
+// on Sunday.
+export function monthWeeks(month: string, weekdays: readonly number[] = defaultWeekdays) {
   const [y, m] = month.split('-').map(Number);
   const weeks: string[][] = [];
   for (let d = new Date(Date.UTC(y, m - 1, 1)); d.getUTCMonth() === m - 1; d.setUTCDate(d.getUTCDate() + 1)) {
     const dow = d.getUTCDay();
-    if (dow > 4) continue;
+    if (!weekdays.includes(dow)) continue;
     if (!weeks.length || dow === 0 || day(weeks.at(-1)!.at(-1)!).getUTCDay() >= dow) weeks.push([]);
     weeks.at(-1)!.push(iso(d));
   }
@@ -51,10 +55,15 @@ export function AttendanceSheet({
   initial,
   demo = false,
   saveLocal,
+  weekdays = defaultWeekdays,
+  holidays = [],
 }: {
   initial: AttendanceSnapshot;
   demo?: boolean;
   saveLocal?: (cmd: AttendanceCommand) => Promise<void>;
+  // The school calendar (migration 0046): working days and holidays; holidays cannot be marked.
+  weekdays?: readonly number[];
+  holidays?: Holiday[];
 }) {
   const [s, setS] = useState(initial);
   const ac = s.roster.academic;
@@ -70,7 +79,7 @@ export function AttendanceSheet({
   const months = year ? monthsBetween(year.startsOn, year.endsOn) : [];
   const today = new Date().toISOString().slice(0, 10);
   const [month, setMonth] = useState(months.includes(today.slice(0, 7)) ? today.slice(0, 7) : (months[0] ?? ''));
-  const weeks = useMemo(() => (month ? monthWeeks(month) : []), [month]);
+  const weeks = useMemo(() => (month ? monthWeeks(month, weekdays) : []), [month, weekdays]);
   const [week, setWeek] = useState(() =>
     Math.max(
       0,
@@ -203,10 +212,11 @@ export function AttendanceSheet({
       }
     });
   }
-  // The whole week, Sunday to Saturday. Friday and Saturday are closed; so are days outside the month or the year.
+  // The whole week, Sunday to Saturday. Days off, holidays and days outside the month or the year are closed.
   const sunday = days[0] ? iso(new Date(day(days[0]).getTime() - day(days[0]).getUTCDay() * 86400000)) : '';
   const fullWeek = sunday ? [0, 1, 2, 3, 4, 5, 6].map(i => iso(new Date(day(sunday).getTime() + i * 86400000))) : [];
-  const usable = (d: string) => days.includes(d);
+  const usable = (d: string) => days.includes(d) && !holidayOn(holidays, d);
+  const offDay = (d: string) => !weekdays.includes(day(d).getUTCDay());
   const label = (d: string) => new Intl.DateTimeFormat('ar-IQ', {weekday: 'long', timeZone: 'UTC'}).format(day(d));
   const monthName = (m: string) =>
     new Intl.DateTimeFormat('ar-IQ', {month: 'long', year: 'numeric', timeZone: 'UTC'}).format(day(`${m}-01`));
@@ -353,7 +363,13 @@ export function AttendanceSheet({
           <b className={tone.absent}>✗</b> {t.absent}
         </span>
         <span>
-          <b className={tone.excused}>م</b> {t.excused}
+          <b className={tone.late}>ت</b> {t.late}
+        </span>
+        <span>
+          <b className={tone.excused}>ع</b> {t.excused}
+        </span>
+        <span>
+          <b className={tone.leave}>ج</b> {t.leave}
         </span>
         {readOnly && (
           <span className="rounded-full bg-amber-500/15 px-3 text-amber-800 dark:text-amber-300">{t.readOnly}</span>
@@ -403,8 +419,13 @@ export function AttendanceSheet({
                         <span className="hidden sm:inline">{label(d)}</span>
                       </span>
                       <span className="block text-[11px] font-normal text-muted-foreground">{Number(d.slice(8))}</span>
-                      {day(d).getUTCDay() > 4 && (
-                        <span className="mt-0.5 block text-[10px] font-normal">{t.holiday}</span>
+                      {(offDay(d) || holidayOn(holidays, d)) && (
+                        <span
+                          className="mt-0.5 block truncate text-[10px] font-normal"
+                          title={holidayOn(holidays, d)?.name}
+                        >
+                          {holidayOn(holidays, d)?.name ?? t.holiday}
+                        </span>
                       )}
                       {open && !readOnly && (
                         <button
@@ -452,7 +473,7 @@ export function AttendanceSheet({
                     return (
                       <td
                         key={d}
-                        className={`border border-border p-0 ${open ? '' : day(d).getUTCDay() > 4 ? 'bg-muted' : 'bg-muted/50'}`}
+                        className={`border border-border p-0 ${open ? '' : offDay(d) || holidayOn(holidays, d) ? 'bg-muted' : 'bg-muted/50'}`}
                       >
                         <button
                           className={`h-11 w-full text-lg font-bold transition hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent ${st ? tone[st] : ''} ${saving ? 'opacity-60' : ''}`}
@@ -462,7 +483,7 @@ export function AttendanceSheet({
                             save(d, [
                               {
                                 enrollmentId: e.id,
-                                status: cycle[(cycle.indexOf(st === 'late' ? 'present' : st) + 1) % cycle.length],
+                                status: cycle[(cycle.indexOf(st) + 1) % cycle.length],
                               },
                             ])
                           }

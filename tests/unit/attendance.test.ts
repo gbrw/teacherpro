@@ -21,14 +21,14 @@ const create = (s: ReturnType<typeof createDemoAttendance>, extra: Record<string
     ...extra,
   });
 describe('attendance rules and summaries', () => {
-  it('keeps unmarked distinct from absent and excludes excused from rate', () => {
+  it('keeps unmarked distinct from absent and excludes excused and leave from rate', () => {
     expect(
       attendanceStats(
-        ['present', 'absent', 'late', 'excused', null].map(status => ({
-          status: status as 'present' | 'absent' | 'late' | 'excused' | null,
+        ['present', 'absent', 'late', 'excused', 'leave', null].map(status => ({
+          status: status as 'present' | 'absent' | 'late' | 'excused' | 'leave' | null,
         }))
       )
-    ).toEqual({present: 1, absent: 1, late: 1, excused: 1, unmarked: 1, rate: (2 / 3) * 100});
+    ).toEqual({present: 1, absent: 1, late: 1, excused: 1, leave: 1, unmarked: 1, rate: (2 / 3) * 100});
     expect(attendanceStats([{status: null}, {status: 'excused'}]).rate).toBeNull();
   });
   it('creates a frozen section roster without marking by default', () => {

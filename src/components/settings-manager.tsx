@@ -10,6 +10,8 @@ import {
 } from '@/lib/palette';
 import {Palette, School, UserRound} from 'lucide-react';
 import {ar} from '@/i18n/ar';
+import {SchoolAuthorityCard} from './school-authority-card';
+import {defaultSchoolProfile, type SchoolProfile} from '@/domain/school-authority';
 import {useRouter} from 'next/navigation';
 import {useDigits} from './digits-provider';
 import {saveDigits, type Digits} from '@/lib/digits';
@@ -32,7 +34,12 @@ const demoPreferences = z
   })
   .strict();
 const subscribe = () => () => {};
-export function SettingsManager(props: {initial: SettingsSnapshot; hasPassword?: boolean; demo?: boolean}) {
+export function SettingsManager(props: {
+  initial: SettingsSnapshot;
+  hasPassword?: boolean;
+  demo?: boolean;
+  profile?: SchoolProfile;
+}) {
   const hydrated = useSyncExternalStore(
     subscribe,
     () => true,
@@ -77,10 +84,12 @@ function SettingsContent({
   initial,
   hasPassword = true,
   demo = false,
+  profile = defaultSchoolProfile,
 }: {
   initial: SettingsSnapshot;
   hasPassword?: boolean;
   demo?: boolean;
+  profile?: SchoolProfile;
 }) {
   const [deleting, setDeleting] = useState(false);
   const [state, setState] = useState(initial),
@@ -337,6 +346,12 @@ function SettingsContent({
             </button>
           </form>
         </section>
+        <SchoolAuthorityCard
+          workspaceId={state.workspace.id}
+          initial={profile}
+          editable={state.workspace.editable}
+          demo={demo}
+        />
         <section className="rounded-2xl border border-border bg-card p-6" aria-labelledby="settings-display">
           <h2 id="settings-display" className="flex items-center gap-2 text-lg font-bold">
             <Palette className="size-5 text-primary" />

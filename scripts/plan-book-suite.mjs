@@ -69,12 +69,16 @@ export async function planBookSuite(db) {
       method: 'الاستقراء',
       assessment: 'أسئلة شفهية',
       homework: 'تمارين ص 20',
+      intro: 'مراجعة الكسور',
+      presentation: 'أمثلة على السبورة',
       notes: '',
     };
     const {id} = await mutate(plan);
     let rows = await list();
     assert.equal(rows.length, 1);
     assert.equal(rows[0].title, 'جمع الكسور');
+    assert.equal(rows[0].intro, 'مراجعة الكسور');
+    assert.equal(rows[0].presentation, 'أمثلة على السبورة');
     await mutate({...plan, id, baseVersion: 1, title: 'جمع الكسور المتشابهة'});
     await reject(
       'SELECT private.plan_book_mutate($1::jsonb)',
@@ -110,6 +114,59 @@ export async function planBookSuite(db) {
     );
     pass('another school can neither read nor change the plans');
 
+    const profile = (id = wid) => db.query('SELECT private.school_profile($1) r', [id]).then(r => r.rows[0].r);
+    const setProfile = (cmd, id = wid) =>
+      db.query('SELECT private.school_profile_set($1::jsonb) r', [
+        JSON.stringify({workspaceId: id, operationId: randomUUID(), ...cmd}),
+      ]);
+    await as(a);
+    assert.deepEqual(await profile(), {authority: 'ministry', directorate: '', version: 0});
+    await setProfile({authority: 'sunni', directorate: 'دائرة التعليم الديني', baseVersion: 0});
+    assert.deepEqual(await profile(), {authority: 'sunni', directorate: 'دائرة التعليم الديني', version: 1});
+    await reject(
+      'SELECT private.school_profile_set($1::jsonb)',
+      [
+        JSON.stringify({
+          workspaceId: wid,
+          operationId: randomUUID(),
+          authority: 'shia',
+          directorate: '',
+          baseVersion: 0,
+        }),
+      ],
+      /VERSION_CONFLICT/
+    );
+    await reject(
+      'SELECT private.school_profile_set($1::jsonb)',
+      [
+        JSON.stringify({
+          workspaceId: wid,
+          operationId: randomUUID(),
+          authority: 'other',
+          directorate: '',
+          baseVersion: 1,
+        }),
+      ],
+      /INVALID_INPUT/
+    );
+    await as(b);
+    await reject('SELECT private.school_profile($1)', [wid], /FORBIDDEN/);
+    await reject(
+      'SELECT private.school_profile_set($1::jsonb)',
+      [
+        JSON.stringify({
+          workspaceId: wid,
+          operationId: randomUUID(),
+          authority: 'shia',
+          directorate: '',
+          baseVersion: 1,
+        }),
+      ],
+      /FORBIDDEN/
+    );
+    await as(a);
+    pass('the school authority is chosen once per school, versioned, and private to it');
+
     await su();
     await db.query(
       "UPDATE subscriptions SET current_period_end=now()-interval '1 minute',starts_at=now()-interval '31 days' WHERE workspace_id=$1",
@@ -131,8 +188,13 @@ export async function planBookSuite(db) {
       Number((await db.query('SELECT count(*) n FROM lesson_plans WHERE workspace_id=$1', [wid])).rows[0].n),
       0
     );
+    assert.equal(
+      Number((await db.query('SELECT count(*) n FROM school_profiles WHERE workspace_id=$1', [wid])).rows[0].n),
+      0
+    );
     await as(a);
     await reject('SELECT * FROM lesson_plans', [], /permission denied/);
+    await reject('SELECT * FROM school_profiles', [], /permission denied/);
     pass('plans are deleted on request and with the school; the app has no direct access');
   } finally {
     await db.exec('ROLLBACK');

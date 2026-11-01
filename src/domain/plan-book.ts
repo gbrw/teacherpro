@@ -10,12 +10,25 @@ export type LessonPlan = {
   objectives: string;
   aids: string;
   method: string;
+  intro: string;
+  presentation: string;
   assessment: string;
   homework: string;
   notes: string;
   version: number;
 };
-export const planFields = ['objectives', 'aids', 'method', 'assessment', 'homework', 'notes'] as const;
+// In the order of the Iraqi daily plan: objectives, aids, method, the lesson steps (introduction, presentation,
+// assessment), homework, notes.
+export const planFields = [
+  'objectives',
+  'aids',
+  'method',
+  'intro',
+  'presentation',
+  'assessment',
+  'homework',
+  'notes',
+] as const;
 export type PlanField = (typeof planFields)[number];
 const text = (max: number) => z.string().trim().max(max);
 export const planCommandSchema = z.discriminatedUnion('action', [
@@ -34,6 +47,8 @@ export const planCommandSchema = z.discriminatedUnion('action', [
       objectives: text(3000),
       aids: text(1000),
       method: text(3000),
+      intro: text(3000).default(''),
+      presentation: text(3000).default(''),
       assessment: text(2000),
       homework: text(1000),
       notes: text(1000),

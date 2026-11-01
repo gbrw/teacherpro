@@ -1,24 +1,45 @@
 'use client';
-import {useEffect, useMemo, useState} from 'react';
-import {createPortal} from 'react-dom';
-import {BookOpen, ChevronLeft, ChevronRight, Loader2, Plus, Printer, Trash2} from 'lucide-react';
+import {useRef, useState} from 'react';
+import {BookOpen, Check, ChevronLeft, ChevronRight, Loader2, Plus, Printer, Trash2} from 'lucide-react';
 import {ar} from '@/i18n/ar';
 import type {AcademicSnapshot} from '@/domain/academic';
 import {weekdayNames, type CalendarSnapshot} from '@/domain/calendar';
 import {addDays, planFields, weekStart, type LessonPlan, type PlanField} from '@/domain/plan-book';
+import {defaultSchoolProfile, type SchoolProfile} from '@/domain/school-authority';
+import {OfficialHeader} from './official-header';
+import {printElement} from '@/lib/print';
 
 const t = ar.planBook;
 type Draft = Omit<LessonPlan, 'id' | 'version'> & {id?: string; version?: number};
+type Row = {key: string; draft: Draft; fixed: boolean};
 const today = () => new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Baghdad'}).format(new Date());
 const dateLabel = (d: string) =>
   new Intl.DateTimeFormat('ar-IQ', {day: 'numeric', month: 'long', timeZone: 'UTC'}).format(new Date(`${d}T00:00:00Z`));
-// «دفتر الخطة»: the week's lessons from the timetable, each with its plan; free plans for other lessons; printed as a book.
+const dayName = (d: string) => weekdayNames[new Date(`${d}T00:00:00Z`).getUTCDay()];
+const blank = (day: string, sectionId: string, subjectId: string | null, period: number | null): Draft => ({
+  day,
+  sectionId,
+  subjectId,
+  period,
+  title: '',
+  ...(Object.fromEntries(planFields.map(f => [f, ''])) as Record<PlanField, string>),
+});
+const filled = (d: Draft) => !!d.title.trim() || planFields.some(f => d[f].trim());
+// Longer texts get the wider columns of the paper book.
+const wide: PlanField[] = ['objectives', 'method', 'intro', 'presentation'];
+const maxOf = (f: PlanField) => (wide.includes(f) ? 3000 : f === 'assessment' ? 2000 : 1000);
+
+// «دفتر الخطة»: the Iraqi daily plan. Each working day is a table: one row per lesson of the timetable (and any other
+// lesson the teacher adds), with the columns of the paper book. A row saves itself when the teacher leaves it; the
+// week prints in landscape, one day per page, under the school's official heading.
 export function PlanBook({
   workspaceId,
   academic,
   calendar,
   initial,
   initialWeek,
+  profile = defaultSchoolProfile,
+  teacher = '',
   demo = false,
 }: {
   workspaceId: string;
@@ -26,187 +47,121 @@ export function PlanBook({
   calendar: CalendarSnapshot;
   initial: LessonPlan[];
   initialWeek: string;
+  profile?: SchoolProfile;
+  teacher?: string;
   demo?: boolean;
 }) {
   const [week, setWeek] = useState(initialWeek),
     [plans, setPlans] = useState(initial),
+    [extra, setExtra] = useState<Row[]>([]),
     [loading, setLoading] = useState(false),
-    [draft, setDraft] = useState<Draft | null>(null),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(''),
-    [notice, setNotice] = useState(''),
-    [printing, setPrinting] = useState(false);
-  const days = useMemo(
-    () => [0, 1, 2, 3, 4, 5, 6].filter(i => calendar.weekdays.includes(i)).map(i => addDays(week, i)),
-    [week, calendar.weekdays]
-  );
-  const sectionName = (id: string) => {
-    const s = academic.sections.find(x => x.id === id);
-    const c = academic.classes.find(x => x.id === s?.classId);
-    return c && s ? `${c.name} · ${s.name}` : t.archived;
-  };
-  const subjectName = (id: string | null) => (id ? (academic.subjects.find(x => x.id === id)?.name ?? '') : '');
+    [error, setError] = useState('');
+  const book = useRef<HTMLDivElement>(null);
+  const days = [0, 1, 2, 3, 4, 5, 6].filter(i => calendar.weekdays.includes(i)).map(i => addDays(week, i));
   const year = academic.years.find(y => y.isCurrent) ?? academic.years[0];
   const sections = academic.sections.filter(
     s => !s.archived && academic.classes.some(c => c.id === s.classId && c.yearId === year?.id && !c.archived)
   );
+  const sectionName = (id: string) => {
+    const s = academic.sections.find(x => x.id === id);
+    const c = academic.classes.find(x => x.id === s?.classId);
+    if (!c || !s) return t.archived;
+    return academic.sections.filter(x => x.classId === c.id && !x.archived).length < 2
+      ? c.name
+      : `${c.name} / ${s.name}`;
+  };
+  const subjects = academic.subjects.filter(s => !s.archived);
+  const subjectName = (id: string | null) => (id ? (academic.subjects.find(x => x.id === id)?.name ?? '') : '');
   async function load(w: string) {
     setWeek(w);
+    setExtra([]);
     if (demo) return;
     setLoading(true);
+    setError('');
     try {
       const r = await fetch(
         `/api/plan-book?${new URLSearchParams({workspace: workspaceId, from: w, to: addDays(w, 6)})}`,
-        {cache: 'no-store'}
+        {
+          cache: 'no-store',
+        }
       );
       if (!r.ok) throw new Error();
       setPlans(await r.json());
     } catch {
-      setError(t.errors.default);
+      setError(t.errors.load);
     } finally {
       setLoading(false);
     }
   }
-  useEffect(() => {
-    if (!printing) return;
-    document.body.classList.add('print-only');
-    const done = () => {
-      document.body.classList.remove('print-only');
-      setPrinting(false);
-    };
-    window.addEventListener('afterprint', done, {once: true});
-    const timer = setTimeout(() => window.print(), 50);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('afterprint', done);
-      document.body.classList.remove('print-only');
-    };
-  }, [printing]);
-  const lessonsOf = (day: string) => {
+  // The rows of a day: its timetable lessons (with their plan if written), then plans for other lessons.
+  const rowsOf = (day: string): Row[] => {
     const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
-    return calendar.slots.filter(s => s.weekday === weekday).sort((a, b) => a.period - b.period);
+    const slots = calendar.slots.filter(s => s.weekday === weekday).sort((a, b) => a.period - b.period);
+    const fixed = slots.map(s => {
+      const p = plans.find(x => x.day === day && x.sectionId === s.sectionId && x.period === s.period);
+      return {key: `slot:${s.id}:${day}`, draft: p ?? blank(day, s.sectionId, s.subjectId, s.period), fixed: true};
+    });
+    const added = extra.filter(r => r.draft.day === day);
+    const others = plans
+      .filter(
+        p =>
+          p.day === day &&
+          !slots.some(s => s.sectionId === p.sectionId && s.period === p.period) &&
+          !added.some(r => r.draft.id === p.id)
+      )
+      .map(p => ({key: `plan:${p.id}`, draft: p, fixed: false}));
+    return [...fixed, ...others, ...added];
   };
-  const planFor = (day: string, sectionId: string, period: number | null) =>
-    plans.find(p => p.day === day && p.sectionId === sectionId && p.period === period);
-  const extras = (day: string) =>
-    plans.filter(p => p.day === day && !lessonsOf(day).some(s => s.sectionId === p.sectionId && s.period === p.period));
-  const open = (base: Partial<Draft> & {day: string; sectionId: string}, plan?: LessonPlan) =>
-    setDraft(
-      plan ?? {
-        subjectId: null,
-        period: null,
-        title: '',
-        objectives: '',
-        aids: '',
-        method: '',
-        assessment: '',
-        homework: '',
-        notes: '',
-        ...base,
-      }
-    );
-  async function save() {
-    if (!draft) return;
-    if (!draft.title.trim()) return setError(t.errors.TITLE);
-    setBusy(true);
-    setError('');
-    setNotice('');
-    try {
-      let id = draft.id;
-      if (!demo) {
-        const r = await fetch('/api/plan-book', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({
-            workspaceId,
-            operationId: crypto.randomUUID(),
-            action: 'plan.save',
-            ...(draft.id ? {id: draft.id, baseVersion: draft.version} : {}),
-            day: draft.day,
-            sectionId: draft.sectionId,
-            subjectId: draft.subjectId,
-            period: draft.period,
-            title: draft.title,
-            ...Object.fromEntries(planFields.map(f => [f, draft[f]])),
-          }),
-        });
-        const body = await r.json();
-        if (!r.ok) throw new Error(body.error?.code ?? '');
-        id = body.id;
-      }
-      const saved: LessonPlan = {...draft, id: id ?? crypto.randomUUID(), version: (draft.version ?? 0) + 1};
-      setPlans(all => [...all.filter(p => p.id !== saved.id), saved]);
-      setDraft(null);
-      setNotice(t.saved);
-    } catch (e) {
-      setError((t.errors as Record<string, string>)[e instanceof Error ? e.message : ''] ?? t.errors.default);
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function remove(plan: LessonPlan) {
-    if (!confirm(t.removeConfirm)) return;
+  async function save(d: Draft): Promise<LessonPlan> {
+    let id = d.id;
     if (!demo) {
       const r = await fetch('/api/plan-book', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({workspaceId, operationId: crypto.randomUUID(), action: 'plan.delete', id: plan.id}),
+        body: JSON.stringify({
+          workspaceId,
+          operationId: crypto.randomUUID(),
+          action: 'plan.save',
+          ...(d.id ? {id: d.id, baseVersion: d.version} : {}),
+          day: d.day,
+          sectionId: d.sectionId,
+          subjectId: d.subjectId,
+          period: d.period,
+          title: d.title,
+          ...Object.fromEntries(planFields.map(f => [f, d[f]])),
+        }),
       });
-      if (!r.ok) return setError(t.errors.default);
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.error?.code ?? '');
+      id = body.id;
     }
-    setPlans(all => all.filter(p => p.id !== plan.id));
-    setDraft(null);
+    const saved: LessonPlan = {...d, id: id ?? crypto.randomUUID(), version: (d.version ?? 0) + 1};
+    setPlans(all => [...all.filter(p => p.id !== saved.id), saved]);
+    return saved;
   }
-  const book = (
-    <div className="space-y-4 text-black">
-      <h1 className="text-lg font-bold">
-        {t.title} · {dateLabel(days[0] ?? week)} – {dateLabel(days.at(-1) ?? week)}
-      </h1>
-      {days.map(d => {
-        const dayPlans = plans.filter(p => p.day === d).sort((a, b) => (a.period ?? 99) - (b.period ?? 99));
-        return (
-          <section key={d} className="break-inside-avoid">
-            <h2 className="mb-1 border-b border-black font-bold">
-              {weekdayNames[new Date(`${d}T00:00:00Z`).getUTCDay()]} {dateLabel(d)}
-            </h2>
-            {!dayPlans.length ? (
-              <p className="text-sm">—</p>
-            ) : (
-              <table className="w-full border-collapse text-xs">
-                <thead>
-                  <tr>
-                    {[t.period, t.section, t.lesson, ...planFields.slice(0, 5).map(f => t.fields[f])].map(h => (
-                      <th key={h} className="border border-black p-1 text-start">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {dayPlans.map(p => (
-                    <tr key={p.id} className="align-top">
-                      <td className="border border-black p-1">{p.period ?? ''}</td>
-                      <td className="border border-black p-1">
-                        {sectionName(p.sectionId)}
-                        <br />
-                        {subjectName(p.subjectId)}
-                      </td>
-                      <td className="border border-black p-1 font-semibold">{p.title}</td>
-                      {planFields.slice(0, 5).map(f => (
-                        <td key={f} className="whitespace-pre-line border border-black p-1">
-                          {p[f]}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-        );
-      })}
-    </div>
-  );
+  async function remove(d: Draft, key: string) {
+    if (d.id) {
+      if (!confirm(t.removeConfirm)) return;
+      if (!demo) {
+        const r = await fetch('/api/plan-book', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({workspaceId, operationId: crypto.randomUUID(), action: 'plan.delete', id: d.id}),
+        });
+        if (!r.ok) return setError(t.errors.default);
+      }
+      setPlans(all => all.filter(p => p.id !== d.id));
+    }
+    setExtra(rows => rows.filter(r => r.key !== key));
+  }
+  const addRow = (day: string) =>
+    sections[0] &&
+    setExtra(rows => [
+      ...rows,
+      {key: `new:${crypto.randomUUID()}`, draft: blank(day, sections[0].id, null, null), fixed: false},
+    ]);
+  const range = `${dateLabel(days[0] ?? week)} – ${dateLabel(days.at(-1) ?? week)}`;
+  const printed = days.filter(d => plans.some(p => p.day === d));
   return (
     <div className="space-y-5">
       {demo && <p className="demo-banner">{ar.demoNotice}</p>}
@@ -222,16 +177,21 @@ export function PlanBook({
           <button className="icon-button" aria-label={t.previous} onClick={() => void load(addDays(week, -7))}>
             <ChevronRight className="size-4" />
           </button>
-          <span className="text-sm font-semibold">
-            {dateLabel(days[0] ?? week)} – {dateLabel(days.at(-1) ?? week)}
-          </span>
+          <span className="text-sm font-semibold">{range}</span>
           <button className="icon-button" aria-label={t.next} onClick={() => void load(addDays(week, 7))}>
             <ChevronLeft className="size-4" />
           </button>
           <button className="btn-secondary" onClick={() => void load(weekStart(today()))}>
             {t.thisWeek}
           </button>
-          <button className="btn-secondary gap-2" onClick={() => setPrinting(true)}>
+          <button
+            className="btn-secondary gap-2"
+            disabled={!printed.length}
+            onClick={() =>
+              book.current &&
+              void printElement(book.current, {pageCss: '@page { size: A4 landscape; margin: 0; }', padded: true})
+            }
+          >
             <Printer className="size-4" />
             {t.print}
           </button>
@@ -245,153 +205,257 @@ export function PlanBook({
           {error}
         </p>
       )}
-      {notice && (
-        <p
-          role="status"
-          className="rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-3 text-sm text-emerald-800 dark:text-emerald-200"
-        >
-          {notice}
-        </p>
-      )}
       {!calendar.slots.length && <p className="panel p-4 text-sm text-muted-foreground">{t.noTimetable}</p>}
-      {loading && <Loader2 className="size-5 animate-spin" />}
-      <div className="space-y-4">
-        {days.map(d => (
+      {loading && <Loader2 className="size-5 animate-spin" aria-label={t.loading} />}
+      {days.map(d => {
+        const rows = rowsOf(d);
+        const holiday = calendar.holidays.find(h => h.startsOn <= d && d <= h.endsOn);
+        return (
           <section key={d} aria-labelledby={`day-${d}`} className="panel space-y-3 p-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id={`day-${d}`} className="font-bold">
-                {weekdayNames[new Date(`${d}T00:00:00Z`).getUTCDay()]} · {dateLabel(d)}
+                {dayName(d)}، {dateLabel(d)}
+                {holiday && <span className="ms-2 text-sm font-normal text-muted-foreground">({holiday.name})</span>}
               </h2>
               {sections.length > 0 && (
-                <button className="btn-secondary gap-1" onClick={() => open({day: d, sectionId: sections[0].id})}>
+                <button className="btn-secondary gap-1" onClick={() => addRow(d)}>
                   <Plus className="size-4" />
                   {t.other}
                 </button>
               )}
             </div>
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {lessonsOf(d).map(s => {
-                const p = planFor(d, s.sectionId, s.period);
-                return (
-                  <li key={s.id}>
-                    <button
-                      className={`flex w-full items-start gap-3 rounded-xl border p-3 text-start text-sm hover:border-primary ${p ? 'border-primary/40 bg-primary/6' : 'border-dashed border-border'}`}
-                      onClick={() =>
-                        open({day: d, sectionId: s.sectionId, subjectId: s.subjectId, period: s.period}, p)
-                      }
-                    >
-                      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted font-bold">
-                        {s.period}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block font-semibold">
-                          {sectionName(s.sectionId)} {s.subjectId && `· ${subjectName(s.subjectId)}`}
-                        </span>
-                        <span className={`block text-xs ${p ? '' : 'text-muted-foreground'}`}>
-                          {p ? p.title : t.add}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-              {extras(d).map(p => (
-                <li key={p.id}>
-                  <button
-                    className="flex w-full items-start gap-3 rounded-xl border border-primary/40 bg-primary/6 p-3 text-start text-sm hover:border-primary"
-                    onClick={() => open({day: d, sectionId: p.sectionId}, p)}
-                  >
-                    <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted font-bold">
-                      {p.period ?? '·'}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block font-semibold">{sectionName(p.sectionId)}</span>
-                      <span className="block text-xs">{p.title}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
-      {draft && (
-        <section aria-labelledby="plan-title" className="panel space-y-4 p-5">
-          <h2 id="plan-title" className="text-lg font-bold">
-            {weekdayNames[new Date(`${draft.day}T00:00:00Z`).getUTCDay()]} {dateLabel(draft.day)}
-            {draft.period ? ` · ${t.period} ${draft.period}` : ''}
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="field">
-              <span>{t.section}</span>
-              <select
-                className="control"
-                value={draft.sectionId}
-                onChange={e => setDraft({...draft, sectionId: e.target.value})}
-              >
-                {sections.map(s => (
-                  <option key={s.id} value={s.id}>
-                    {sectionName(s.id)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>{t.subject}</span>
-              <select
-                className="control"
-                value={draft.subjectId ?? ''}
-                onChange={e => setDraft({...draft, subjectId: e.target.value || null})}
-              >
-                <option value="">—</option>
-                {academic.subjects
-                  .filter(s => !s.archived)
-                  .map(s => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label className="field sm:col-span-2">
-              <span>{t.lesson}</span>
-              <input
-                className="control"
-                maxLength={200}
-                value={draft.title}
-                onChange={e => setDraft({...draft, title: e.target.value})}
-              />
-            </label>
-            {planFields.map((f: PlanField) => (
-              <label key={f} className={`field ${f === 'objectives' || f === 'method' ? 'sm:col-span-2' : ''}`}>
-                <span>{t.fields[f]}</span>
-                <textarea
-                  className="control min-h-20 leading-7"
-                  maxLength={f === 'objectives' || f === 'method' ? 3000 : f === 'assessment' ? 2000 : 1000}
-                  value={draft[f]}
-                  onChange={e => setDraft({...draft, [f]: e.target.value})}
-                />
-              </label>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button className="btn-primary gap-2" disabled={busy} onClick={() => void save()}>
-              {busy && <Loader2 className="size-4 animate-spin" />}
-              {t.save}
-            </button>
-            <button className="btn-secondary" onClick={() => setDraft(null)}>
-              {t.cancel}
-            </button>
-            {draft.id && (
-              <button className="btn-secondary gap-1" onClick={() => void remove(draft as LessonPlan)}>
-                <Trash2 className="size-4" />
-                {t.remove}
-              </button>
+            {!rows.length ? (
+              <p className="text-sm text-muted-foreground">{t.noLessons}</p>
+            ) : (
+              <div tabIndex={0} role="region" aria-label={`${t.title} · ${dayName(d)}`} className="overflow-x-auto">
+                <table className="w-full min-w-[1400px] border-collapse text-sm">
+                  <thead>
+                    <tr className="bg-muted text-xs">
+                      {[t.period, t.section, t.subject, t.lesson, ...planFields.map(f => t.fields[f]), t.actions].map(
+                        h => (
+                          <th key={h} scope="col" className="border border-border p-2 text-start font-semibold">
+                            {h}
+                          </th>
+                        )
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map(r => (
+                      <PlanRow
+                        key={r.key}
+                        row={r}
+                        label={`${dayName(d)}${r.draft.period ? ` · ${t.period} ${r.draft.period}` : ''}`}
+                        sections={sections.map(s => ({id: s.id, name: sectionName(s.id)}))}
+                        subjects={subjects}
+                        sectionName={sectionName}
+                        subjectName={subjectName}
+                        onSave={async draft => {
+                          const saved = await save(draft);
+                          // A row added by the teacher now stands for its saved plan.
+                          if (r.key.startsWith('new:'))
+                            setExtra(list => list.map(x => (x.key === r.key ? {...x, draft: saved} : x)));
+                          return saved;
+                        }}
+                        onRemove={draft => void remove(draft, r.key)}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
-          </div>
-        </section>
-      )}
-      {printing && createPortal(<div className="print-root print-padded">{book}</div>, document.body)}
+          </section>
+        );
+      })}
+      {/* The printed book: the official heading and one day per landscape page. */}
+      <div className="hidden">
+        <div ref={book} className="text-black">
+          {printed.map((d, i) => (
+            <div key={d} style={i ? {breakBefore: 'page'} : undefined}>
+              <OfficialHeader
+                profile={profile}
+                school={academic.workspace.schoolName}
+                title={[t.printTitle, `${dayName(d)} ${dateLabel(d)}`]}
+                left={[teacher && `${t.teacher}: ${teacher}`, year ? `${t.year}: ${year.name}` : '']}
+              />
+              <table className="w-full border-collapse text-[8.5pt]" style={{tableLayout: 'fixed'}}>
+                <thead>
+                  <tr>
+                    {[t.period, t.section, t.subject, t.lesson, ...planFields.map(f => t.fields[f])].map((h, j) => (
+                      <th
+                        key={h}
+                        className="border border-black bg-neutral-100 p-1 text-start"
+                        style={{width: j === 0 ? '4%' : j > 3 && wide.includes(planFields[j - 4]) ? '11%' : '8%'}}
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {plans
+                    .filter(p => p.day === d)
+                    .sort((a, b) => (a.period ?? 99) - (b.period ?? 99))
+                    .map(p => (
+                      <tr key={p.id} className="align-top" style={{breakInside: 'avoid'}}>
+                        <td className="border border-black p-1 text-center">{p.period ?? ''}</td>
+                        <td className="border border-black p-1">{sectionName(p.sectionId)}</td>
+                        <td className="border border-black p-1">{subjectName(p.subjectId)}</td>
+                        <td className="border border-black p-1 font-semibold">{p.title}</td>
+                        {planFields.map(f => (
+                          <td key={f} className="whitespace-pre-line border border-black p-1">
+                            {p[f]}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+              <div className="mt-6 flex justify-between text-[10pt]">
+                <p>{t.teacherSign}</p>
+                <p>{t.principalSign}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
+  );
+}
+
+// One lesson of the day. It keeps its own draft and saves when focus leaves the row with changes in it.
+function PlanRow({
+  row,
+  label,
+  sections,
+  subjects,
+  sectionName,
+  subjectName,
+  onSave,
+  onRemove,
+}: {
+  row: Row;
+  label: string;
+  sections: {id: string; name: string}[];
+  subjects: {id: string; name: string}[];
+  sectionName: (id: string) => string;
+  subjectName: (id: string | null) => string;
+  onSave: (d: Draft) => Promise<LessonPlan>;
+  onRemove: (d: Draft) => void;
+}) {
+  const [draft, setDraft] = useState(row.draft),
+    [dirty, setDirty] = useState(false),
+    [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle'),
+    [message, setMessage] = useState('');
+  const set = (patch: Partial<Draft>) => {
+    setDraft(d => ({...d, ...patch}));
+    setDirty(true);
+    setState('idle');
+  };
+  async function commit() {
+    if (!dirty || state === 'saving') return;
+    if (!draft.title.trim()) {
+      if (!filled(draft)) return;
+      setState('error');
+      return setMessage(t.errors.TITLE);
+    }
+    setState('saving');
+    try {
+      const saved = await onSave(draft);
+      setDraft(d => ({...d, id: saved.id, version: saved.version}));
+      setDirty(false);
+      setState('saved');
+      setMessage('');
+    } catch (e) {
+      setState('error');
+      setMessage((t.errors as Record<string, string>)[e instanceof Error ? e.message : ''] ?? t.errors.default);
+    }
+  }
+  const cell = 'border border-border p-1 align-top';
+  const area =
+    'w-full resize-y rounded-md bg-transparent p-1.5 leading-6 outline-none focus:bg-primary/5 focus:ring-2 focus:ring-primary/40';
+  return (
+    <tr
+      className={draft.id ? '' : 'bg-muted/30'}
+      onBlur={e => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void commit();
+      }}
+    >
+      <td className={`${cell} w-12 text-center font-bold`}>{draft.period ?? '·'}</td>
+      <td className={`${cell} w-36`}>
+        {row.fixed ? (
+          sectionName(draft.sectionId)
+        ) : (
+          <select
+            className="control !min-h-9 text-sm"
+            aria-label={`${t.section} · ${label}`}
+            value={draft.sectionId}
+            onChange={e => set({sectionId: e.target.value})}
+          >
+            {sections.map(s => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </td>
+      <td className={`${cell} w-32`}>
+        {row.fixed && row.draft.subjectId ? (
+          subjectName(draft.subjectId)
+        ) : (
+          <select
+            className="control !min-h-9 text-sm"
+            aria-label={`${t.subject} · ${label}`}
+            value={draft.subjectId ?? ''}
+            onChange={e => set({subjectId: e.target.value || null})}
+          >
+            <option value="">—</option>
+            {subjects.map(s => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </td>
+      <td className={`${cell} w-40`}>
+        <textarea
+          rows={2}
+          className={`${area} font-semibold`}
+          maxLength={200}
+          aria-label={`${t.lesson} · ${label}`}
+          placeholder={t.lessonHint}
+          value={draft.title}
+          onChange={e => set({title: e.target.value})}
+        />
+        <p
+          className={`min-h-4 text-[11px] ${state === 'error' ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'}`}
+          role={state === 'error' ? 'alert' : 'status'}
+        >
+          {state === 'saving' ? t.saving : state === 'saved' ? t.saved : state === 'error' ? message : ''}
+          {state === 'saved' && <Check className="ms-1 inline size-3" aria-hidden />}
+        </p>
+      </td>
+      {planFields.map(f => (
+        <td key={f} className={`${cell} ${wide.includes(f) ? 'w-56' : 'w-40'}`}>
+          <textarea
+            rows={3}
+            className={area}
+            maxLength={maxOf(f)}
+            aria-label={`${t.fields[f]} · ${label}`}
+            value={draft[f]}
+            onChange={e => set({[f]: e.target.value} as Partial<Draft>)}
+          />
+        </td>
+      ))}
+      <td className={`${cell} w-10 text-center`}>
+        {(draft.id || !row.fixed) && (
+          <button className="icon-button" aria-label={`${t.remove} · ${label}`} onClick={() => onRemove(draft)}>
+            <Trash2 className="size-4" />
+          </button>
+        )}
+      </td>
+    </tr>
   );
 }

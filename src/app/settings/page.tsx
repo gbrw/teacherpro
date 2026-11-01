@@ -4,6 +4,7 @@ import {readiness} from '@/server/config';
 import {requireActor, supabase} from '@/server/auth';
 import {listWorkspaces} from '@/server/workspaces';
 import {getSettings} from '@/server/settings';
+import {schoolProfileOrDefault} from '@/server/school-profile';
 export const dynamic = 'force-dynamic';
 // Google or Apple accounts have no password to re-enter before deleting the account.
 async function hasPassword() {
@@ -19,5 +20,10 @@ export default async function SettingsPage({searchParams}: {searchParams: Promis
   const requested = (await searchParams).workspace,
     ws = requested ? spaces.find(s => s.id === requested) : spaces[0];
   if (!ws) notFound();
-  return <SettingsManager key={ws.id} initial={await getSettings(user.id, ws.id)} hasPassword={await hasPassword()} />;
+  const [initial, profile, password] = await Promise.all([
+    getSettings(user.id, ws.id),
+    schoolProfileOrDefault(user.id, ws.id),
+    hasPassword(),
+  ]);
+  return <SettingsManager key={ws.id} initial={initial} hasPassword={password} profile={profile} />;
 }

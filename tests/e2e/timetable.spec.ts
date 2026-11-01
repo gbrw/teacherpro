@@ -8,16 +8,19 @@ test.beforeEach(async ({page}) => {
 test('add a lesson, change the working days and add a holiday', async ({page}) => {
   await expect(page.getByRole('heading', {name: 'جدول الحصص', level: 1})).toBeVisible();
   const week = page.getByRole('table');
-  await expect(week.locator('thead th')).toHaveCount(6);
+  // Days are the rows and periods the columns, as the school prints it.
+  await expect(week.locator('tbody tr')).toHaveCount(5);
+  await expect(week.locator('thead th').first()).toHaveText('اليوم');
   await page.getByRole('button', {name: /الاثنين · الحصة 2/}).click();
   await page.getByLabel('من', {exact: true}).first().fill('09:00');
   await page.getByLabel('إلى', {exact: true}).first().fill('09:45');
   await page.getByRole('button', {name: 'حفظ', exact: true}).first().click();
   await expect(page.getByRole('status')).toContainText('تم الحفظ');
-  await expect(page.getByRole('button', {name: /الاثنين · الحصة 2/})).toContainText('09:00');
+  await expect(week.getByRole('columnheader', {name: /الثانية/})).toContainText('09:00');
+  await expect(page.getByText('عدد الحصص الأسبوعية (النصاب):').first()).toBeVisible();
   await page.getByRole('checkbox', {name: 'السبت'}).check();
   await page.getByRole('region', {name: 'أيام الدوام وعدد الحصص'}).getByRole('button', {name: 'حفظ'}).click();
-  await expect(week.locator('thead th')).toHaveCount(7);
+  await expect(week.locator('tbody tr')).toHaveCount(6);
   const holidays = page.getByRole('region', {name: 'العطل'});
   await holidays.getByLabel('اسم العطلة').fill('عطلة نوروز');
   await holidays.getByLabel('من').fill('2027-03-21');

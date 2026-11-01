@@ -92,7 +92,7 @@ const subjectWords: [SubjectKind, RegExp][] = [
   ['physics', /فيزياء|physics/i],
   ['chemistry', /كيمياء|chemistry/i],
   ['biology', /أحياء|احياء|الأحياء|علوم|biology|science/i],
-  ['islamic', /إسلامية|اسلامية|القرآن|القران|التربية الدينية|islamic/i],
+  ['islamic', /إسلامية|اسلامية|القرآن|القران|التربية الدينية|تجويد|تفسير|حديث|فقه|عقيدة|عقائد|السيرة|islamic/i],
   ['arabic', /اللغة العربية|العربية|عربي|القواعد|الأدب|arabic/i],
   ['english', /إنكليزية|انكليزية|إنجليزية|انجليزية|english/i],
   ['social', /اجتماعيات|التاريخ|الجغرافية|الجغرافيا|الوطنية|social|history|geography/i],

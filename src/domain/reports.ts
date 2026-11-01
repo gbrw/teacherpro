@@ -14,6 +14,7 @@ import {attendanceStats, type AttendanceSnapshot} from './attendance';
 import type {DatedScore} from './dated';
 import {ar} from '@/i18n/ar';
 import {formatNumber, type Digits} from '@/lib/digits';
+import {authorityBlock, type SchoolProfile} from './school-authority';
 import {applyReportLayout, reportLayoutSchema, type ReportSection} from './report-layout';
 import {classSections, usesSections} from './academic';
 
@@ -60,7 +61,13 @@ export const reportOptionsSchema = z
   .refine(o => o.from <= o.to, {message: 'INVALID_PERIOD'});
 export type ReportOptions = z.infer<typeof reportOptionsSchema>;
 // `dated`: daily and monthly grades, present in the copy kept on the device for the offline page.
-export type ReportSnapshot = {grades: GradeSnapshot; attendance: AttendanceSnapshot; dated?: DatedScore[]};
+export type ReportSnapshot = {
+  grades: GradeSnapshot;
+  attendance: AttendanceSnapshot;
+  dated?: DatedScore[];
+  // The school's authority (migration 0053); absent means a Ministry school.
+  school?: Pick<SchoolProfile, 'authority' | 'directorate'>;
+};
 export type ReportCell = string | number | null;
 // widths: characters per column (0 = automatic), set by a saved template.
 // passRates: share of passing values per column (null where not a grade column), shown as a «نسبة النجاح» row.
@@ -84,6 +91,8 @@ export type ReportDocument = {
   signature: string;
   orientation: 'portrait' | 'landscape';
   generatedAt: string;
+  // The official header lines of the school's authority («جمهورية العراق / وزارة التربية / …»).
+  authority?: string;
   tables: ReportTable[];
   // The date written on the report (d/m/yyyy), chosen next to the print buttons; added when a file is made.
   date?: string;
@@ -404,19 +413,39 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
               ]
             : [],
         });
+        // The school report card (البطاقة المدرسية): each subject's term grades, then the annual work, the final exam,
+        // the final grade and the result.
+        const scale = scaleOf(e.classId);
+        const termScore = (bookId: string, kind: string) => {
+          const c = g.columns.find(x => x.bookId === bookId && x.kind === kind && !x.archived && x.enabled);
+          return c ? (g.cells.find(v => v.columnId === c.id && v.enrollmentId === e.id)?.score ?? null) : null;
+        };
         tables.push({
           title: 'نتائج المواد',
           columns: [
             'المادة',
-            graded('السعي السنوي', scaleOf(e.classId)),
-            graded('الدرجة النهائية', scaleOf(e.classId)),
+            graded('معدل الفصل الأول', scale),
+            graded('نصف السنة', scale),
+            graded('معدل الفصل الثاني', scale),
+            graded('السعي السنوي', scale),
+            graded('الامتحان النهائي', scale),
+            graded('الدرجة النهائية', scale),
             'النتيجة',
           ],
           rows: books
             .filter(b => b.classId === e.classId)
             .map(b => {
               const r = result(b, e.id);
-              return [subject(b), r.annualAverage, r.finalGrade, resultText(r)];
+              return [
+                subject(b),
+                termScore(b.id, 'first_term'),
+                termScore(b.id, 'mid_year'),
+                termScore(b.id, 'second_term'),
+                r.annualAverage,
+                termScore(b.id, 'final_exam'),
+                r.finalGrade,
+                resultText(r),
+              ];
             }),
         });
         const y = overall(e);
@@ -557,6 +586,39 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
           ],
         ],
       });
+    // The daily register of the paper attendance book (سجل الحضور والغياب اليومي): a student per row, a school day
+    // per column, absences marked and counted. Shown for a month (or any period of up to 31 days).
+    const days = [...new Set(sessions.map(x => x.date))].sort();
+    const spanDays = (Date.parse(o.to) - Date.parse(o.from)) / 86400000;
+    if (o.kind !== 'student' && listed.length && days.length && (o.kind === 'monthly' || spanDays <= 31)) {
+      const rank: Record<string, number> = {absent: 5, excused: 4, leave: 3, late: 2, present: 1};
+      const mark: Record<string, string> = {absent: 'غ', excused: 'ع', leave: 'ج', late: 'ت', present: ''};
+      const dayOf = new Map(sessions.map(x => [x.id, x.date]));
+      tables.push({
+        title: `سجل الحضور والغياب اليومي${period}`,
+        columns: [
+          'اسم الطالب',
+          ...days.map(d => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`),
+          'مجموع الغياب',
+          'بعذر',
+        ],
+        rows: listed.map(e => {
+          const own = records.filter(r => r.enrollmentId === e.id && r.status);
+          const worst = (d: string) =>
+            own
+              .filter(r => dayOf.get(r.sessionId) === d)
+              .reduce<string | null>((w, r) => (!w || rank[r.status!] > rank[w] ? r.status! : w), null);
+          const marks = days.map(d => worst(d));
+          return [
+            studentOf(e).name,
+            ...marks.map(m => (m ? mark[m] : '')),
+            marks.filter(m => m === 'absent').length,
+            marks.filter(m => m === 'excused').length,
+          ];
+        }),
+      });
+      notes.push('في سجل الحضور اليومي: غ غائب، ع غياب بعذر، ج إجازة، ت متأخر، والخانة الفارغة حاضر أو غير مسجل.');
+    }
     if (o.kind === 'student')
       tables.push({
         title: 'تفاصيل الحضور',
@@ -630,6 +692,7 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     signature: o.signature,
     orientation: o.orientation,
     generatedAt,
+    authority: s.school ? authorityBlock(s.school) : undefined,
     tables,
     metrics,
     notes,

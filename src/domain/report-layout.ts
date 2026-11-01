@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import type {ReportCell, ReportDocument, ReportOptions} from './reports';
+import {ministryBlock} from './school-authority';
 
 // Presentation choices for one report kind. Names refer to what the report builder produces (column headings,
 // metadata labels, metric labels, table titles), so a template keeps working when data changes.
@@ -118,7 +119,7 @@ export type ReportTemplates = Partial<Record<ReportOptions['kind'], ReportTempla
 
 // A ready layout shaped like the official Iraqi grade register (سجل درجات المدرسين).
 export const officialSheetPreset: Partial<ReportLayout> = {
-  headerRight: 'جمهورية العراق\nوزارة التربية\nالمديرية العامة للتربية\n{المدرسة}\nالصف والشعبة: {الصف} {الشعبة}',
+  headerRight: '{الجهة}\n{المدرسة}\nالصف والشعبة: {الصف} {الشعبة}',
   headerCenter: 'بسم الله الرحمن الرحيم\nسجل درجات المدرسين\nللسنة الدراسية: {السنة}',
   headerLeft: '',
   footerRight: '{المعلم}\nمدرس المادة',
@@ -166,12 +167,25 @@ export function officialLayoutFor(kind: ReportOptions['kind']): ReportLayout {
 }
 
 // Words a teacher can write inside header and footer zones; they are replaced with the report's own values.
-export const placeholders = ['المدرسة', 'السنة', 'الصف', 'الشعبة', 'المادة', 'المعلم', 'الموقّع', 'التاريخ'] as const;
+export const placeholders = [
+  'الجهة',
+  'المدرسة',
+  'السنة',
+  'الصف',
+  'الشعبة',
+  'المادة',
+  'المعلم',
+  'الموقّع',
+  'التاريخ',
+] as const;
 export function fillPlaceholders(text: string, doc: ReportDocument) {
   // Without sections the official line reads «الصف: …» instead of «الصف والشعبة: …».
   if (!doc.metadata.some(([label]) => label === 'الشعبة')) text = text.replaceAll('الصف والشعبة:', 'الصف:');
   const meta = Object.fromEntries(doc.metadata);
+  // An Islamic school prints its endowment's header where the ministry block was (also in saved templates).
+  if (doc.authority) text = text.replaceAll(ministryBlock, '{الجهة}');
   const values: Record<(typeof placeholders)[number], string> = {
+    الجهة: doc.authority ?? ministryBlock,
     المدرسة: meta['المدرسة'] ?? '',
     السنة: meta['السنة الدراسية'] ?? '',
     الصف: meta['الصف'] ?? '',

@@ -4,6 +4,8 @@ import {requireActor} from '@/server/auth';
 import {listWorkspaces} from '@/server/workspaces';
 import {getAcademic} from '@/server/academic';
 import {calendarOrDefault} from '@/server/calendar';
+import {schoolProfileOrDefault} from '@/server/school-profile';
+import {getSettings} from '@/server/settings';
 import {WorkspaceShell} from '@/components/workspace-shell';
 import {TimetableManager} from '@/components/timetable-manager';
 export const dynamic = 'force-dynamic';
@@ -15,10 +17,22 @@ export default async function TimetablePage({searchParams}: {searchParams: Promi
   const requested = (await searchParams).workspace;
   const ws = requested ? spaces.find(w => w.id === requested) : spaces[0];
   if (!ws) notFound();
-  const [academic, calendar] = await Promise.all([getAcademic(u.id, ws.id), calendarOrDefault(u.id, ws.id)]);
+  const [academic, calendar, profile, settings] = await Promise.all([
+    getAcademic(u.id, ws.id),
+    calendarOrDefault(u.id, ws.id),
+    schoolProfileOrDefault(u.id, ws.id),
+    getSettings(u.id, ws.id).catch(() => null),
+  ]);
   return (
     <WorkspaceShell workspaceId={ws.id} name={ws.name} school={ws.school_name}>
-      <TimetableManager key={ws.id} workspaceId={ws.id} initial={calendar} academic={academic} />
+      <TimetableManager
+        key={ws.id}
+        workspaceId={ws.id}
+        initial={calendar}
+        academic={academic}
+        profile={profile}
+        teacher={settings?.profile.fullName ?? ''}
+      />
     </WorkspaceShell>
   );
 }

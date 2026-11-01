@@ -14,6 +14,7 @@ import {
 } from '@/domain/students';
 import {AcademicError, classSections, type AcademicSnapshot} from '@/domain/academic';
 import {ar} from '@/i18n/ar';
+import {authorityBlock, defaultSchoolProfile, type SchoolProfile} from '@/domain/school-authority';
 const byName = new Intl.Collator('ar', {sensitivity: 'base', ignorePunctuation: true});
 import {DeleteDialog} from './delete-dialog';
 import {ParentMessage} from './parent-message';
@@ -49,7 +50,15 @@ const errors: Record<string, string> = {
 };
 type Form = StudentFields & {reason: string; status: 'active' | 'withdrawn'};
 type Mode = 'create' | 'update' | 'archive' | 'restore' | 'enroll' | 'placement' | 'profile' | 'import';
-export function StudentManager({initial, demo = false}: {initial: StudentSnapshot; demo?: boolean}) {
+export function StudentManager({
+  initial,
+  demo = false,
+  profile = defaultSchoolProfile,
+}: {
+  initial: StudentSnapshot;
+  demo?: boolean;
+  profile?: SchoolProfile;
+}) {
   const params = useSearchParams();
   const [s, setS] = useState(initial);
   const [yearId, setYear] = useState(params.get('year') ?? initial.academic.years.find(y => y.isCurrent)?.id ?? '');
@@ -360,7 +369,7 @@ export function StudentManager({initial, demo = false}: {initial: StudentSnapsho
         density: 'relaxed',
         hidden: ['title', 'metadata', 'teacherLine', 'generatedAt', 'metrics', 'notes', 'signatures', 'footer'],
         headerZones: [
-          `جمهورية العراق\nوزارة التربية\n${s.academic.workspace.schoolName}`,
+          `${authorityBlock(profile)}\n${s.academic.workspace.schoolName}`,
           `${ar.quickExport.namesTitle}\nللسنة الدراسية: ${yearName}`,
           scope,
         ],

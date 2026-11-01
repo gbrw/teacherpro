@@ -1,6 +1,6 @@
 'use client';
-import {useMemo, useState} from 'react';
-import {CalendarDays, Loader2, Plus, Trash2, X} from 'lucide-react';
+import {useMemo, useRef, useState} from 'react';
+import {CalendarDays, Loader2, Plus, Printer, Trash2, X} from 'lucide-react';
 import {ar} from '@/i18n/ar';
 import {
   weekdayNames,
@@ -10,6 +10,9 @@ import {
   type Slot,
 } from '@/domain/calendar';
 import type {AcademicSnapshot} from '@/domain/academic';
+import {defaultSchoolProfile, type SchoolProfile} from '@/domain/school-authority';
+import {OfficialHeader} from './official-header';
+import {printElement} from '@/lib/print';
 
 const t = ar.timetable;
 type Draft = {
@@ -21,6 +24,22 @@ type Draft = {
   endsAt: string;
   note: string;
 };
+// The periods as the school names them: «الأولى», «الثانية»…
+const periodNames = [
+  'الأولى',
+  'الثانية',
+  'الثالثة',
+  'الرابعة',
+  'الخامسة',
+  'السادسة',
+  'السابعة',
+  'الثامنة',
+  'التاسعة',
+  'العاشرة',
+  'الحادية عشرة',
+  'الثانية عشرة',
+];
+const periodName = (p: number) => periodNames[p - 1] ?? String(p);
 const errorText = (code: string) => (t.errors as Record<string, string>)[code] ?? t.errors.default;
 // «جدول الحصص»: the teacher's week (day × period → section and subject), the school's working days and periods, and
 // its holidays. Everything here is on every plan.
@@ -28,11 +47,15 @@ export function TimetableManager({
   workspaceId,
   initial,
   academic,
+  profile = defaultSchoolProfile,
+  teacher = '',
   demo = false,
 }: {
   workspaceId: string;
   initial: CalendarSnapshot;
   academic: AcademicSnapshot;
+  profile?: SchoolProfile;
+  teacher?: string;
   demo?: boolean;
 }) {
   const [cal, setCal] = useState(initial),
@@ -144,6 +167,13 @@ export function TimetableManager({
     if (ok) setDraft(null);
   }
   const shownDays = [...cal.weekdays].sort((a, b) => a - b);
+  const periodList = Array.from({length: cal.periods}, (_, i) => i + 1);
+  // A period's time is the one written on its lessons (the school bell is the same every day).
+  const timeOf = (p: number) => {
+    const x = cal.slots.find(v => v.period === p && v.startsAt);
+    return x ? `${x.startsAt}${x.endsAt ? `–${x.endsAt}` : ''}` : '';
+  };
+  const sheet = useRef<HTMLDivElement>(null);
   return (
     <div className="space-y-6">
       {demo && <p className="demo-banner">{ar.demoNotice}</p>}
@@ -155,6 +185,17 @@ export function TimetableManager({
           </h1>
           <p>{t.hint}</p>
         </div>
+        <button
+          className="btn-secondary gap-2"
+          disabled={!cal.slots.length}
+          onClick={() =>
+            sheet.current &&
+            void printElement(sheet.current, {pageCss: '@page { size: A4 landscape; margin: 0; }', padded: true})
+          }
+        >
+          <Printer className="size-4" />
+          {t.print}
+        </button>
       </div>
       {error && (
         <p
@@ -178,31 +219,36 @@ export function TimetableManager({
         </h2>
         {!sections.length && <p className="p-4 text-sm text-muted-foreground">{t.noSections}</p>}
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t.week}>
-          <table className="w-full min-w-[560px] table-fixed border-collapse text-sm">
+          <table className="w-full min-w-[720px] table-fixed border-collapse text-sm">
             <thead>
               <tr>
-                <th scope="col" className="w-16 border border-border bg-muted p-2 text-xs">
-                  {t.period}
+                <th scope="col" className="w-24 border border-border bg-muted p-2 text-xs">
+                  {t.dayColumn}
                 </th>
-                {shownDays.map(d => (
-                  <th key={d} scope="col" className="border border-border bg-muted p-2">
-                    {weekdayNames[d]}
+                {periodList.map(p => (
+                  <th key={p} scope="col" className="border border-border bg-muted p-2">
+                    <span className="block">{periodName(p)}</span>
+                    {timeOf(p) && (
+                      <span className="block text-[11px] font-normal text-muted-foreground" dir="ltr">
+                        {timeOf(p)}
+                      </span>
+                    )}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {Array.from({length: cal.periods}, (_, i) => i + 1).map(p => (
-                <tr key={p}>
+              {shownDays.map(d => (
+                <tr key={d}>
                   <th scope="row" className="border border-border bg-muted/50 p-2 text-center">
-                    {p}
+                    {weekdayNames[d]}
                   </th>
-                  {shownDays.map(d => {
+                  {periodList.map(p => {
                     const s = slotAt(d, p);
                     return (
-                      <td key={d} className="border border-border p-0">
+                      <td key={p} className="border border-border p-0">
                         <button
-                          className={`flex min-h-16 w-full flex-col items-start justify-center gap-0.5 p-2 text-start hover:bg-primary/6 disabled:opacity-60 ${s ? 'bg-primary/8' : ''}`}
+                          className={`flex min-h-16 w-full flex-col items-center justify-center gap-0.5 p-2 text-center hover:bg-primary/6 disabled:opacity-60 ${s ? 'bg-primary/8' : ''}`}
                           disabled={busy || !sections.length}
                           aria-label={`${weekdayNames[d]} · ${t.period} ${p}: ${s ? `${sectionName(s.sectionId)} ${subjectName(s.subjectId)}` : t.empty}`}
                           onClick={() => open(d, p)}
@@ -212,12 +258,6 @@ export function TimetableManager({
                               <span className="font-semibold">{sectionName(s.sectionId)}</span>
                               {s.subjectId && (
                                 <span className="text-xs text-muted-foreground">{subjectName(s.subjectId)}</span>
-                              )}
-                              {s.startsAt && (
-                                <span className="text-[11px] text-muted-foreground" dir="ltr">
-                                  {s.startsAt}
-                                  {s.endsAt ? `–${s.endsAt}` : ''}
-                                </span>
                               )}
                             </>
                           ) : (
@@ -232,6 +272,9 @@ export function TimetableManager({
             </tbody>
           </table>
         </div>
+        <p className="border-t border-border p-4 text-sm">
+          {t.load(cal.slots.filter(x => shownDays.includes(x.weekday) && x.period <= cal.periods).length)}
+        </p>
       </section>
       {draft && (
         <section aria-labelledby="slot-title" className="panel space-y-4 p-5">
@@ -453,6 +496,58 @@ export function TimetableManager({
             </button>
           </form>
         </section>
+      </div>
+      {/* The printed timetable: the official heading, then the week as the school prints it. */}
+      <div className="hidden">
+        <div ref={sheet} className="text-black">
+          <OfficialHeader
+            profile={profile}
+            school={academic.workspace.schoolName}
+            title={[t.printTitle, year ? `${t.year}: ${year.name}` : '']}
+            left={[teacher && `${t.teacher}: ${teacher}`]}
+          />
+          <table className="w-full border-collapse text-[10pt]" style={{tableLayout: 'fixed'}}>
+            <thead>
+              <tr>
+                <th className="w-[12%] border border-black bg-neutral-100 p-1.5">{t.dayColumn}</th>
+                {periodList.map(p => (
+                  <th key={p} className="border border-black bg-neutral-100 p-1.5">
+                    {periodName(p)}
+                    {timeOf(p) && (
+                      <span className="block text-[8pt] font-normal" dir="ltr">
+                        {timeOf(p)}
+                      </span>
+                    )}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {shownDays.map(d => (
+                <tr key={d}>
+                  <th className="border border-black p-1.5">{weekdayNames[d]}</th>
+                  {periodList.map(p => {
+                    const x = slotAt(d, p);
+                    return (
+                      <td key={p} className="h-14 border border-black p-1.5 text-center">
+                        {x && (
+                          <>
+                            <span className="block font-semibold">{sectionName(x.sectionId)}</span>
+                            <span className="block text-[9pt]">{subjectName(x.subjectId)}</span>
+                          </>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="mt-4 flex justify-between text-[10pt]">
+            <p>{t.load(cal.slots.filter(x => shownDays.includes(x.weekday) && x.period <= cal.periods).length)}</p>
+            <p>{t.principalSign}</p>
+          </div>
+        </div>
       </div>
     </div>
   );

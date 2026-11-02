@@ -3,13 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import {
   ArrowLeft,
-  CalendarCheck,
-  CalendarPlus,
   Check,
-  ClipboardList,
-  FilePen,
-  FileText,
-  ChartColumn,
   Layers3,
   MessageCircle,
   Palette,
@@ -22,6 +16,8 @@ import {
 } from 'lucide-react';
 import {Brand} from '@/components/brand';
 import {ScreenShot} from '@/components/screen-shot';
+import {LandingScreens} from '@/components/landing-screens';
+import {LandingSectionNav} from '@/components/landing-section-nav';
 import {Button} from '@/components/ui/button';
 import {ThemeToggle} from '@/components/theme-toggle';
 import {PricingTable} from '@/components/pricing-table';
@@ -29,75 +25,6 @@ import {ar} from '@/i18n/ar';
 import {publicPlans} from '@/server/public-plans';
 import {subscriptionWhatsApp} from '@/domain/subscription-request';
 
-// Real screens of the app (sample data), captured with scripts/capture-screens.mjs.
-const screens = [
-  {
-    when: 'كل يوم',
-    image: 'attendance',
-    icon: CalendarCheck,
-    title: 'الحضور الأسبوعي مثل ورقة Excel',
-    points: [
-      'من الأحد إلى الخميس، وأسابيع كل شهر في تبويبات',
-      'ضغطة واحدة: ✓ حاضر، ✗ غائب، ت متأخر، ع بعذر، ج إجازة',
-      '«الكل حاضر» لليوم كله، وعدد غيابات الشهر لكل طالب',
-    ],
-  },
-  {
-    when: 'كل شهر',
-    image: 'grades',
-    icon: ClipboardList,
-    title: 'الدرجات والنتيجة تُحسب وحدها',
-    points: [
-      'سجل لكل مادة: يومي، شهري، نصف السنة، النهائي',
-      'السعي السنوي والنتيجة النهائية والعامة تلقائيًا',
-      'تنقّل بالأسهم واحفظ تلقائيًا أثناء الكتابة',
-    ],
-  },
-  {
-    when: 'قبل الامتحان',
-    image: 'exams',
-    icon: FilePen,
-    title: 'منشئ الأسئلة الامتحانية',
-    points: [
-      'أسئلة وفروع ودرجات، مع صور وأنواع جاهزة',
-      'ترقيم «س١/» أو «السؤال الأول:-» وأرقام هندية أو لاتينية',
-      'تُحفظ في حسابك وتُطبع بنقرة',
-    ],
-  },
-  {
-    when: 'نهاية الفصل',
-    image: 'reports',
-    icon: FileText,
-    title: 'تقارير جاهزة للطباعة',
-    points: [
-      'اختر التقرير من بطاقة واضحة، وتظهر الحقول المطلوبة فقط',
-      'كشف الدرجات الرسمي، تقرير الطالب، الحضور، النتائج',
-      'PDF وطباعة وExcel بصيغة A4 عربية',
-    ],
-  },
-  {
-    when: 'طوال السنة',
-    image: 'stats',
-    icon: ChartColumn,
-    title: 'الإحصائيات ومتابعة الطلاب',
-    points: [
-      'نسبة النجاح والحضور لكل صف أو للسنة كلها',
-      'قائمة بالطلاب الذين يحتاجون متابعة: غياب متكرر أو درجة دون النجاح',
-      'رسالة جاهزة لولي الأمر تنسخها بضغطة',
-    ],
-  },
-  {
-    when: 'السنة التالية',
-    image: 'new-year',
-    icon: CalendarPlus,
-    title: 'سنة جديدة بضغطة زر',
-    points: [
-      'ينتقل الناجحون إلى الصف التالي تلقائيًا',
-      'يبقى الراسبون في صفوفهم، ويغادر المتخرجون',
-      'السنة السابقة تُحفظ في الأرشيف كما هي',
-    ],
-  },
-];
 const features = [
   {icon: Users, title: 'الطلاب والشعب', text: 'أضف طلابك أو استوردهم من Excel، مع رمز تلقائي لكل طالب.'},
   {icon: WifiOff, title: 'يعمل بدون إنترنت', text: 'تابع الحضور والدرجات عند انقطاع الشبكة؛ تُرسل وحدها عند عودته.'},
@@ -162,6 +89,7 @@ const faq = [
 const links = [
   ['#screens', 'من داخل مسار'],
   ['#features', 'المزايا'],
+  ['#start', 'كيف أبدأ'],
   ['#pricing', 'الباقات'],
   ['#faq', 'أسئلة شائعة'],
 ] as const;
@@ -171,7 +99,7 @@ export default async function Home() {
   return (
     <div>
       <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3 sm:px-10 sm:py-4">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-2.5 sm:px-10 sm:py-4">
           <Brand />
           <nav className="flex items-center gap-1 sm:gap-2" aria-label="روابط الصفحة">
             {links.map(([href, label]) => (
@@ -189,22 +117,8 @@ export default async function Home() {
             </Button>
           </nav>
         </div>
+        <LandingSectionNav links={links} />
       </header>
-      {/* Phones and tablets: the page sections as a row of chips under the header; they scroll away with the page. */}
-      <nav aria-label="أقسام الصفحة" className="border-b border-border lg:hidden">
-        <ul className="flex gap-2 overflow-x-auto px-5 py-2.5 [scrollbar-width:none] sm:px-10">
-          {[['#register', 'ابدأ مجانًا'] as const, ...links].map(([href, label]) => (
-            <li key={href} className="shrink-0">
-              <a
-                href={href === '#register' ? '/register' : href}
-                className={`inline-flex min-h-9 items-center rounded-full border px-4 text-sm font-semibold ${href === '#register' ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground'}`}
-              >
-                {label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
       <main className="mx-auto max-w-7xl px-5 sm:px-10">
         <section className="hero-grid relative -mx-5 mt-4 overflow-hidden rounded-[28px] bg-sidebar px-6 pb-0 pt-10 text-white sm:-mx-6 sm:px-12 sm:pt-12 lg:pt-16">
           <div className="grid items-end gap-10 lg:grid-cols-[1fr_1.2fr]">
@@ -263,7 +177,7 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="screens" aria-labelledby="screens-title" className="scroll-mt-24 py-16 sm:py-20">
+        <section id="screens" aria-labelledby="screens-title" className="scroll-mt-32 lg:scroll-mt-24 py-16 sm:py-20">
           <div className="mb-12 max-w-2xl">
             <h2 id="screens-title" className="text-3xl font-bold sm:text-4xl">
               مسارك خلال السنة الدراسية
@@ -272,39 +186,10 @@ export default async function Home() {
               لقطات حقيقية من النظام ببيانات تجريبية، بترتيب ما تحتاجه من أول يوم حتى السنة التالية.
             </p>
           </div>
-          <ol className="relative space-y-14 border-r-2 border-primary/25 pr-7 sm:pr-10">
-            {screens.map(s => (
-              <li key={s.title} className="relative">
-                <span
-                  aria-hidden="true"
-                  className="absolute -right-[37px] top-1 grid size-6 place-items-center rounded-full border-4 border-background bg-primary sm:-right-[49px]"
-                />
-                <p className="text-sm font-bold text-primary">{s.when}</p>
-                <div className="mt-2 grid items-start gap-6 lg:grid-cols-[1fr_1.6fr] lg:gap-10">
-                  <div>
-                    <h3 className="flex items-center gap-2 text-xl font-bold sm:text-2xl">
-                      <s.icon className="size-5 shrink-0 text-primary" />
-                      {s.title}
-                    </h3>
-                    <ul className="mt-4 space-y-3">
-                      {s.points.map(p => (
-                        <li key={p} className="flex gap-2 text-sm leading-7 text-muted-foreground">
-                          <Check className="mt-1.5 size-4 shrink-0 text-success" />
-                          {p}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="mx-auto w-full max-w-[300px] overflow-hidden rounded-[32px] border-[7px] border-foreground/85 bg-card shadow-xl sm:max-w-none sm:rounded-xl sm:border sm:border-border sm:shadow-lg">
-                    <ScreenShot name={s.image} alt={s.title} />
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
+          <LandingScreens />
         </section>
 
-        <section id="features" aria-labelledby="features-title" className="scroll-mt-24 py-12">
+        <section id="features" aria-labelledby="features-title" className="scroll-mt-32 lg:scroll-mt-24 py-12">
           <h2 id="features-title" className="mb-8 text-3xl font-bold sm:text-4xl">
             وكل ما يحتاجه المدرّس
           </h2>
@@ -368,7 +253,7 @@ export default async function Home() {
           </div>
         </section>
 
-        <section aria-labelledby="steps-title" className="py-12">
+        <section id="start" aria-labelledby="steps-title" className="scroll-mt-32 py-12 lg:scroll-mt-24">
           <h2 id="steps-title" className="mb-8 text-3xl font-bold sm:text-4xl">
             ابدأ في ثلاث خطوات
           </h2>
@@ -393,7 +278,7 @@ export default async function Home() {
           </ol>
         </section>
 
-        <section id="pricing" aria-labelledby="pricing-title" className="scroll-mt-24 py-12">
+        <section id="pricing" aria-labelledby="pricing-title" className="scroll-mt-32 lg:scroll-mt-24 py-12">
           <div className="mb-8">
             <h2 id="pricing-title" className="text-3xl font-bold sm:text-4xl">
               الباقات والأسعار
@@ -416,7 +301,7 @@ export default async function Home() {
         <section
           id="faq"
           aria-labelledby="faq-title"
-          className="grid scroll-mt-24 gap-6 py-12 lg:grid-cols-[1fr_2fr] lg:gap-10"
+          className="grid scroll-mt-32 lg:scroll-mt-24 gap-6 py-12 lg:grid-cols-[1fr_2fr] lg:gap-10"
         >
           <div>
             <h2 id="faq-title" className="text-3xl font-bold sm:text-4xl">

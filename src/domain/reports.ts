@@ -55,6 +55,8 @@ export const reportOptionsSchema = z
     signature: z.string().trim().max(100),
     orientation: z.enum(['portrait', 'landscape']),
     absenceLimit: z.number().int().min(1).max(100).nullable().optional(),
+    // The school's working days (0 = Sunday); a one-week register lists each of them, recorded or not.
+    weekdays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
     layout: reportLayoutSchema.optional(),
   })
   .strict()
@@ -508,8 +510,9 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
       {label: 'غير مسجل', value: stats.unmarked},
       {label: 'نسبة الحضور', value: stats.rate, suffix: '%'}
     );
-    // With no sessions in the period there is nothing to list.
-    const listed = !sessions.length
+    // With no sessions in the period there is nothing to list, except a week's register: a blank sheet to fill by hand.
+    const blankWeek = o.kind === 'attendance' && (Date.parse(o.to) - Date.parse(o.from)) / 86400000 <= 6;
+    const listed = !sessions.length && !blankWeek
       ? []
       : sortByName(selected.filter(e => roster.includes(e) || records.some(r => r.enrollmentId === e.id)));
     const dateText = (d: string) =>
@@ -588,17 +591,40 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
       });
     // The daily register of the paper attendance book (سجل الحضور والغياب اليومي): a student per row, a school day
     // per column, absences marked and counted. Shown for a month (or any period of up to 31 days).
-    const days = [...new Set(sessions.map(x => x.date))].sort();
     const spanDays = (Date.parse(o.to) - Date.parse(o.from)) / 86400000;
-    if (o.kind !== 'student' && listed.length && days.length && (o.kind === 'monthly' || spanDays <= 31)) {
+    // A week (up to 7 days): every working day of it, with its name, so the sheet is the week's page of the register.
+    const weekly = o.kind === 'attendance' && spanDays <= 6;
+    const working = new Set(o.weekdays ?? [0, 1, 2, 3, 4]);
+    const range: string[] = [];
+    if (weekly)
+      for (let t = Date.parse(o.from); t <= Date.parse(o.to); t += 86400000) {
+        const d = new Date(t);
+        if (working.has(d.getUTCDay())) range.push(d.toISOString().slice(0, 10));
+      }
+    const days = [...new Set([...range, ...sessions.map(x => x.date)])].sort();
+    const dayName = (d: string) =>
+      new Date(`${d}T00:00:00Z`).toLocaleDateString('ar-IQ', {weekday: 'long', timeZone: 'UTC'});
+    if (
+      o.kind !== 'student' &&
+      listed.length &&
+      days.length &&
+      (weekly || sessions.length) &&
+      (o.kind === 'monthly' || spanDays <= 31)
+    ) {
       const rank: Record<string, number> = {absent: 5, excused: 4, leave: 3, late: 2, present: 1};
-      const mark: Record<string, string> = {absent: 'غ', excused: 'ع', leave: 'ج', late: 'ت', present: ''};
+      const mark: Record<string, string> = {
+        absent: 'غ',
+        excused: 'ع',
+        leave: 'ج',
+        late: 'ت',
+        present: weekly ? '✓' : '',
+      };
       const dayOf = new Map(sessions.map(x => [x.id, x.date]));
       tables.push({
-        title: `سجل الحضور والغياب اليومي${period}`,
+        title: weekly ? `سجل الحضور الأسبوعي${period}` : `سجل الحضور والغياب اليومي${period}`,
         columns: [
           'اسم الطالب',
-          ...days.map(d => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`),
+          ...days.map(d => (weekly ? `${dayName(d)} ` : '') + `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`),
           'مجموع الغياب',
           'بعذر',
         ],
@@ -617,7 +643,11 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
           ];
         }),
       });
-      notes.push('في سجل الحضور اليومي: غ غائب، ع غياب بعذر، ج إجازة، ت متأخر، والخانة الفارغة حاضر أو غير مسجل.');
+      notes.push(
+        weekly
+          ? 'في سجل الحضور الأسبوعي: ✓ حاضر، غ غائب، ع غياب بعذر، ج إجازة، ت متأخر، والخانة الفارغة غير مسجل.'
+          : 'في سجل الحضور اليومي: غ غائب، ع غياب بعذر، ج إجازة، ت متأخر، والخانة الفارغة حاضر أو غير مسجل.'
+      );
     }
     if (o.kind === 'student')
       tables.push({
@@ -683,7 +713,10 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     if (m >= 0) metadata.splice(m, 1);
   }
   const doc: ReportDocument = {
-    title: reportNames[o.kind],
+    title:
+      o.kind === 'attendance' && (Date.parse(o.to) - Date.parse(o.from)) / 86400000 <= 6
+        ? 'سجل الحضور الأسبوعي'
+        : reportNames[o.kind],
     passingScore: book?.policy.passingScore ?? 50,
     metadata,
     header: o.header,

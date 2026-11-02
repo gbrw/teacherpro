@@ -681,3 +681,14 @@ dialog:modal {
   src: url('/fonts/amiri-quran-latin-400-normal.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+2000-200B, U+2010-206F;
 }
+/* Report sheet scaled to a phone screen (report-fit.tsx); never while printing or measuring for print. */
+@media print {
+  .report-fit-sheet {
+    zoom: 1 !important;
+    width: auto !important;
+  }
+}
+.report-fit-sheet:has(.print-measure) {
+  zoom: 1 !important;
+  width: auto !important;
+}

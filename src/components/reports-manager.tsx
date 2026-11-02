@@ -10,7 +10,18 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import {Download, FileDown, Printer} from 'lucide-react';
+import {
+  Award,
+  CalendarCheck,
+  CalendarRange,
+  ClipboardList,
+  Download,
+  FileDown,
+  Printer,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react';
+import {ReportFit} from './report-fit';
 import {
   buildReport,
   displayReportCell,
@@ -326,6 +337,14 @@ export function ReportView({doc, editing}: {doc: ReportDocument; editing?: Sheet
   );
 }
 // Demo pages keep templates in this browser only, so they are read after hydration.
+const pickable: {kind: ReportOptions['kind']; icon: LucideIcon}[] = [
+  {kind: 'grades', icon: ClipboardList},
+  {kind: 'results', icon: Award},
+  {kind: 'attendance', icon: CalendarCheck},
+  {kind: 'monthly', icon: CalendarRange},
+  {kind: 'student', icon: UserRound},
+];
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 function readDemoTemplates(): ReportTemplates {
   const stored: ReportTemplates = {};
   try {
@@ -713,6 +732,36 @@ function ReportsWorkspace({
     }
     return scope;
   }
+  const inYear = (d: string) => (d < year.startsOn ? year.startsOn : d > year.endsOn ? year.endsOn : d);
+  const monthRange = (m: string) => ({
+    from: inYear(`${m}-01`),
+    to: inYear(isoDay(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)))),
+  });
+  const yearMonths: string[] = [];
+  for (
+    let d = new Date(`${year.startsOn.slice(0, 7)}-01T00:00:00Z`);
+    isoDay(d) <= year.endsOn;
+    d.setUTCMonth(d.getUTCMonth() + 1)
+  )
+    yearMonths.push(isoDay(d).slice(0, 7));
+  const monthLabel = (m: string) =>
+    new Intl.DateTimeFormat('ar-IQ', {month: 'long', year: 'numeric', timeZone: 'UTC'}).format(
+      new Date(`${m}-01T00:00:00Z`)
+    );
+  // Sunday to Saturday; 0 = this week, 1 = last week.
+  const weekRange = (back: number) => {
+    const now = new Date();
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const sunday = today - (new Date(today).getUTCDay() + 7 * back) * 86400000;
+    return {from: inYear(isoDay(new Date(sunday))), to: inYear(isoDay(new Date(sunday + 6 * 86400000)))};
+  };
+  const thisMonth = inYear(isoDay(new Date())).slice(0, 7);
+  const quickPeriods = [
+    {label: ar.reportPeriods.thisWeek, range: weekRange(0)},
+    {label: ar.reportPeriods.lastWeek, range: weekRange(1)},
+    {label: ar.reportPeriods.thisMonth, range: monthRange(thisMonth)},
+    {label: ar.reportPeriods.wholeYear, range: {from: year.startsOn, to: year.endsOn}},
+  ].filter(p => p.range.from <= p.range.to);
   function setClass(id: string) {
     update({
       classId: id || null,
@@ -732,10 +781,14 @@ function ReportsWorkspace({
         <h2 id="report-kind-title" className="font-bold">
           {ar.reportPick}
         </h2>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="radiogroup" aria-label={ar.reportType}>
-          {reportKinds
-            .filter(k => !['official', 'passFail', 'year'].includes(k))
-            .map(k => {
+        <div
+          className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5"
+          role="radiogroup"
+          aria-label={ar.reportType}
+        >
+          {pickable
+            .filter(p => reportKinds.includes(p.kind))
+            .map(({kind: k, icon: Icon}) => {
               const locked =
                 !demo &&
                 (['student', 'monthly', 'results', 'year', 'official'].includes(k)
@@ -761,11 +814,19 @@ function ReportsWorkspace({
                     });
                     setStudentQuery('');
                   }}
-                  className={`rounded-2xl border p-3 text-right transition disabled:opacity-50 ${selected ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-border bg-card hover:bg-muted'}`}
+                  className={`flex items-start gap-3 rounded-2xl border p-3 text-right transition last:col-span-2 disabled:opacity-50 md:last:col-span-1 ${selected ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-border bg-card hover:bg-muted'}`}
                 >
-                  <b className="block text-sm">{reportNames[k]}</b>
-                  <span className="mt-1 block text-xs leading-5 text-muted-foreground">
-                    {locked ? ar.reportLocked : ar.reportKindHints[k]}
+                  <span
+                    aria-hidden="true"
+                    className={`grid size-9 shrink-0 place-items-center rounded-xl ${selected ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'}`}
+                  >
+                    <Icon className="size-[18px]" />
+                  </span>
+                  <span className="min-w-0">
+                    <b className="block text-sm">{reportNames[k]}</b>
+                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                      {locked ? ar.reportLocked : ar.reportKindHints[k]}
+                    </span>
                   </span>
                 </button>
               );
@@ -898,8 +959,45 @@ function ReportsWorkspace({
                 </select>
               </label>
             )}
-            {['attendance', 'monthly'].includes(options.kind) && (
+            {options.kind === 'monthly' && (
+              <label className="field">
+                <span>{ar.reportPeriods.month}</span>
+                <select
+                  className={field}
+                  value={options.from.slice(0, 7)}
+                  onChange={e => update(monthRange(e.target.value))}
+                >
+                  {yearMonths.map(m => (
+                    <option key={m} value={m}>
+                      {monthLabel(m)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {options.kind === 'attendance' && (
               <>
+                <div
+                  className="col-span-full flex flex-wrap items-center gap-2"
+                  role="group"
+                  aria-label={ar.reportPeriods.quick}
+                >
+                  <span className="text-sm font-semibold">{ar.reportPeriods.quick}</span>
+                  {quickPeriods.map(p => {
+                    const on = options.from === p.range.from && options.to === p.range.to;
+                    return (
+                      <button
+                        key={p.label}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => update(p.range)}
+                        className={`inline-flex min-h-9 items-center rounded-full border px-3.5 text-sm font-semibold transition-colors ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card hover:bg-muted'}`}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
                 <label className="field">
                   <span>{ar.periodFrom}</span>
                   <input
@@ -1098,7 +1196,9 @@ function ReportsWorkspace({
               </button>
             )}
           </div>
-          <ReportView doc={applyCellEdits(doc, edits)} editing={editing} />
+          <ReportFit paused={busy}>
+            <ReportView doc={applyCellEdits(doc, edits)} editing={editing} />
+          </ReportFit>
         </>
       )}
     </div>

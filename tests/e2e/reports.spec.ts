@@ -61,8 +61,9 @@ test('a student report without a chosen student prints every student of the clas
 });
 test('the monthly report opens on a month inside the year and names it', async ({page}) => {
   await kind(page, 'التقرير الشهري');
-  await page.getByLabel('من تاريخ', {exact: true}).fill('2026-10-01');
-  await page.getByLabel('إلى تاريخ', {exact: true}).fill('2026-10-31');
+  // A month list instead of two dates.
+  await expect(page.getByLabel('من تاريخ', {exact: true})).toHaveCount(0);
+  await page.getByRole('combobox', {name: 'الشهر', exact: true}).selectOption('2026-10');
   const table = page.getByRole('table', {name: /^ملخص حضور الطلاب · شهر/});
   await expect(table).toBeVisible();
   await expect(table.locator('tbody tr').first()).toBeVisible();

@@ -707,6 +707,16 @@ export const ar = {
     noteAlign: 'محاذاة الملاحظة',
   },
   printDate: 'التاريخ',
+  // The field that sets the date written on printed sheets.
+  printDateField: 'تاريخ الطباعة',
+  reportPeriods: {
+    quick: 'الفترة:',
+    thisWeek: 'هذا الأسبوع',
+    lastWeek: 'الأسبوع الماضي',
+    thisMonth: 'هذا الشهر',
+    wholeYear: 'السنة كاملة',
+    month: 'الشهر',
+  },
   followUp: {
     title: 'طلاب يحتاجون متابعة',
     hint: (n: number) => `من غاب ${n} أيام أو أكثر، أو نزلت درجة فصلية له عن درجة النجاح.`,

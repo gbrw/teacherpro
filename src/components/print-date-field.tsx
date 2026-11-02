@@ -7,7 +7,7 @@ export function PrintDateField() {
   const value = usePrintDate();
   return (
     <label className="flex items-center gap-2 text-sm">
-      <span className="font-semibold">{ar.printDate}</span>
+      <span className="font-semibold">{ar.printDateField}</span>
       <input
         type="date"
         className="control min-h-10 w-auto py-1"

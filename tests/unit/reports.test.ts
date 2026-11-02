@@ -239,3 +239,31 @@ describe('reports from saved scoped data', () => {
     expect(() => buildReport(s, {...opts, absenceLimit: 0}, stamp)).toThrow('INVALID_INPUT');
   });
 });
+describe('weekly attendance register', () => {
+  it('a one-week period lists every working day by name, marks present with ✓ and is titled as the weekly register', () => {
+    const {s, o} = setup();
+    const d = buildReport(
+      s,
+      {...o, kind: 'attendance', bookId: null, studentId: null, from: '2026-10-04', to: '2026-10-10'},
+      stamp
+    );
+    expect(d.title).toBe('سجل الحضور الأسبوعي');
+    const sheet = d.tables.find(t => t.title.startsWith('سجل الحضور الأسبوعي'))!;
+    // Sunday to Thursday by default, recorded or not.
+    expect(sheet.columns.slice(1, 6)).toEqual(['الأحد 4/10', 'الاثنين 5/10', 'الثلاثاء 6/10', 'الأربعاء 7/10', 'الخميس 8/10']);
+    expect(sheet.rows.flat()).toContain('✓');
+    // The school's own working days are followed.
+    const sixDays = buildReport(
+      s,
+      {...o, kind: 'attendance', bookId: null, studentId: null, from: '2026-10-04', to: '2026-10-10', weekdays: [0, 1, 2, 3, 4, 6]},
+      stamp
+    ).tables.find(t => t.title.startsWith('سجل الحضور الأسبوعي'))!;
+    expect(sixDays.columns).toContain('السبت 10/10');
+  });
+  it('longer periods keep the monthly register', () => {
+    const {s, o} = setup();
+    const d = buildReport(s, {...o, kind: 'monthly', bookId: null, from: '2026-10-01', to: '2026-10-31'}, stamp);
+    expect(d.title).toBe('التقرير الشهري');
+    expect(d.tables.some(t => t.title.startsWith('سجل الحضور الأسبوعي'))).toBe(false);
+  });
+});

@@ -231,14 +231,13 @@ export function AttendanceSheet({
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">{t.hint}</p>
         </div>
-        {year && classId && month && (
+        {year && classId && month && fullWeek.length > 0 && (
           <ReportExport
-            filename={`حضور ${ac.classes.find(c => c.id === classId)?.name ?? ''} ${month}`.trim()}
+            filename={`حضور ${ac.classes.find(c => c.id === classId)?.name ?? ''} ${t.week(Math.min(week, weeks.length - 1) + 1)} ${month}`.trim()}
             source={(() => {
-              const first = `${month}-01`;
-              const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0))
-                .toISOString()
-                .slice(0, 10);
+              // The week shown on screen, Sunday to Saturday, kept inside the school year.
+              const first = fullWeek[0] ?? `${month}-01`;
+              const last = fullWeek.at(-1) ?? first;
               const options = {
                 kind: 'attendance' as const,
                 yearId,
@@ -253,7 +252,8 @@ export function AttendanceSheet({
                 footer: '',
                 teacher: '',
                 signature: '',
-                orientation: 'landscape' as const,
+                orientation: 'portrait' as const,
+                weekdays: [...weekdays],
               };
               const build = () =>
                 buildReport(
@@ -371,9 +371,7 @@ export function AttendanceSheet({
         <span>
           <b className={tone.leave}>ج</b> {t.leave}
         </span>
-        {readOnly && (
-          <span className="rounded-full bg-warning/15 px-3 text-warning">{t.readOnly}</span>
-        )}
+        {readOnly && <span className="rounded-full bg-warning/15 px-3 text-warning">{t.readOnly}</span>}
       </p>
       {notice && !error && (
         <p role="status" className="rounded-xl bg-sky-500/10 p-3 text-sm text-sky-800 dark:text-sky-200">

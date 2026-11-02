@@ -1,5 +1,5 @@
 import {build} from 'esbuild';
-import {mkdir, writeFile, readFile, copyFile, readdir} from 'node:fs/promises';
+import {mkdir, writeFile, readFile, readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
@@ -51,20 +51,8 @@ for (const file of result.outputFiles) {
   js.update(file.contents);
 }
 if (!jsPath) throw new Error('Offline entry not built');
-// The platform's font, in the weights the sheets use.
-const fonts = [];
-for (const script of ['arabic', 'latin'])
-  for (const weight of [400, 500, 600, 700]) {
-    const name = `ibm-plex-sans-arabic-${script}-${weight}-normal.woff2`;
-    await copyFile(`node_modules/@fontsource/ibm-plex-sans-arabic/files/${name}`, `public/offline-assets/${name}`);
-    fonts.push({name, weight, script});
-  }
-const fontCss = fonts
-  .map(
-    f =>
-      `@font-face{font-family:'IBM Plex Sans Arabic';font-style:normal;font-display:swap;font-weight:${f.weight};src:url('/offline-assets/${f.name}') format('woff2');${f.script === 'arabic' ? 'unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC;' : ''}}`
-  )
-  .join('');
+// The platform's font comes from globals.css (public/fonts/plex-*), the same files the online pages use, so a device
+// downloads and keeps one copy of it.
 // The platform's own styles (Tailwind and globals.css), so the offline sheets look exactly like the online ones.
 const require = createRequire(import.meta.url);
 const tailwindPath = require.resolve('@tailwindcss/postcss');
@@ -77,7 +65,7 @@ const compiled = await postcss([tailwind({base: process.cwd(), optimize: true})]
     from: globals,
   }
 );
-const css = fontCss + compiled.css,
+const css = compiled.css,
   cssHash = createHash('sha256').update(css).digest('hex').slice(0, 12),
   cssPath = `/offline-assets/style-${cssHash}.css`;
 await writeFile(`public${cssPath}`, css);
@@ -87,10 +75,8 @@ const resources = [
   '/offline-shell.html',
   ...scripts,
   cssPath,
-  ...fonts.map(f => `/offline-assets/${f.name}`),
-  // Amiri for exam papers (Quran, hadith, poetry), declared in globals.css. The interface font (plex-*) is already in
-  // the offline assets above.
-  ...(await readdir('public/fonts')).filter(f => f.endsWith('.woff2') && !f.startsWith('plex-')).map(f => `/fonts/${f}`),
+  // The interface font and Amiri for exam papers (Quran, hadith, poetry), both declared in globals.css.
+  ...(await readdir('public/fonts')).filter(f => f.endsWith('.woff2')).map(f => `/fonts/${f}`),
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

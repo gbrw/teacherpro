@@ -5,12 +5,12 @@ import {OnboardingForm} from '@/components/onboarding-form';
 import {ar} from '@/i18n/ar';
 import {requireActor} from '@/server/auth';
 import {readiness} from '@/server/config';
-import {listWorkspaces} from '@/server/workspaces';
+import {listWorkspaceRefs} from '@/server/workspaces';
 export const dynamic = 'force-dynamic';
 export default async function Onboarding() {
   if (!readiness()) redirect('/setup');
   const user = await requireActor();
-  const workspaces = await listWorkspaces(user.id);
+  const workspaces = await listWorkspaceRefs(user.id);
   if (workspaces.length) redirect('/dashboard');
   return (
     <main className="mx-auto max-w-3xl px-5 py-7">

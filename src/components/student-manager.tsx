@@ -100,10 +100,13 @@ export function StudentManager({
         e => e.studentId === selected.id && s.academic.years.some(y => y.id === e.yearId && y.status !== 'open')
       )
     : false;
+  // Each student's enrollment this year, for the filters and the list (searched per student on every keystroke).
+  const enrollmentOf = new Map<string, (typeof s.enrollments)[number]>();
+  for (const e of s.enrollments) if (e.yearId === yearId && !enrollmentOf.has(e.studentId)) enrollmentOf.set(e.studentId, e);
   // Alphabetical, like a paper register; exports follow the same order.
   const results = s.students
     .filter(st => {
-      const e = s.enrollments.find(e => e.studentId === st.id && e.yearId === yearId);
+      const e = enrollmentOf.get(st.id);
       return (
         (!search || `${st.name} ${st.code}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) &&
         (!classId || e?.classId === classId) &&
@@ -573,7 +576,7 @@ export function StudentManager({
       ) : (
         <ol className="panel divide-y divide-border overflow-hidden p-0" aria-label={ar.studentList}>
           {rows.map((st, index) => {
-            const e = s.enrollments.find(e => e.studentId === st.id && e.yearId === yearId);
+            const e = enrollmentOf.get(st.id);
             return (
               <li key={st.id}>
                 <article className="relative flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-muted sm:px-4">

@@ -100,9 +100,24 @@ export function AttendanceSheet({
   }, [s]);
   const readOnly = year?.status !== 'open';
   const place = {yearId, classId, sectionId};
+  // Looked up for every student and day on screen: built once per snapshot instead of searching the whole year.
+  const nameById = useMemo(() => new Map(s.roster.students.map(st => [st.id, st.name])), [s.roster.students]);
+  const recordIndex = useMemo(() => {
+    const m = new Map<string, AttendanceSnapshot['records'][number]>();
+    for (const r of s.records) m.set(`${r.sessionId}:${r.enrollmentId}`, r);
+    return m;
+  }, [s.records]);
+  const dayIndex = useMemo(() => {
+    const m = new Map<string, AttendanceSnapshot['sessions'][number]>();
+    for (const x of s.sessions) {
+      const key = `${x.yearId}:${x.classId}:${x.sectionId}:${x.date}`;
+      if (x.subjectId === null && !x.archived && !m.has(key)) m.set(key, x);
+    }
+    return m;
+  }, [s.sessions]);
   const students = sectionId
     ? eligibleAttendance(s, place)
-        .map(e => ({e, name: s.roster.students.find(st => st.id === e.studentId)!.name}))
+        .map(e => ({e, name: nameById.get(e.studentId)!}))
         .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
     : [];
   const sessionOn = (snap: AttendanceSnapshot, date: string) =>
@@ -118,10 +133,8 @@ export function AttendanceSheet({
   const statusOf = (date: string, enrollmentId: string) => {
     const key = `${date}:${enrollmentId}`;
     if (key in pending) return pending[key];
-    const session = sessionOn(s, date);
-    return session
-      ? (s.records.find(r => r.sessionId === session.id && r.enrollmentId === enrollmentId)?.status ?? null)
-      : null;
+    const session = dayIndex.get(`${yearId}:${classId}:${sectionId}:${date}`);
+    return session ? (recordIndex.get(`${session.id}:${enrollmentId}`)?.status ?? null) : null;
   };
   async function send(snap: AttendanceSnapshot, raw: Record<string, unknown>) {
     const ws = snap.roster.academic.workspace;

@@ -12,19 +12,28 @@ export const dynamic = 'force-dynamic';
 export default async function Dashboard({searchParams}: {searchParams: Promise<{workspace?: string}>}) {
   if (!readiness()) redirect('/setup');
   const user = await requireActor();
-  const admin = await getAdminIdentity(user.id);
-  const spaces = await listWorkspaces(user.id).catch(e => {
+  // Read side by side; a platform admin without a school still goes to the admin panel.
+  const [admin, listed] = await Promise.all([
+    getAdminIdentity(user.id),
+    listWorkspaces(user.id).then(
+      rows => ({rows, error: null}),
+      (error: unknown) => ({rows: null, error})
+    ),
+  ]);
+  if (!listed.rows) {
+    const e = listed.error;
     if (admin && e instanceof Error && e.message === 'WORKSPACE_UNAVAILABLE') redirect('/admin');
     throw e;
-  });
+  }
+  const spaces = listed.rows;
   if (!spaces.length) redirect('/onboarding');
-  await syncProfileEmail(user.id, user.email);
   const requested = (await searchParams).workspace;
   const ws = requested ? spaces.find(w => w.id === requested) : spaces[0];
   if (!ws) notFound();
   const [calendar, academic] = await Promise.all([
     calendarOrDefault(user.id, ws.id),
     getAcademic(user.id, ws.id).catch(() => null),
+    syncProfileEmail(user.id, user.email),
   ]);
   return (
     <WorkspaceShell name={ws.name} school={ws.school_name} workspaceId={ws.id}>

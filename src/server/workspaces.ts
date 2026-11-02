@@ -21,6 +21,28 @@ export type WorkspaceSummary = {
   grades_entered: number;
   exam_count: number;
 };
+// What every page needs to pick and title the workspace. The counts above are for the dashboard only.
+export type WorkspaceRef = Pick<
+  WorkspaceSummary,
+  'id' | 'name' | 'school_name' | 'teacher_name' | 'role' | 'year_name' | 'subscription_status' | 'current_period_end'
+>;
+export async function listWorkspaceRefs(actorId: string) {
+  return transaction(actorId, async client => {
+    const profile = await client.query<{status: string}>('SELECT status FROM profiles WHERE id=$1', [actorId]);
+    if (profile.rows[0] && profile.rows[0].status !== 'active') throw new Error('ACCOUNT_UNAVAILABLE');
+    const {rows} = await client.query<WorkspaceRef>(
+      `SELECT w.id,w.name,w.school_name,p.full_name AS teacher_name,m.role,y.name AS year_name,
+   CASE WHEN s.current_period_end<=now() AND s.status IN ('trialing','active') THEN 'expired' ELSE s.status END AS subscription_status,s.current_period_end
+   FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id AND m.profile_id=$1 AND m.status='active'
+   JOIN profiles p ON p.id=m.profile_id
+   LEFT JOIN academic_years y ON y.workspace_id=w.id AND y.is_current
+   JOIN subscriptions s ON s.workspace_id=w.id ORDER BY w.created_at`,
+      [actorId]
+    );
+    if (!rows.length && profile.rows.length) throw new Error('WORKSPACE_UNAVAILABLE');
+    return rows;
+  });
+}
 export async function listWorkspaces(actorId: string) {
   return transaction(actorId, async client => {
     const profile = await client.query<{status: string}>('SELECT status FROM profiles WHERE id=$1', [actorId]);

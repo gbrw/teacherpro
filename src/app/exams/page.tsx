@@ -3,7 +3,7 @@ import {WorkspaceShell} from '@/components/workspace-shell';
 import {ExamDesigner} from '@/components/exam-designer';
 import {readiness} from '@/server/config';
 import {requireActor} from '@/server/auth';
-import {listWorkspaces} from '@/server/workspaces';
+import {listWorkspaceRefs} from '@/server/workspaces';
 import {getAcademic} from '@/server/academic';
 import {getEntitlements} from '@/server/billing';
 import {listExams} from '@/server/exams';
@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export default async function ExamsPage({searchParams}: {searchParams: Promise<{workspace?: string}>}) {
   if (!readiness()) redirect('/setup');
   const user = await requireActor();
-  const spaces = await listWorkspaces(user.id);
+  const spaces = await listWorkspaceRefs(user.id);
   if (!spaces.length) redirect('/onboarding');
   const requested = (await searchParams).workspace;
   const ws = requested ? spaces.find(s => s.id === requested) : spaces[0];

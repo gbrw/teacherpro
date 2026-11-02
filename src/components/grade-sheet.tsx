@@ -129,18 +129,25 @@ export function GradeSheet({
         .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id)),
     [s.columns, book?.id]
   );
+  // Looked up for every cell on every keystroke: built once per snapshot instead of searching the whole year's grades.
+  const cellIndex = useMemo(() => {
+    const m = new Map<string, GradeSnapshot['cells'][number]>();
+    for (const x of s.cells) m.set(cellKey(x.enrollmentId, x.columnId), x);
+    return m;
+  }, [s.cells]);
+  const studentById = useMemo(() => new Map(s.roster.students.map(st => [st.id, st])), [s.roster.students]);
   const columns = allColumns.filter(c => sheetOf(c) === sheet);
   const termOrder = (c: GradeColumn) => termKinds.indexOf(c.kind);
   if (sheet === 'term') columns.sort((a, b) => termOrder(a) - termOrder(b));
   const roster = s.roster.enrollments
     .filter(e => e.yearId === yearId && e.classId === classId && (!sectionId || e.sectionId === sectionId))
-    .map(e => ({e, student: s.roster.students.find(st => st.id === e.studentId)!}))
+    .map(e => ({e, student: studentById.get(e.studentId)!}))
     .filter(r => r.student && !r.student.archived && r.e.status === 'active')
     .sort((a, b) => a.student.name.localeCompare(b.student.name, 'ar'));
   const scoreOf = (enrollmentId: string, c: GradeColumn) => {
     const key = cellKey(enrollmentId, c.id);
     if (key in drafts) return drafts[key];
-    const v = s.cells.find(x => x.enrollmentId === enrollmentId && x.columnId === c.id)?.score;
+    const v = cellIndex.get(key)?.score;
     return v === null || v === undefined ? '' : String(v);
   };
   const valuesFor = (enrollmentId: string) => {
@@ -235,7 +242,7 @@ export function GradeSheet({
             enrollmentId,
             columnId,
             score: parseScore(value, c.maxScore),
-            baseVersion: s.cells.find(x => x.enrollmentId === enrollmentId && x.columnId === columnId)?.version ?? 0,
+            baseVersion: cellIndex.get(key)?.version ?? 0,
           };
         });
       } catch {

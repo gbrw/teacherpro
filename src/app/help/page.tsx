@@ -2,7 +2,7 @@ import {redirect} from 'next/navigation';
 import type {Metadata} from 'next';
 import {readiness} from '@/server/config';
 import {requireActor} from '@/server/auth';
-import {listWorkspaces} from '@/server/workspaces';
+import {listWorkspaceRefs} from '@/server/workspaces';
 import {WorkspaceShell} from '@/components/workspace-shell';
 import {HelpEntry} from '@/components/help-entry';
 import {helpParams} from './help-params';
@@ -16,7 +16,7 @@ export default async function HelpPage({
 }) {
   if (!readiness()) redirect('/setup');
   const u = await requireActor();
-  const spaces = await listWorkspaces(u.id);
+  const spaces = await listWorkspaceRefs(u.id);
   if (!spaces.length) redirect('/onboarding');
   const q = await searchParams;
   const ws = spaces.find(w => w.id === q.workspace) ?? spaces[0];

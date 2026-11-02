@@ -5,6 +5,8 @@ import {createPortal} from 'react-dom';
 import {richHtml} from '@/lib/rich-text';
 import {isolate, textWithMath, withMath} from '@/lib/exam-math';
 import {ExamFigure} from './exam-figures';
+import {PaperEdit, PaperText, PictureTools, usePaperEdit, type PaperEditing} from './paper-edit';
+import {ar} from '@/i18n/ar';
 import {
   blankMarks,
   branchLabel,
@@ -40,6 +42,10 @@ const FOOTER = 26;
 type Block = {key: string; node: ReactNode; keepNext?: boolean; indent?: number; breakBefore?: boolean};
 
 const html = (value: string) => ({__html: value});
+function Editable({fallback, children}: {fallback: ReactNode; children: (edit: PaperEditing) => ReactNode}) {
+  const edit = usePaperEdit();
+  return <>{edit ? children(edit) : fallback}</>;
+}
 // The blank of a fill-in question, drawn where the teacher typed «...» or «___».
 const blankLine = '<span style="display:inline-block;min-width:7em;border-bottom:1px solid #333">&nbsp;</span>';
 type Lang = 'ar' | 'en';
@@ -51,10 +57,20 @@ const textHtml = (n: ExamNode, lang: Lang) => {
 };
 const arabicDigits = (n: number) => n.toLocaleString('ar-IQ');
 
-function Body({n, style}: {n: ExamNode; style: ExamStyle}) {
+function Body({n, style, label}: {n: ExamNode; style: ExamStyle; label: string}) {
+  const edit = usePaperEdit();
   return (
     <span style={{whiteSpace: 'pre-wrap', flex: 1}}>
-      <span dangerouslySetInnerHTML={html(textHtml(n, style.language))} />
+      {edit ? (
+        <PaperText
+          value={n.text}
+          label={`${ar.paperEdit.textOf}: ${label}`}
+          onChange={text => edit.node(n.id, {text})}
+          style={{minWidth: '60%'}}
+        />
+      ) : (
+        <span dangerouslySetInnerHTML={html(textHtml(n, style.language))} />
+      )}
       {n.kind === 'truefalse' && (
         <span style={{whiteSpace: 'nowrap'}}>&nbsp;&nbsp;(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</span>
       )}
@@ -95,7 +111,7 @@ function Line({
   return (
     <div style={{display: 'flex', gap: 6, alignItems: 'baseline'}}>
       {bold ? <b style={{whiteSpace: 'nowrap'}}>{label}</b> : <span style={{whiteSpace: 'nowrap'}}>{label}</span>}
-      <Body n={n} style={style} />
+      <Body n={n} style={style} label={label} />
       <Marks value={marks} style={style} />
     </div>
   );
@@ -274,16 +290,7 @@ function parts(n: ExamNode, style: ExamStyle, key: string, indent: number, answe
     out.push({
       key: `${key}i`,
       indent,
-      node: (
-        <div style={{textAlign: 'center', margin: '6px 0'}}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={n.image}
-            alt=""
-            style={{width: `${n.imageWidth}%`, maxHeight: 520, objectFit: 'contain', display: 'inline-block'}}
-          />
-        </div>
-      ),
+      node: <Picture n={n} />,
     });
   if (n.table) out.push({key: `${key}t`, indent, node: <Table n={n} lang={style.language} />});
   if (n.figure)
@@ -332,6 +339,35 @@ function parts(n: ExamNode, style: ExamStyle, key: string, indent: number, answe
       });
   } else if (n.lines) out.push({key: `${key}a`, indent, node: <Answer n={n} style={style} />});
   return out;
+}
+// A picture under a question; on the paper being edited a click on it shows its size and alignment tools.
+function Picture({n}: {n: ExamNode}) {
+  const edit = usePaperEdit();
+  const chosen = edit?.selected === `${n.id}:image`;
+  return (
+    <div style={{textAlign: n.imageAlign ?? 'center', margin: '6px 0'}}>
+      {edit && chosen && (
+        <div>
+          <PictureTools node={n} edit={edit} />
+        </div>
+      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={n.image}
+        alt=""
+        onClick={edit ? () => edit.select(chosen ? null : `${n.id}:image`) : undefined}
+        style={{
+          width: `${n.imageWidth}%`,
+          maxHeight: 520,
+          objectFit: 'contain',
+          display: 'inline-block',
+          ...(edit
+            ? {cursor: 'pointer', outline: chosen ? '2px solid #0d9488' : '1px dashed #94a3b8', outlineOffset: 2}
+            : {}),
+        }}
+      />
+    </div>
+  );
 }
 function blocksOf(doc: ExamDocument, s: ExamStyle, answers = false): Block[] {
   const h = doc.header;
@@ -386,7 +422,17 @@ function blocksOf(doc: ExamDocument, s: ExamStyle, answers = false): Block[] {
                 <img src={h.logo} alt="" style={{maxHeight: 72, maxWidth: 110, display: 'inline-block'}} />
               </div>
             )}
-            {zones[i]}
+            <Editable fallback={<span dangerouslySetInnerHTML={html(richHtml(zones[i]))} />}>
+              {edit => (
+                <PaperText
+                  rich={false}
+                  block
+                  value={zones[i]}
+                  label={`${ar.paperEdit.header}: ${ar.paperEdit.zones[side]}`}
+                  onChange={v => edit.header(side, v)}
+                />
+              )}
+            </Editable>
           </div>
         ))}
       </header>
@@ -411,8 +457,13 @@ function blocksOf(doc: ExamDocument, s: ExamStyle, answers = false): Block[] {
               whiteSpace: 'pre-line',
               ...((h.noteAlign ?? 'right') !== 'right' && {flexBasis: '100%', textAlign: h.noteAlign}),
             }}
-            dangerouslySetInnerHTML={html(withMath(isolate(richHtml(h.note), s.language)))}
-          />
+          >
+            <Editable
+              fallback={<span dangerouslySetInnerHTML={html(withMath(isolate(richHtml(h.note), s.language)))} />}
+            >
+              {edit => <PaperText value={h.note} label={ar.paperEdit.note} onChange={v => edit.header('note', v)} />}
+            </Editable>
+          </span>
           {s.showTotal && total > 0 && (
             <b style={{marginInlineStart: 'auto'}}>
               {s.language === 'en' ? `Total: ${total} marks` : `الدرجة الكلية: ${examNumber(total, s)}`}
@@ -471,7 +522,16 @@ function blocksOf(doc: ExamDocument, s: ExamStyle, answers = false): Block[] {
         node: (
           <div style={{display: 'flex', justifyContent: 'space-between', margin: '6px 0 4px', fontWeight: 700}}>
             <span style={{textDecoration: 'underline', textUnderlineOffset: 4}}>
-              {/[:：]$/.test(text) ? text : `${text}:`}
+              <Editable fallback={/[:：]$/.test(text) ? text : `${text}:`}>
+                {edit => (
+                  <PaperText
+                    rich={false}
+                    value={q.section}
+                    label={`${ar.paperEdit.section}: ${questionLabel(qi, s)}`}
+                    onChange={section => edit.node(q.id, {section: section.slice(0, 80)})}
+                  />
+                )}
+              </Editable>
             </span>
             {/* English papers give a section its marks («Grammar (40 Marks)»); Arabic papers do not. */}
             {many && s.language === 'en' && <Marks value={sectionMarks(doc, qi) || null} style={s} />}
@@ -559,7 +619,10 @@ export function ExamPaper({
   digits = 'arab',
   gap = 0,
   answers = false,
+  edit,
 }: {
+  // The visible paper while «تحرير على الورقة» is on; never the copy used for printing and files.
+  edit?: PaperEditing;
   doc: ExamDocument;
   // The teacher's answer copy: model answers in place of the answer room.
   answers?: boolean;
@@ -582,7 +645,7 @@ export function ExamPaper({
         : base.lineHeight,
   };
   const blocks = blocksOf(doc, s, answers);
-  const end = doc.header.closing || doc.header.teacher;
+  const end = doc.header.closing || doc.header.teacher || edit;
   const measure = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<{pages: number[][]; endPage: number} | null>(null);
   const pad = pagePadding[s.margins];
@@ -643,8 +706,20 @@ export function ExamPaper({
       }}
     >
       <span />
-      <span style={{textAlign: 'center', whiteSpace: 'pre-line'}}>{doc.header.closing}</span>
-      <span style={{textAlign: 'center', whiteSpace: 'pre-line'}}>{doc.header.teacher}</span>
+      {(['closing', 'teacher'] as const).map(key => (
+        <span key={key} style={{textAlign: 'center', whiteSpace: 'pre-line'}}>
+          <Editable fallback={doc.header[key]}>
+            {edit => (
+              <PaperText
+                rich={false}
+                value={doc.header[key]}
+                label={ar.paperEdit[key]}
+                onChange={v => edit.header(key, v.slice(0, key === 'closing' ? 300 : 200))}
+              />
+            )}
+          </Editable>
+        </span>
+      ))}
     </div>
   ) : null;
   const blockView = (b: Block, attrs: Record<string, string> = {}) => (
@@ -658,73 +733,75 @@ export function ExamPaper({
   );
   return (
     <>
-      <div
-        data-digits="keep"
-        id={id}
-        className="exam-paper"
-        dir={s.language === 'en' ? 'ltr' : 'rtl'}
-        lang={s.language}
-        style={{display: 'flex', flexDirection: 'column', gap, width: PAGE.w}}
-      >
-        {(layout?.pages ?? [blocks.map((_, i) => i)]).map((page, pi) => (
-          <article
-            key={pi}
-            className="exam-page"
-            aria-label={pageCount > 1 ? `الصفحة ${pi + 1}` : undefined}
-            style={{
-              ...font,
-              width: PAGE.w,
-              height: layout ? PAGE.h : undefined,
-              minHeight: PAGE.h,
-              padding: pad,
-              background: '#fff',
-              boxSizing: 'border-box',
-              overflow: 'hidden',
-              breakAfter: pi < pageCount - 1 ? 'page' : 'auto',
-            }}
-          >
-            <div
+      <PaperEdit.Provider value={edit ?? null}>
+        <div
+          data-digits="keep"
+          id={id}
+          className="exam-paper"
+          dir={s.language === 'en' ? 'ltr' : 'rtl'}
+          lang={s.language}
+          style={{display: 'flex', flexDirection: 'column', gap, width: PAGE.w}}
+        >
+          {(layout?.pages ?? [blocks.map((_, i) => i)]).map((page, pi) => (
+            <article
+              key={pi}
+              className="exam-page"
+              aria-label={pageCount > 1 ? `الصفحة ${pi + 1}` : undefined}
               style={{
-                border: s.frame === 'none' ? 'none' : `${frames[s.frame]} ${s.frameColor}`,
-                padding: s.frame === 'none' ? 0 : 18,
-                height: '100%',
+                ...font,
+                width: PAGE.w,
+                height: layout ? PAGE.h : undefined,
+                minHeight: PAGE.h,
+                padding: pad,
+                background: '#fff',
                 boxSizing: 'border-box',
-                display: 'flex',
-                flexDirection: 'column',
+                overflow: 'hidden',
+                breakAfter: pi < pageCount - 1 ? 'page' : 'auto',
               }}
             >
-              <div style={{flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0}}>
-                {page.map(i => blocks[i] && blockView(blocks[i]))}
-                {(layout ? layout.endPage === pi : true) && endBlock && (
-                  <div style={{marginTop: 'auto'}}>{endBlock}</div>
+              <div
+                style={{
+                  border: s.frame === 'none' ? 'none' : `${frames[s.frame]} ${s.frameColor}`,
+                  padding: s.frame === 'none' ? 0 : 18,
+                  height: '100%',
+                  boxSizing: 'border-box',
+                  display: 'flex',
+                  flexDirection: 'column',
+                }}
+              >
+                <div style={{flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0}}>
+                  {page.map(i => blocks[i] && blockView(blocks[i]))}
+                  {(layout ? layout.endPage === pi : true) && endBlock && (
+                    <div style={{marginTop: 'auto'}}>{endBlock}</div>
+                  )}
+                </div>
+                {s.pageNumbers && pageCount > 1 && (
+                  <footer
+                    style={{
+                      height: FOOTER,
+                      display: 'grid',
+                      gridTemplateColumns: '1fr auto 1fr',
+                      alignItems: 'end',
+                      fontSize: s.fontSize * 0.82,
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span />
+                    <span>
+                      {s.language === 'en'
+                        ? `Page ${pi + 1} of ${pageCount}`
+                        : `الصفحة ${examNumber(pi + 1, s)} من ${examNumber(pageCount, s)}`}
+                    </span>
+                    <span style={{textAlign: 'end'}}>
+                      {pi < pageCount - 1 ? (s.language === 'en' ? 'P.T.O →' : 'يتبع ←') : ''}
+                    </span>
+                  </footer>
                 )}
               </div>
-              {s.pageNumbers && pageCount > 1 && (
-                <footer
-                  style={{
-                    height: FOOTER,
-                    display: 'grid',
-                    gridTemplateColumns: '1fr auto 1fr',
-                    alignItems: 'end',
-                    fontSize: s.fontSize * 0.82,
-                    fontWeight: 600,
-                  }}
-                >
-                  <span />
-                  <span>
-                    {s.language === 'en'
-                      ? `Page ${pi + 1} of ${pageCount}`
-                      : `الصفحة ${examNumber(pi + 1, s)} من ${examNumber(pageCount, s)}`}
-                  </span>
-                  <span style={{textAlign: 'end'}}>
-                    {pi < pageCount - 1 ? (s.language === 'en' ? 'P.T.O →' : 'يتبع ←') : ''}
-                  </span>
-                </footer>
-              )}
-            </div>
-          </article>
-        ))}
-      </div>
+            </article>
+          ))}
+        </div>
+      </PaperEdit.Provider>
       {/* Off-screen copy at the page's text width, used only to measure each block. It lives at the end of the page
           (a portal), outside the preview and anything printed or saved. */}
       {typeof document !== 'undefined' &&

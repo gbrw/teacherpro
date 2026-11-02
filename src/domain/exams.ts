@@ -150,6 +150,7 @@ const node = {
     .regex(/^(data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+)?$/)
     .default(''),
   imageWidth: z.int().min(15).max(100).default(60),
+  imageAlign: z.enum(['right', 'center', 'left']).default('center'),
   // A heading printed above a question («القواعد:», «Reading Comprehension»).
   section: z.string().max(80).default(''),
   // «أجب عن N فقط» among this node's parts (0: all of them).
@@ -316,6 +317,7 @@ export const emptyNode = (kind: QuestionKind = 'text') => ({
       : [],
   image: '',
   imageWidth: 60,
+  imageAlign: 'center' as const,
   section: '',
   choose: 0,
   answer: 'lines' as const,

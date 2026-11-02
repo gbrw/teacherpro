@@ -126,3 +126,53 @@ test('questions, branches, the header and the format fold with an arrow', async 
   await page.getByText('رأس الورقة', {exact: true}).click();
   await expect(page.getByLabel('رأس الورقة · يمين')).toBeHidden();
 });
+
+test('editing on the paper: type in place, format the selected words, set the font size and margins', async ({
+  page,
+}) => {
+  await page.getByRole('button', {name: 'تحرير على الورقة'}).click();
+  const paper = page.getByRole('region', {name: 'معاينة الورقة'}).locator('.exam-paper');
+  const text = paper.getByRole('textbox', {name: 'نص: السؤال الأول'});
+  await text.click();
+  await page.keyboard.type('عدد أركان الإسلام');
+  // The same text is in the question's own box.
+  await showEditorTab(page);
+  await expect(page.getByRole('article', {name: 'السؤال الأول'}).getByLabel('نص: السؤال الأول')).toContainText(
+    'عدد أركان الإسلام'
+  );
+  await showPreviewTab(page);
+  // Select «أركان» and make it bold from the toolbar.
+  await text.evaluate(el => {
+    const node = el.firstChild!;
+    const at = node.textContent!.indexOf('أركان');
+    const r = document.createRange();
+    r.setStart(node, at);
+    r.setEnd(node, at + 'أركان'.length);
+    (el as HTMLElement).focus();
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(r);
+  });
+  await page.getByRole('toolbar', {name: 'تنسيق النص المحدد'}).getByRole('button', {name: 'عريض'}).click();
+  await expect(text.locator('b')).toHaveText('أركان');
+  const header = paper.getByRole('textbox', {name: 'رأس الورقة: وسط'});
+  await header.click();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(' - الدور الأول');
+  await expect(page.getByLabel('رأس الورقة · وسط')).toHaveValue(/الدور الأول/);
+  await page.getByText(/^إعدادات الورقة:/).click();
+  const tools = page.getByRole('group', {name: /^إعدادات الورقة:/});
+  await tools.getByRole('button', {name: 'تكبير الخط'}).click();
+  await expect(tools.getByRole('group', {name: 'حجم الخط'})).toContainText('14');
+  await tools.getByLabel('الهوامش').selectOption('narrow');
+  // The printed copy is never editable.
+  await expect(page.locator('#exam-export [contenteditable]')).toHaveCount(0);
+  await page.screenshot({path: test.info().outputPath('paper-edit.png'), fullPage: false});
+});
+async function showEditorTab(page: import('@playwright/test').Page) {
+  const tab = page.getByRole('tab', {name: 'تعديل'});
+  if (await tab.isVisible()) await tab.click();
+}
+async function showPreviewTab(page: import('@playwright/test').Page) {
+  const tab = page.getByRole('tab', {name: 'معاينة الورقة'});
+  if (await tab.isVisible()) await tab.click();
+}

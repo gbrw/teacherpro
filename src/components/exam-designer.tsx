@@ -19,6 +19,7 @@ import {
   ImagePlus,
   Lock,
   Mic,
+  PenLine,
   Plus,
   Redo2,
   Trash2,
@@ -66,6 +67,7 @@ import {
   type SubjectKind,
 } from '@/domain/exams';
 import {ExamPaper} from './exam-paper';
+import {PaperRibbon, type PaperEditing} from './paper-edit';
 import {EquationDialog, NodeTools, PrintCheck} from './exam-tools';
 import {useDigits} from './digits-provider';
 import {ar} from '@/i18n/ar';
@@ -583,6 +585,26 @@ function ExamEditor({
   // Shows, prints and saves the teacher's copy with the model answers.
   const [answers, setAnswers] = useState(false);
   const [bankOpen, setBankOpen] = useState(false);
+  // «تحرير على الورقة»: the preview becomes the editor.
+  const [onPaper, setOnPaper] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const paperEdit: PaperEditing = {
+    node: (id, patch) =>
+      change(d => {
+        const walk = <T extends ExamNode>(list: T[]): T[] =>
+          list.map(n =>
+            n.id === id
+              ? ({...n, ...patch} as T)
+              : 'children' in n
+                ? ({...n, children: walk(n.children as ExamNode[])} as T)
+                : n
+          );
+        return {...d, questions: walk(d.questions)};
+      }),
+    header: (key, value) => setHeader({[key]: value}),
+    selected: picked,
+    select: setPicked,
+  };
   // Folded questions and branches (by id): only their first line shows, so a long paper stays easy to move around.
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
   const fold = {
@@ -633,6 +655,20 @@ function ExamEditor({
               ? ar.examNotSaved
               : ar.examSaving}
         </span>
+        <button
+          type="button"
+          aria-pressed={onPaper}
+          className={`flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold ${onPaper ? 'border-primary bg-primary text-white' : 'border-border bg-card'}`}
+          onClick={() => {
+            setOnPaper(v => !v);
+            setPicked(null);
+            // On a phone the paper is its own tab.
+            setView('preview');
+          }}
+        >
+          <PenLine className="size-4" />
+          {ar.paperEdit.toggle}
+        </button>
         <label className="flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-600/40 px-2.5 text-xs font-semibold text-emerald-900 dark:text-emerald-100">
           <input type="checkbox" checked={answers} onChange={e => setAnswers(e.target.checked)} />
           {ar.examTools.answerCopy}
@@ -679,7 +715,9 @@ function ExamEditor({
           </button>
         ))}
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div
+        className={`grid items-start gap-4 ${onPaper ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}`}
+      >
         <div className={`min-w-0 space-y-4 ${view === 'edit' ? '' : 'hidden lg:block'}`}>
           <details className="panel group" open>
             <FoldSummary className="px-5 py-4 font-bold">{ar.examHeader}</FoldSummary>
@@ -760,7 +798,7 @@ function ExamEditor({
           </section>
         </div>
         <div className={`min-w-0 lg:sticky lg:top-24 ${view === 'preview' ? '' : 'hidden lg:block'}`}>
-          <Preview doc={doc} answers={answers} />
+          <Preview doc={doc} answers={answers} edit={onPaper ? paperEdit : undefined} setStyle={setStyle} />
         </div>
       </div>
       {/* Full-size copy used for PDF and PNG, outside the visible scaled preview. */}
@@ -771,7 +809,17 @@ function ExamEditor({
   );
 }
 
-function Preview({doc, answers}: {doc: ExamDocument; answers: boolean}) {
+function Preview({
+  doc,
+  answers,
+  edit,
+  setStyle,
+}: {
+  doc: ExamDocument;
+  answers: boolean;
+  edit?: PaperEditing;
+  setStyle: (p: Partial<ExamStyle>) => void;
+}) {
   const digits = useDigits();
   const box = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(0.5);
@@ -817,6 +865,7 @@ function Preview({doc, answers}: {doc: ExamDocument; answers: boolean}) {
           </button>
         </div>
       </div>
+      {edit && <PaperRibbon doc={doc} setStyle={setStyle} />}
       {/* Laid out left to right so the scaled sheet starts at the edge; the paper keeps its own direction. */}
       <div
         ref={box}
@@ -835,7 +884,7 @@ function Preview({doc, answers}: {doc: ExamDocument; answers: boolean}) {
             style={{transform: `scale(${scale})`, transformOrigin: 'top left', width: 794}}
             className="shadow-lg"
           >
-            <ExamPaper doc={doc} digits={digits} gap={16} answers={answers} />
+            <ExamPaper doc={doc} digits={digits} gap={16} answers={answers} edit={edit} />
           </div>
         </div>
       </div>

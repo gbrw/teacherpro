@@ -1,7 +1,7 @@
 'use client';
 import {RichEditor} from './rich-editor';
 import {appendPlain, plainText} from '@/lib/rich-text';
-import {AlignCenter, AlignLeft, AlignRight, Printer} from 'lucide-react';
+import {AlignCenter, AlignLeft, AlignRight, Library, Printer} from 'lucide-react';
 import {useApple} from '@/lib/device';
 import {printElement} from '@/lib/print';
 import Link from 'next/link';
@@ -53,6 +53,7 @@ import {
   subjectTools,
   type ExamDocument,
   type ExamNode,
+  type ExamQuestion,
   type ExamRecord,
   type ExamStyle,
   type ExamSummary,
@@ -65,7 +66,7 @@ import {ExamPaper} from './exam-paper';
 import {EquationDialog, NodeTools, PrintCheck} from './exam-tools';
 import {useDigits} from './digits-provider';
 import {ar} from '@/i18n/ar';
-import {QuestionBank} from './question-bank';
+import {QuestionBank, SaveExamQuestion} from './question-bank';
 import {teacherSubjectKinds} from '@/domain/exam-defaults';
 import {draftsFor, dropDraft, findDraft, isOffline, keepDraft, uploadDrafts} from '@/lib/exam-drafts';
 
@@ -708,6 +709,7 @@ function ExamEditor({
                 subject={subject}
                 tools={subjectTools[subject]}
                 figures={subjectFigures[subject]}
+                bank={{workspaceId, demo, subjects: defaults.subjectRefs ?? [], header: doc.header}}
               />
             ))}
             <AddButtons
@@ -863,6 +865,7 @@ function NodeCard({
   subject,
   tools,
   figures,
+  bank,
 }: {
   node: ExamNode;
   path: Path;
@@ -873,10 +876,18 @@ function NodeCard({
   subject: SubjectKind;
   tools: ExamTool[];
   figures: FigureType[];
+  // Questions (not branches or points) can be saved to the question bank.
+  bank?: {
+    workspaceId: string;
+    demo: boolean;
+    subjects: {id: string; name: string}[];
+    header: {right: string; center: string; left: string};
+  };
 }) {
   const level = path.length; // 1 question, 2 branch, 3 point
   const insert = useRef<((text: string) => void) | null>(null);
   const [equation, setEquation] = useState<'math' | 'chem' | null>(null);
+  const [saving, setSaving] = useState(false);
   const i = path.at(-1)!;
   const children = 'children' in node ? (node.children as ExamNode[]) : [];
   const name = `${label} ${plainText(node.text).slice(0, 30)}`.trim();
@@ -968,6 +979,17 @@ function NodeCard({
         >
           <ArrowDown className="size-4" />
         </button>
+        {bank && (
+          <button
+            type="button"
+            className={iconBtn}
+            aria-label={`${ar.questionBank.saveOne}: ${name}`}
+            aria-expanded={saving}
+            onClick={() => setSaving(v => !v)}
+          >
+            <Library className="size-4" />
+          </button>
+        )}
         <button
           type="button"
           className={iconBtn}
@@ -985,6 +1007,15 @@ function NodeCard({
           <Trash2 className="size-4" />
         </button>
       </div>
+      {bank && saving && (
+        <SaveExamQuestion
+          {...bank}
+          question={node as ExamQuestion}
+          style={style}
+          label={label}
+          onClose={() => setSaving(false)}
+        />
+      )}
       <DictatedText
         label={`${ar.examText}: ${label}`}
         value={node.text}

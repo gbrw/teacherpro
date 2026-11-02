@@ -11,6 +11,9 @@ import {
   type Difficulty,
   type Question,
 } from '@/domain/quiz';
+import {examToBank, guessAnswer, headerLabels, needsAnswer} from '@/domain/exam-bank';
+import type {ExamQuestion, ExamStyle} from '@/domain/exams';
+import {plainText} from '@/lib/rich-text';
 
 const t = ar.questionBank;
 const demoItems: BankItem[] = [
@@ -304,6 +307,166 @@ export function SaveToBank({
           {message}
         </span>
       )}
+    </div>
+  );
+}
+
+// One question of a paper saved to the bank. The bank needs the right choice of a choice question and the answer of
+// a true/false one; they are read from the model answer when written there, otherwise the teacher picks them here.
+export function SaveExamQuestion({
+  workspaceId,
+  demo,
+  question,
+  style,
+  subjects,
+  header,
+  label,
+  onClose,
+}: {
+  workspaceId: string;
+  demo: boolean;
+  question: ExamQuestion;
+  style: ExamStyle;
+  subjects: {id: string; name: string}[];
+  header: {right: string; center: string; left: string};
+  label: string;
+  onClose: () => void;
+}) {
+  const labels = headerLabels(header);
+  const guess = guessAnswer(question);
+  const need = needsAnswer(question);
+  const [subjectId, setSubjectId] = useState(
+    () => subjects.find(s => labels.subject && (s.name === labels.subject || labels.subject.includes(s.name)))?.id ?? ''
+  );
+  const [stage, setStage] = useState(labels.stage),
+    [unit, setUnit] = useState(''),
+    [difficulty, setDifficulty] = useState<Difficulty>('medium'),
+    [choice, setChoice] = useState<number | undefined>(guess.choice),
+    [truth, setTruth] = useState<boolean | undefined>(guess.truth),
+    [busy, setBusy] = useState(false),
+    [message, setMessage] = useState(''),
+    [done, setDone] = useState(false);
+  const item = examToBank(question, style, {choice, truth});
+  const options = question.options.map((o, i) => ({i, text: plainText(o).trim()})).filter(o => o.text);
+  return (
+    <div
+      className="mt-2 space-y-2 rounded-xl border border-primary/25 bg-primary/5 p-3 text-sm"
+      role="group"
+      aria-label={`${t.saveOne}: ${label}`}
+    >
+      <div className="flex flex-wrap items-end gap-2">
+        {subjects.length > 0 && (
+          <label className="field">
+            <span className="text-xs">{t.subject}</span>
+            <select className="control !min-h-9" value={subjectId} onChange={e => setSubjectId(e.target.value)}>
+              <option value="">{t.all}</option>
+              {subjects.map(s => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="field">
+          <span className="text-xs">{t.stage}</span>
+          <input className="control !min-h-9" maxLength={60} value={stage} onChange={e => setStage(e.target.value)} />
+        </label>
+        <label className="field">
+          <span className="text-xs">{t.unit}</span>
+          <input className="control !min-h-9" maxLength={100} value={unit} onChange={e => setUnit(e.target.value)} />
+        </label>
+        <label className="field">
+          <span className="text-xs">{t.difficulty}</span>
+          <select
+            className="control !min-h-9"
+            value={difficulty}
+            onChange={e => setDifficulty(e.target.value as Difficulty)}
+          >
+            {(Object.keys(difficulties) as Difficulty[]).map(d => (
+              <option key={d} value={d}>
+                {difficulties[d]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {need === 'choice' && (
+          <label className="field">
+            <span className="text-xs">{t.rightChoice}</span>
+            <select
+              className="control !min-h-9"
+              value={choice ?? ''}
+              onChange={e => setChoice(e.target.value === '' ? undefined : Number(e.target.value))}
+            >
+              <option value="">{t.pickRight}</option>
+              {options.map(o => (
+                <option key={o.i} value={o.i}>
+                  {o.text.slice(0, 60)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {need === 'truth' && (
+          <label className="field">
+            <span className="text-xs">{t.rightChoice}</span>
+            <select
+              className="control !min-h-9"
+              value={truth === undefined ? '' : String(truth)}
+              onChange={e => setTruth(e.target.value === '' ? undefined : e.target.value === 'true')}
+            >
+              <option value="">{t.pickRight}</option>
+              <option value="true">{t.true}</option>
+              <option value="false">{t.false}</option>
+            </select>
+          </label>
+        )}
+      </div>
+      {item && <p className="text-xs text-muted-foreground">{t.savedAs(questionTypes[item.type])}</p>}
+      {!item && <p className="text-xs text-amber-800 dark:text-amber-200">{need ? t.needRight : t.needText}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className="btn-secondary gap-2"
+          disabled={busy || !item || done}
+          onClick={async () => {
+            if (!item) return;
+            setBusy(true);
+            setMessage('');
+            try {
+              if (!demo) {
+                const r = await fetch('/api/quizzes/bank', {
+                  method: 'POST',
+                  headers: {'Content-Type': 'application/json'},
+                  body: JSON.stringify({
+                    workspaceId,
+                    action: 'bank.save',
+                    items: [{question: item, subjectId: subjectId || null, stage, unit, difficulty}],
+                  }),
+                });
+                if (!r.ok) throw new Error();
+              }
+              setDone(true);
+              setMessage(t.saved(1));
+            } catch {
+              setMessage(t.error);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <Library className="size-4" />}
+          {t.saveOne}
+        </button>
+        <button type="button" className="btn-secondary" onClick={onClose}>
+          {done ? t.close : t.cancel}
+        </button>
+        {message && (
+          <span role="status" className="text-xs">
+            {message}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

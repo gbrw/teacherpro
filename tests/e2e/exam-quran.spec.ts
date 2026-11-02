@@ -64,3 +64,17 @@ test('a memorization question «اكتب من … إلى …» keeps the verses 
   await expect(paper).toContainText('اللَّهُ الصَّمَدُ (٢)');
   await expect(paper).toContainText('سورة الإخلاص: ١-٣');
 });
+
+test('a paper question is saved to the question bank, with its right answer picked', async ({page}) => {
+  const q1 = page.getByRole('article', {name: 'السؤال الأول'});
+  await q1.getByLabel('نوع السؤال: السؤال الأول').selectOption('truefalse');
+  await q1.getByLabel('نص: السؤال الأول').fill('الصدقة تطهر المال.');
+  await q1.getByRole('button', {name: /^حفظ في بنك الأسئلة: السؤال الأول/}).click();
+  const panel = q1.getByRole('group', {name: 'حفظ في بنك الأسئلة: السؤال الأول'});
+  await expect(panel.getByLabel('الصف')).toHaveValue('الخامس');
+  const save = panel.getByRole('button', {name: 'حفظ في بنك الأسئلة'});
+  await expect(save).toBeDisabled();
+  await panel.getByLabel('الإجابة الصحيحة').selectOption('true');
+  await save.click();
+  await expect(panel.getByRole('status')).toContainText('حُفظ 1 سؤال في البنك.');
+});

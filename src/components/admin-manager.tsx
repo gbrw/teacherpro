@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import {FeedbackAdmin} from './feedback-admin';
 import {PlatformAdmin} from './platform-admin';
+import {PlanCatalogAdmin} from './plan-catalog-admin';
 import {feedbackAr} from '@/i18n/feedback-ar';
 import {liveFeedbackApi} from '@/lib/feedback-client';
 import {createFeedbackDemo} from '@/demo/feedback-demo';
@@ -1004,8 +1005,9 @@ export function AdminManager({
                 <p className="text-xs leading-6 text-muted-foreground">{a.privacy}</p>
               </section>
             )}
+            {state.tab === 'plans' && <PlanCatalogAdmin canWrite={allowed('plans.write')} demo={!!dataset} />}
             {!['overview', 'support'].includes(state.tab) && (
-              <>
+              <Advanced on={state.tab === 'plans'}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <form
                     className="flex w-full flex-wrap gap-2 sm:w-auto"
@@ -1157,7 +1159,7 @@ export function AdminManager({
                     </p>
                   )
                 )}
-              </>
+              </Advanced>
             )}
             {editor && (
               <AdminEditor
@@ -1188,6 +1190,16 @@ const tabIcons: Record<AdminTab, LucideIcon> = {
   flags: ToggleRight,
   support: Info,
 };
+// On the plans tab the raw rows (old plans, monthly and yearly apart) sit under the plan cards, folded.
+function Advanced({on, children}: {on: boolean; children: React.ReactNode}) {
+  if (!on) return <>{children}</>;
+  return (
+    <details className="panel space-y-4 p-4">
+      <summary className="cursor-pointer text-sm font-bold">{ar.planCatalog.advanced}</summary>
+      <div className="mt-4 space-y-4">{children}</div>
+    </details>
+  );
+}
 function TargetSummary({action, row}: {action: AdminCommand['action']; row: AdminRow}) {
   if (action === 'flag.update') {
     const f = row as AdminFlag;

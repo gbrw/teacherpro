@@ -53,6 +53,8 @@ test('suspension and restoration need explicit confirmation and create reviewabl
 });
 test('trial and paid plan editors save explicit features, limits and catalogue prices', async ({page}) => {
   await tab(page, 'الباقات والأسعار');
+  // The raw plan rows sit folded under the plan cards.
+  await page.getByText('كل صفوف الباقات (متقدم)').click();
   const row = page.getByRole('row').filter({hasText: 'تجربة مجانية · 30 يومًا'});
   await row.getByRole('button', {name: 'تعديل', exact: true}).click();
   const dialog = page.getByRole('dialog');

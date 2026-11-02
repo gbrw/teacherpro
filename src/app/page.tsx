@@ -395,8 +395,8 @@ export default async function Home() {
               السنوي يوفّر حتى 30%. الذكاء الاصطناعي ضمن الشاملة PRO.
             </p>
           </div>
-          <PricingTable tiers={plans} />
-          {!plans.length && <p className="text-center text-sm">تعذر تحميل الباقات حاليًا. أعد المحاولة لاحقًا.</p>}
+          <PricingTable tiers={plans.tiers} free={plans.free} />
+          {!plans.tiers.length && <p className="text-center text-sm">تعذر تحميل الباقات حاليًا. أعد المحاولة لاحقًا.</p>}
           <p className="mt-6 text-center text-xs leading-6 text-muted-foreground">
             الأسعار بالدينار العراقي للفترة كاملة. الاشتراك يُطلب عبر واتساب ويُفعَّل بعد الدفع، دون أي تجديد أو خصم
             تلقائي.

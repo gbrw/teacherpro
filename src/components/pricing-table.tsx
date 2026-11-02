@@ -12,9 +12,10 @@ import {
   planName,
   savingAmount,
   savingPercent,
-  sectionLimit,
+  freeCard,
   tierFeatureOrder,
   type Period,
+  type FreeCard,
   type PricedTier,
 } from '@/domain/plan-tiers';
 
@@ -27,6 +28,7 @@ export function PricingTable({
   ctaLabel = 'ابدأ تجربتك المجانية',
   current,
   showFree = true,
+  free = freeCard,
 }: {
   tiers: PricedTier[];
   cta?: (tier: PricedTier, months: Period) => ReactNode;
@@ -35,6 +37,7 @@ export function PricingTable({
   current?: string;
   // The FREE card (hidden where only paid upgrades are offered).
   showFree?: boolean;
+  free?: FreeCard;
 }) {
   const digits = useDigits();
   const number = (v: number) => formatNumber(v, digits);
@@ -79,9 +82,9 @@ export function PricingTable({
       </div>
       <div className={`grid gap-5 sm:grid-cols-2 ${showFree ? 'xl:grid-cols-4' : 'lg:grid-cols-3'}`}>
         {showFree && (
-          <article aria-label="المجانية" className="flex flex-col rounded-3xl border border-border bg-card p-6 sm:p-7">
-            <h3 className="text-xl font-bold">المجانية</h3>
-            <p className="mt-1 text-sm text-muted-foreground">دائمة، لكل مدرّس</p>
+          <article aria-label={free.name} className="flex flex-col rounded-3xl border border-border bg-card p-6 sm:p-7">
+            <h3 className="text-xl font-bold">{free.name}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">{free.tagline}</p>
             <div className="my-6">
               <p className="text-4xl font-extrabold tracking-tight">
                 {number(0)} <span className="text-base font-semibold text-muted-foreground">د.ع</span>
@@ -97,7 +100,7 @@ export function PricingTable({
               ))}
               <li className="flex items-start gap-2">
                 <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label="متاح" />
-                حتى {number(sectionLimit)} شعب نشطة
+                حتى {number(free.sections)} شعب نشطة
               </li>
             </ul>
             {!cta && (
@@ -145,8 +148,12 @@ export function PricingTable({
                 )}
               </div>
               <p className="mb-5 border-y border-border py-4 text-sm">
-                {t.key === 'grades' ? 'كل ما في المجانية' : t.key === 'exams' ? 'كل ما في الدرجات' : 'كل ما في الامتحانات'}،
-                وحتى <b>{number(t.limits.max_classes)}</b> شعبة نشطة
+                {t.key === 'grades'
+                  ? 'كل ما في المجانية'
+                  : t.key === 'exams'
+                    ? 'كل ما في الدرجات'
+                    : 'كل ما في الامتحانات'}
+                ، وحتى <b>{number(t.sections)}</b> شعبة نشطة
               </p>
               <ul className="mb-7 flex-1 space-y-3 text-sm">
                 {tierFeatureOrder.map(k => (

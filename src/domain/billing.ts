@@ -101,6 +101,9 @@ export type Plan = {
   periodMonths: number | null;
   features: Record<FeatureKey, boolean>;
   limits: Record<LimitKey, number | null>;
+  tagline?: string | null;
+  highlight?: boolean | null;
+  maxSections?: number | null;
 };
 export type Checkout = {
   id: string;

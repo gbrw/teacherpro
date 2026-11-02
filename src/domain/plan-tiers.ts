@@ -20,7 +20,14 @@ export type Tier = {
   prices: Record<Period, number>;
   features: Record<FeatureKey, boolean>;
   limits: Record<LimitKey, number>;
+  // Active sections allowed (subscription_plans.max_sections).
+  sections: number;
 };
+// FREE as shown on the pricing page; the admin can change its name, description and section limit.
+export type FreeCard = {name: string; tagline: string; sections: number};
+export const freeCard: FreeCard = {name: 'المجانية', tagline: 'دائمة، لكل مدرّس', sections: sectionLimits.free};
+// Drops « · شهري» / « · سنوي» from a plan row's name.
+export const tierName = (name: string) => name.replace(/ · (شهري|سنوي)$/, '');
 
 const off = Object.fromEntries(featureKeys.map(k => [k, false])) as Record<FeatureKey, boolean>;
 const base = {
@@ -43,6 +50,7 @@ export const tiers: Tier[] = [
     prices: {1: 5000, 12: 45000},
     features: {...base, grades: true, advanced_reports: true, advanced_analytics: true},
     limits: limits(sectionLimits.grades),
+    sections: sectionLimits.grades,
   },
   {
     key: 'exams',
@@ -52,6 +60,7 @@ export const tiers: Tier[] = [
     prices: {1: 7000, 12: 60000},
     features: {...base, grades: true, advanced_reports: true, advanced_analytics: true, exam_designer: true},
     limits: limits(sectionLimits.exams),
+    sections: sectionLimits.exams,
   },
   {
     key: 'pro',
@@ -61,6 +70,7 @@ export const tiers: Tier[] = [
     prices: {1: 12000, 12: 100000},
     features: Object.fromEntries(featureKeys.map(k => [k, true])) as Record<FeatureKey, boolean>,
     limits: limits(sectionLimits.pro),
+    sections: sectionLimits.pro,
   },
 ];
 
@@ -110,22 +120,30 @@ export const freeIncludes = [
 // Public pricing table rows: one per tier, with the published price of each duration (missing durations are absent).
 export type PricedTier = Omit<Tier, 'prices'> & {prices: Partial<Record<Period, number>>};
 
-// Groups plan rows (one per tier and duration) into tiers. Features and limits come from the rows, since the admin
-// may change them; names and descriptions come from the catalogue. Rows outside the three tiers are ignored.
-export function toPricedTiers(
-  rows: {
-    code: string;
-    priceIqd: number | null;
-    features: Partial<Record<FeatureKey, boolean | null>>;
-    limits: Partial<Record<LimitKey, number | null>>;
-  }[]
-): PricedTier[] {
+// Groups plan rows (one per tier and duration) into tiers. Everything the admin edits (name, description, badge, prices,
+// features, limits, sections) comes from the rows; the catalogue fills what a row does not carry. Rows outside the three
+// tiers are ignored.
+export type PlanRow = {
+  code: string;
+  priceIqd: number | null;
+  features: Partial<Record<FeatureKey, boolean | null>>;
+  limits: Partial<Record<LimitKey, number | null>>;
+  name?: string | null;
+  tagline?: string | null;
+  highlight?: boolean | null;
+  maxSections?: number | null;
+};
+export function toPricedTiers(rows: PlanRow[]): PricedTier[] {
   return tiers
     .map(tier => {
       const own = rows.filter(r => parsePlanCode(r.code)?.tier === tier.key && r.priceIqd !== null);
       const sample = own[0];
       return {
         ...tier,
+        name: sample?.name ? tierName(sample.name) : tier.name,
+        audience: sample?.tagline ?? tier.audience,
+        highlight: sample?.highlight ?? tier.highlight,
+        sections: sample?.maxSections ?? tier.sections,
         prices: Object.fromEntries(own.map(r => [parsePlanCode(r.code)!.months, r.priceIqd!])),
         features: sample
           ? (Object.fromEntries(featureKeys.map(k => [k, sample.features[k] === true])) as Record<FeatureKey, boolean>)

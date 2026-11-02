@@ -17,7 +17,18 @@ export function getBilling(actorId: string, workspaceId: string) {
       workspaceId,
     ]);
     if (!rows[0]?.state) throw new AcademicError('NOT_FOUND');
-    return {...rows[0].state, providerReady: waylReady()};
+    const state = rows[0].state;
+    // What the admin sets per plan (0056): description, badge and section limit, for the upgrade cards.
+    const meta = new Map(
+      (
+        await client.query<{id: string; tagline: string | null; highlight: boolean; maxSections: number | null}>(
+          'SELECT id,tagline,highlight,max_sections AS "maxSections" FROM subscription_plans WHERE id = ANY($1::uuid[])',
+          [state.plans.map(p => p.id)]
+        )
+      ).rows.map(r => [r.id, r])
+    );
+    const plans = state.plans.map(p => ({...p, ...(meta.has(p.id) ? meta.get(p.id) : {})}));
+    return {...state, plans, providerReady: waylReady()};
   });
 }
 export function getEntitlements(actorId: string, workspaceId: string) {

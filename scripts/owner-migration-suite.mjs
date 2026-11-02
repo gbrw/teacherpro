@@ -44,6 +44,8 @@ export async function ownerMigrationSuite() {
     if (tier.free?.m !== 10 || tier.grades_1m?.m !== 15 || tier.exams_1m?.m !== 20 || tier.pro_12m?.m !== 30)
       throw new Error('PLAN_SECTION_LIMITS_NOT_SET');
     if (tier.exams_1m?.g !== true) throw new Error('EXAMS_WITHOUT_GRADES');
+    const tagline = (await db.query("SELECT tagline FROM subscription_plans WHERE code='grades_1m'")).rows[0]?.tagline;
+    if (!tagline) throw new Error('PLAN_TAGLINES_NOT_SET');
     await db.exec('REVOKE teacherpro_bootstrap FROM CURRENT_USER;COMMIT;');
     const perms = Object.fromEntries(roles.rows.map(r => [r.code, r.p]));
     if (!perms.operator?.includes('feedback.moderate') || !perms.operator?.includes('support.tickets'))

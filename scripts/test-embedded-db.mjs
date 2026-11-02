@@ -30,6 +30,7 @@ import {bankSuite} from './bank-suite.mjs';
 import {aiProSuite} from './ai-pro-suite.mjs';
 import {platformSuite} from './platform-suite.mjs';
 import {planBookSuite} from './plan-book-suite.mjs';
+import {planCatalogSuite} from './plan-catalog-suite.mjs';
 import {ownerMigrationSuite} from './owner-migration-suite.mjs';
 const db = new PGlite();
 try {
@@ -64,6 +65,7 @@ try {
   await aiProSuite(db);
   await platformSuite(db);
   await planBookSuite(db);
+  await planCatalogSuite(db);
   await ownerMigrationSuite();
 } catch (error) {
   console.error(error.message);

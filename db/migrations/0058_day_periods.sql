@@ -1,6 +1,9 @@
 -- Periods per weekday: a school day can have its own number of lessons (Sunday 5, Monday 0, Tuesday 2 …).
 -- day_periods[1..7] = Sunday … Saturday, each 0 to 12. NULL keeps the old single «periods» for every day.
 -- «periods» stays as the largest day, so older pages still draw the whole grid.
+-- The two functions belong to teacherpro_calendar; replacing them needs that role for the length of the migration.
+GRANT teacherpro_calendar TO CURRENT_USER;
+
 ALTER TABLE school_calendars ADD COLUMN day_periods smallint[]
  CHECK(day_periods IS NULL OR (cardinality(day_periods)=7 AND 0<=ALL(day_periods) AND 12>=ALL(day_periods)));
 
@@ -95,3 +98,5 @@ DECLARE actor uuid:=private.actor_id();wid uuid;act text:=cmd->>'action';c schoo
  INSERT INTO audit_logs(workspace_id,actor_id,action,operation_id) VALUES(wid,actor,'calendar.'||act,(cmd->>'operationId')::uuid);
  RETURN jsonb_build_object('id',rid);
 END $$;
+
+REVOKE teacherpro_calendar FROM CURRENT_USER;

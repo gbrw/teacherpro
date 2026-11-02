@@ -242,7 +242,7 @@ function AdminEditor({
         </div>
         {editor.row && !isPlan && <TargetSummary action={editor.action} row={editor.row} />}
         <p
-          className={`rounded-xl p-4 text-sm leading-7 ${['workspace.erase', 'subscription.cancel'].includes(editor.action) ? 'bg-red-500/8 text-red-800 dark:text-red-200' : 'bg-muted'}`}
+          className={`rounded-xl p-4 text-sm leading-7 ${['workspace.erase', 'subscription.cancel'].includes(editor.action) ? 'bg-danger/8 text-danger' : 'bg-muted'}`}
         >
           {isTrial
             ? a.trialHint
@@ -450,7 +450,7 @@ function AdminEditor({
           {a.confirmation}
         </label>
         {(error || serverError) && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {error || serverError}
           </p>
         )}
@@ -514,12 +514,12 @@ const columns: Partial<Record<AdminTab, [string, string][]>> = {
   ],
 };
 const badgeTone: Record<string, string> = {
-  active: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
+  active: 'bg-success/12 text-success',
   trialing: 'bg-sky-500/12 text-sky-700 dark:text-sky-300',
-  verified: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
-  expired: 'bg-red-500/12 text-red-700 dark:text-red-300',
-  suspended: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
-  past_due: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
+  verified: 'bg-success/12 text-success',
+  expired: 'bg-danger/12 text-danger',
+  suspended: 'bg-warning/15 text-warning',
+  past_due: 'bg-warning/15 text-warning',
 };
 function StatusBadge({status, label}: {status: string; label?: string}) {
   return (
@@ -556,7 +556,7 @@ function Remaining({endsAt}: {endsAt: string}) {
     <span className="block whitespace-nowrap">
       {date(endsAt)}
       <span
-        className={`block text-xs ${days <= 0 ? 'text-red-600 dark:text-red-300' : days <= 7 ? 'font-bold text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`}
+        className={`block text-xs ${days <= 0 ? 'text-danger' : days <= 7 ? 'font-bold text-warning' : 'text-muted-foreground'}`}
       >
         {days <= 0 ? a.ended : a.daysLeft(days)}
       </span>
@@ -948,7 +948,7 @@ export function AdminManager({
             {error && !editor && (
               <p
                 role="alert"
-                className="rounded-xl border border-red-500/30 bg-red-500/8 p-4 text-sm text-red-600 dark:text-red-300"
+                className="rounded-xl border border-danger/30 bg-danger/8 p-4 text-sm text-danger"
               >
                 {error}
               </p>
@@ -956,7 +956,7 @@ export function AdminManager({
             {notice && (
               <p
                 role="status"
-                className="rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-4 text-sm text-emerald-800 dark:text-emerald-200"
+                className="rounded-xl border border-success/30 bg-success/8 p-4 text-sm text-success"
               >
                 {notice}
               </p>
@@ -1070,7 +1070,7 @@ export function AdminManager({
                   <p className="text-sm leading-7 text-muted-foreground">{a.paymentsHint}</p>
                 )}
                 {state.tab === 'flags' && (
-                  <p className="rounded-xl border border-amber-500/30 bg-amber-500/8 p-4 text-sm leading-7">
+                  <p className="rounded-xl border border-warning/30 bg-warning/8 p-4 text-sm leading-7">
                     {a.flagsHint}
                   </p>
                 )}
@@ -1115,7 +1115,7 @@ export function AdminManager({
                                     <button
                                       key={b.label}
                                       disabled={busy}
-                                      className={`${b.tone === 'primary' ? 'btn-primary' : 'btn-secondary'} whitespace-nowrap ${b.tone === 'danger' ? 'text-red-600 dark:text-red-300' : ''}`}
+                                      className={`${b.tone === 'primary' ? 'btn-primary' : 'btn-secondary'} whitespace-nowrap ${b.tone === 'danger' ? 'text-danger' : ''}`}
                                       onClick={b.run}
                                     >
                                       {b.label}
@@ -1345,19 +1345,19 @@ function Overview({
     {
       key: 'activeSubscriptions',
       icon: CircleCheck,
-      tone: 'text-emerald-600 dark:text-emerald-300',
+      tone: 'text-success',
       tab: 'subscriptions',
       filter: 'active',
     },
     {
       key: 'expiredSubscriptions',
       icon: CircleX,
-      tone: 'text-red-600 dark:text-red-300',
+      tone: 'text-danger',
       tab: 'subscriptions',
       filter: 'expired',
     },
-    {key: 'suspendedUsers', icon: UserX, tone: 'text-amber-600 dark:text-amber-300', tab: 'users'},
-    {key: 'suspendedWorkspaces', icon: Ban, tone: 'text-amber-600 dark:text-amber-300', tab: 'workspaces'},
+    {key: 'suspendedUsers', icon: UserX, tone: 'text-warning', tab: 'users'},
+    {key: 'suspendedWorkspaces', icon: Ban, tone: 'text-warning', tab: 'workspaces'},
   ];
   const ending = overview.endingSoon ?? [],
     recent = overview.recentWorkspaces ?? [];
@@ -1381,7 +1381,7 @@ function Overview({
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="panel p-5" aria-labelledby="ending-soon">
           <h3 id="ending-soon" className="flex items-center gap-2 font-bold">
-            <Hourglass className="size-5 text-amber-600 dark:text-amber-300" />
+            <Hourglass className="size-5 text-warning" />
             {a.endingSoonTitle}
           </h3>
           <p className="mt-1 text-sm leading-7 text-muted-foreground">{a.endingSoonHint}</p>

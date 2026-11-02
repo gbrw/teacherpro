@@ -210,12 +210,12 @@ function SettingsContent({
           <p className="rounded-2xl border border-border bg-card p-4 text-sm leading-7">{ar.settingsPage.demo}</p>
         )}
         {error && (
-          <p role="alert" className="rounded-xl bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">
+          <p role="alert" className="rounded-xl bg-danger/10 p-4 text-sm text-danger">
             {error}
           </p>
         )}
         {notice && (
-          <p role="status" className="rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-800 dark:text-emerald-200">
+          <p role="status" className="rounded-xl bg-success/10 p-4 text-sm text-success">
             {notice}
           </p>
         )}
@@ -339,7 +339,7 @@ function SettingsContent({
               </label>
             )}
             {!state.workspace.editable && (
-              <p className="rounded-xl bg-amber-500/10 p-3 text-sm">{ar.settingsPage.readOnly}</p>
+              <p className="rounded-xl bg-warning/10 p-3 text-sm">{ar.settingsPage.readOnly}</p>
             )}
             <button className="btn-primary" disabled={busy || !state.workspace.editable}>
               {ar.settingsPage.saveSchool}
@@ -364,12 +364,12 @@ function SettingsContent({
           <ThemePicker />
           <DigitsSetting />
         </section>
-        <section className="rounded-2xl border border-red-500/30 bg-card p-6">
-          <h2 className="text-sm font-bold text-red-700 dark:text-red-300">{ar.settingsPage.deleteTitle}</h2>
+        <section className="rounded-2xl border border-danger/30 bg-card p-6">
+          <h2 className="text-sm font-bold text-danger">{ar.settingsPage.deleteTitle}</h2>
           <p className="mt-3 text-sm leading-7 text-muted-foreground">{ar.settingsPage.deleteHint}</p>
           <button
             type="button"
-            className="btn-secondary mt-4 text-red-700 dark:text-red-300"
+            className="btn-secondary mt-4 text-danger"
             onClick={() => setDeleting(true)}
           >
             {ar.settingsPage.deleteRequest}

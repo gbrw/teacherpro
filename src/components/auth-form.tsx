@@ -75,7 +75,7 @@ export function AuthForm({
   return (
     <div>
       {!enabled && (
-        <div className="mb-6 rounded-xl border border-amber-500/20 bg-amber-500/8 p-4 text-sm leading-7" role="status">
+        <div className="mb-6 rounded-xl border border-warning/20 bg-warning/8 p-4 text-sm leading-7" role="status">
           {ar.notConfigured} ·{' '}
           <Link className="text-primary underline" href="/setup">
             {ar.setupLink}

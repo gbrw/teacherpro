@@ -218,7 +218,7 @@ export function FilesManager({
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
+        <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
           {error}
         </p>
       )}
@@ -303,7 +303,7 @@ export function FilesManager({
                     {t.kinds.ask}
                   </button>
                   <button
-                    className="btn-secondary gap-1 text-red-600 dark:text-red-300"
+                    className="btn-secondary gap-1 text-danger"
                     disabled={!!busy}
                     aria-label={t.remove(f.name)}
                     onClick={() => void remove(f)}

@@ -47,10 +47,10 @@ export function ParentMessage({
   }
   const link = message ? whatsappTo(phone, message) : null;
   return (
-    <div className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+    <div className="space-y-3 rounded-xl border border-success/30 bg-success/5 p-4">
       {!message ? (
         <button type="button" className="btn-secondary gap-2" disabled={busy} onClick={() => void prepare()}>
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <MessageCircle className="size-4 text-emerald-600" />}
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <MessageCircle className="size-4 text-success" />}
           {busy ? t.loading : t.profileButton}
         </button>
       ) : (
@@ -84,7 +84,7 @@ export function ParentMessage({
         </>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

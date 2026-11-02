@@ -138,7 +138,7 @@ export function PlanCatalogAdmin({canWrite, demo}: {canWrite: boolean; demo: boo
       {error && (
         <p
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/8 p-3 text-sm text-red-700 dark:text-red-300"
+          className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger"
         >
           {error}
         </p>
@@ -146,7 +146,7 @@ export function PlanCatalogAdmin({canWrite, demo}: {canWrite: boolean; demo: boo
       {notice && (
         <p
           role="status"
-          className="rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-3 text-sm text-emerald-800 dark:text-emerald-200"
+          className="rounded-xl border border-success/30 bg-success/8 p-3 text-sm text-success"
         >
           {notice}
         </p>
@@ -155,7 +155,7 @@ export function PlanCatalogAdmin({canWrite, demo}: {canWrite: boolean; demo: boo
         <div
           role="note"
           aria-label={t.warnings}
-          className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-100"
+          className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm text-warning"
         >
           <p className="flex items-center gap-2 font-bold">
             <TriangleAlert className="size-4" aria-hidden />
@@ -362,7 +362,7 @@ function TierEditor({
                 {t.offered} ({k === '1' ? t.monthly : t.yearly})
               </label>
               {k === '12' && saving > 0 && (
-                <p className="text-xs text-emerald-700 dark:text-emerald-300">{t.saving(saving)}</p>
+                <p className="text-xs text-success">{t.saving(saving)}</p>
               )}
             </div>
           ))}
@@ -431,7 +431,7 @@ function TierEditor({
         />
       </label>
       {problem && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+        <p role="alert" className="text-sm text-danger">
           {problem}
         </p>
       )}

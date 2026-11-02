@@ -33,8 +33,8 @@ export function YearRollover({initial, demo = false}: {initial: GradeSnapshot; d
   const href = (path: string) => `${demo ? '/demo' : ''}/${path}${demo ? '' : `?workspace=${ws.id}`}`;
   if (done)
     return (
-      <section className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-emerald-500/30 bg-card p-6 text-center">
-        <CircleCheck className="mx-auto size-12 text-emerald-600" />
+      <section className="mx-auto max-w-2xl space-y-5 rounded-2xl border border-success/30 bg-card p-6 text-center">
+        <CircleCheck className="mx-auto size-12 text-success" />
         <h1 className="text-2xl font-bold">{t.doneTitle(name)}</h1>
         <p className="text-sm leading-7 text-muted-foreground">{t.doneText}</p>
         <dl className="grid grid-cols-3 gap-3 text-sm">
@@ -132,7 +132,7 @@ export function YearRollover({initial, demo = false}: {initial: GradeSnapshot; d
         ))}
       </ul>
       {error && !confirming && (
-        <p role="alert" className="rounded-xl bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">
+        <p role="alert" className="rounded-xl bg-danger/10 p-4 text-sm text-danger">
           {error}
         </p>
       )}
@@ -273,7 +273,7 @@ function ConfirmDialog(props: {
       </div>
       <p className="mt-3 text-sm leading-7 text-muted-foreground">{props.text}</p>
       {props.error && (
-        <p role="alert" className="mt-3 rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
+        <p role="alert" className="mt-3 rounded-xl bg-danger/10 p-3 text-sm text-danger">
           {props.error}
         </p>
       )}

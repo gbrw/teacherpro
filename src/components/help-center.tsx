@@ -56,9 +56,9 @@ function Status({tone, children}: {tone: 'muted' | 'primary' | 'warn' | 'ok' | '
   const c = {
     muted: 'bg-muted text-muted-foreground',
     primary: 'bg-primary/10 text-primary',
-    warn: 'bg-amber-500/15 text-amber-900 dark:text-amber-200',
-    ok: 'bg-emerald-500/12 text-emerald-800 dark:text-emerald-200',
-    bad: 'bg-red-500/10 text-red-700 dark:text-red-300',
+    warn: 'bg-warning/15 text-warning',
+    ok: 'bg-success/12 text-success',
+    bad: 'bg-danger/10 text-danger',
   }[tone];
   return (
     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${c}`}>{children}</span>
@@ -84,7 +84,7 @@ export function Alert({children, kind = 'error'}: {children: React.ReactNode; ki
   return (
     <p
       role={kind === 'error' ? 'alert' : 'status'}
-      className={`rounded-xl border p-3 text-sm leading-7 ${kind === 'error' ? 'border-red-500/30 bg-red-500/8 text-red-700 dark:text-red-300' : 'border-emerald-500/30 bg-emerald-500/8 text-emerald-800 dark:text-emerald-200'}`}
+      className={`rounded-xl border p-3 text-sm leading-7 ${kind === 'error' ? 'border-danger/30 bg-danger/8 text-danger' : 'border-success/30 bg-success/8 text-success'}`}
     >
       {children}
     </p>
@@ -285,7 +285,7 @@ function VoteButton({api, p, onChange}: {api: FeedbackApi; p: Proposal; onChange
         <span className="mt-0.5 tabular-nums">{p.votes}</span>
       </button>
       {error && (
-        <span role="alert" className="max-w-24 text-center text-[11px] text-red-600">
+        <span role="alert" className="max-w-24 text-center text-[11px] text-danger">
           {error}
         </span>
       )}
@@ -326,7 +326,7 @@ function ProposalCard({
           <span className="text-muted-foreground">{date(p.publishedAt ?? p.createdAt)}</span>
         </div>
         {p.mine && p.note && (
-          <p className="rounded-lg bg-amber-500/10 p-2 text-sm leading-7">
+          <p className="rounded-lg bg-warning/10 p-2 text-sm leading-7">
             <b>{f.adminNote}: </b>
             {p.note}
           </p>
@@ -589,7 +589,7 @@ function IdeaDetail({api, id, back}: {api: FeedbackApi; id: string; back: () => 
             </p>
           )}
           {p.mine && p.note && (
-            <p className="rounded-lg bg-amber-500/10 p-3 text-sm leading-7">
+            <p className="rounded-lg bg-warning/10 p-3 text-sm leading-7">
               <b>{f.adminNote}: </b>
               {p.note}
             </p>
@@ -683,13 +683,13 @@ function ReportForm({api, from, done}: {api: FeedbackApi; from: string; done: (i
                 checked={category === k}
                 onChange={() => setCategory(k)}
               />
-              {k === 'security' && <ShieldAlert className="size-4 text-red-600" />}
+              {k === 'security' && <ShieldAlert className="size-4 text-danger" />}
               {bugCategories[k]}
             </label>
           ))}
         </div>
         {category === 'security' && (
-          <p className="text-xs leading-6 text-red-700 dark:text-red-300">{f.securityHint}</p>
+          <p className="text-xs leading-6 text-danger">{f.securityHint}</p>
         )}
       </fieldset>
       <label className="field">
@@ -742,7 +742,7 @@ function ReportForm({api, from, done}: {api: FeedbackApi; from: string; done: (i
         />
       </label>
       <PicturePicker api={api} value={pics} onChange={setPics} label={f.pictures} />
-      <p className="rounded-xl bg-amber-500/10 p-3 text-xs leading-6">
+      <p className="rounded-xl bg-warning/10 p-3 text-xs leading-6">
         {f.sensitive} {f.diagnosticsNote}
       </p>
       {error && <Alert>{error}</Alert>}
@@ -785,7 +785,7 @@ export function Conversation({api, t, staff = false}: {api: FeedbackApi; t: Tick
       {t.messages.map(m => (
         <li
           key={m.id}
-          className={`max-w-[90%] rounded-2xl p-3 text-sm leading-7 ${m.internal ? 'border border-dashed border-amber-500/60 bg-amber-500/8' : m.fromStaff ? 'bg-muted' : 'ms-auto bg-primary/10'}`}
+          className={`max-w-[90%] rounded-2xl p-3 text-sm leading-7 ${m.internal ? 'border border-dashed border-warning/60 bg-warning/8' : m.fromStaff ? 'bg-muted' : 'ms-auto bg-primary/10'}`}
         >
           <p className="mb-1 text-xs font-semibold text-muted-foreground">
             {m.fromStaff ? (staff ? (m.sender ?? f.support) : f.support) : staff ? (m.sender ?? '') : f.you}

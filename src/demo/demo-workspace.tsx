@@ -33,9 +33,9 @@ export function DemoWorkspace() {
     <WorkspaceShell name={ar.demoTitle} school={ar.demoSchool} demo>
       <div
         role="status"
-        className="mb-7 flex gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/8 p-4 text-sm leading-7"
+        className="mb-7 flex gap-3 rounded-2xl border border-warning/30 bg-warning/8 p-4 text-sm leading-7"
       >
-        <FlaskConical className="mt-1 size-5 shrink-0 text-amber-600" />
+        <FlaskConical className="mt-1 size-5 shrink-0 text-warning" />
         {ar.demoNotice}
       </div>
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">

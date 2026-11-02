@@ -133,7 +133,7 @@ export function HeaderFooterEditor({layout, onChange}: {layout: ReportLayout; on
             </select>
           </label>
           {logoError && (
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-sm text-danger">
               {logoError}
             </p>
           )}

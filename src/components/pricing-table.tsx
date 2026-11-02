@@ -70,7 +70,7 @@ export function PricingTable({
                 {p === 12 ? 'سنوي' : 'شهري'}
                 {saving > 0 && (
                   <span
-                    className={`block text-[11px] font-normal ${months === p ? 'text-white/85' : 'text-emerald-700 dark:text-emerald-400'}`}
+                    className={`block text-[11px] font-normal ${months === p ? 'text-white/85' : 'text-success'}`}
                   >
                     وفّر حتى {number(saving)}%
                   </span>
@@ -94,12 +94,12 @@ export function PricingTable({
             <ul className="mb-7 flex-1 space-y-3 border-t border-border pt-5 text-sm">
               {freeIncludes.map(x => (
                 <li key={x} className="flex items-start gap-2">
-                  <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label="متاح" />
+                  <Check className="mt-0.5 size-4 shrink-0 text-success" aria-label="متاح" />
                   {x}
                 </li>
               ))}
               <li className="flex items-start gap-2">
-                <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label="متاح" />
+                <Check className="mt-0.5 size-4 shrink-0 text-success" aria-label="متاح" />
                 حتى {number(free.sections)} شعب نشطة
               </li>
             </ul>
@@ -159,7 +159,7 @@ export function PricingTable({
                 {tierFeatureOrder.map(k => (
                   <li key={k} className={`flex items-start gap-2 ${t.features[k] ? '' : 'text-muted-foreground'}`}>
                     {t.features[k] ? (
-                      <Check className="mt-0.5 size-4 shrink-0 text-emerald-600" aria-label="متاح" />
+                      <Check className="mt-0.5 size-4 shrink-0 text-success" aria-label="متاح" />
                     ) : (
                       <Minus className="mt-0.5 size-4 shrink-0" aria-label="غير متاح" />
                     )}

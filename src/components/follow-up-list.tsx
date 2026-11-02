@@ -28,10 +28,10 @@ export function FollowUpList({
     <section className="panel overflow-hidden" aria-labelledby="follow-up-title">
       <div className="border-b border-border px-4 py-3">
         <h2 id="follow-up-title" className="flex items-center gap-2 font-bold">
-          <UserRoundSearch className="size-5 text-amber-600 dark:text-amber-400" />
+          <UserRoundSearch className="size-5 text-warning" />
           {t.title}
           {list.length > 0 && (
-            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-800 dark:text-amber-200">
+            <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs text-warning">
               {list.length}
             </span>
           )}
@@ -55,12 +55,12 @@ export function FollowUpList({
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs">
                     {x.reasons.includes('absences') && (
-                      <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-red-700 dark:text-red-300">
+                      <span className="rounded-full bg-danger/10 px-2 py-0.5 text-danger">
                         {t.absences(x.absences)}
                       </span>
                     )}
                     {low.length > 0 && (
-                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-800 dark:text-amber-200">
+                      <span className="rounded-full bg-warning/15 px-2 py-0.5 text-warning">
                         {t.lowIn(low.join('، '))}
                       </span>
                     )}
@@ -75,7 +75,7 @@ export function FollowUpList({
                       className="btn-secondary min-h-10 gap-1.5 text-sm"
                       aria-label={t.whatsappTo(x.name)}
                     >
-                      <MessageCircle className="size-4 text-emerald-600" />
+                      <MessageCircle className="size-4 text-success" />
                       {t.whatsapp}
                     </a>
                   ) : (

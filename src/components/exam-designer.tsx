@@ -306,7 +306,7 @@ export function ExamDesigner({workspaceId, demo = false, enabled, initialExams, 
         </button>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -322,7 +322,7 @@ export function ExamDesigner({workspaceId, demo = false, enabled, initialExams, 
                   {ar.examUpdated} {day(e.updatedAt)}
                 </p>
                 {drafts.includes(e.id) && (
-                  <p className="mt-2 inline-block rounded-full bg-amber-500/10 px-2 py-0.5 text-xs text-amber-800 dark:text-amber-200">
+                  <p className="mt-2 inline-block rounded-full bg-warning/10 px-2 py-0.5 text-xs text-warning">
                     {ar.examOnDevice}
                   </p>
                 )}
@@ -645,7 +645,7 @@ function ExamEditor({
         />
         <span
           role="status"
-          className={`rounded-full px-3 py-1 text-xs ${status === 'error' ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-100' : status === 'saved' ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100' : 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100'}`}
+          className={`rounded-full px-3 py-1 text-xs ${status === 'error' ? 'bg-red-100 text-danger dark:bg-red-950 dark:text-red-100' : status === 'saved' ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100' : 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100'}`}
         >
           {status === 'saved'
             ? onDevice
@@ -669,7 +669,7 @@ function ExamEditor({
           <PenLine className="size-4" />
           {ar.paperEdit.toggle}
         </button>
-        <label className="flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-600/40 px-2.5 text-xs font-semibold text-emerald-900 dark:text-emerald-100">
+        <label className="flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-600/40 px-2.5 text-xs font-semibold text-success">
           <input type="checkbox" checked={answers} onChange={e => setAnswers(e.target.checked)} />
           {ar.examTools.answerCopy}
         </label>
@@ -696,7 +696,7 @@ function ExamEditor({
         </button>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -1020,7 +1020,7 @@ function NodeCard({
           <b className="me-auto text-sm text-primary">{label}</b>
         )}
         <select
-          className="control !min-h-9 !w-auto !py-1 text-xs"
+          className="control control-sm !w-auto !py-1 text-xs"
           aria-label={`${ar.examKind}: ${label}`}
           value={node.kind}
           onChange={e => {
@@ -1057,7 +1057,7 @@ function NodeCard({
             min={0}
             max={1000}
             step={0.5}
-            className="control !min-h-9 !w-16 !px-2 !py-1 text-xs"
+            className="control control-sm !w-16 !px-2 !py-1 text-xs"
             aria-label={`${ar.examMarks}: ${label}`}
             value={node.marks ?? ''}
             onChange={e =>
@@ -1073,7 +1073,7 @@ function NodeCard({
             type="number"
             min={0}
             max={30}
-            className="control !min-h-9 !w-14 !px-2 !py-1 text-xs"
+            className="control control-sm !w-14 !px-2 !py-1 text-xs"
             aria-label={`${ar.examLines}: ${label}`}
             value={node.lines}
             onChange={e =>
@@ -1171,7 +1171,7 @@ function NodeCard({
             {node.options.map((o, k) => (
               <div key={k} className="flex items-center gap-1">
                 <input
-                  className="control !min-h-9 !py-1 text-sm"
+                  className="control control-sm text-sm"
                   aria-label={`${ar.examOption} ${k + 1}: ${label}`}
                   value={o}
                   maxLength={300}
@@ -1205,7 +1205,7 @@ function NodeCard({
             {node.pairs.map((p, k) => (
               <div key={k} className="flex items-center gap-1">
                 <input
-                  className="control !min-h-9 !py-1 text-sm"
+                  className="control control-sm text-sm"
                   aria-label={`${ar.examPairA} ${k + 1}: ${label}`}
                   value={p.a}
                   maxLength={300}
@@ -1214,7 +1214,7 @@ function NodeCard({
                   }
                 />
                 <input
-                  className="control !min-h-9 !py-1 text-sm"
+                  className="control control-sm text-sm"
                   aria-label={`${ar.examPairB} ${k + 1}: ${label}`}
                   value={p.b}
                   maxLength={300}
@@ -1588,7 +1588,7 @@ function LogoPicker({
         </select>
       </label>
       {failed && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {ar.reportLogoTooBig}
         </p>
       )}
@@ -1836,7 +1836,7 @@ function PictureField({
         </label>
       )}
       {failed && (
-        <p role="alert" className="text-xs text-red-600">
+        <p role="alert" className="text-xs text-danger">
           {ar.examPictureFailed}
         </p>
       )}

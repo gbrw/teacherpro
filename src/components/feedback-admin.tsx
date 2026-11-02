@@ -232,7 +232,7 @@ function ProposalsPanel({api}: {api: FeedbackApi}) {
                     ))}
                   </div>
                 )}
-                {p.note && <p className="rounded-lg bg-amber-500/10 p-2">{p.note}</p>}
+                {p.note && <p className="rounded-lg bg-warning/10 p-2">{p.note}</p>}
                 {p.mergedInto && (
                   <p>
                     {f.mergedInto} #{p.mergedInto.number} {p.mergedInto.title}
@@ -594,7 +594,7 @@ function TicketsPanel({api}: {api: FeedbackApi}) {
                 {t.ticketNumber}
               </bdi>
               <span
-                className={`rounded-full px-2 py-0.5 text-xs ${t.category === 'security' ? 'bg-red-500/10 text-red-700 dark:text-red-300' : 'bg-muted'}`}
+                className={`rounded-full px-2 py-0.5 text-xs ${t.category === 'security' ? 'bg-danger/10 text-danger' : 'bg-muted'}`}
               >
                 {bugCategories[t.category]}
               </span>

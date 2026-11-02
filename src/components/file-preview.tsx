@@ -102,7 +102,7 @@ export function FilePreview({
             </p>
           )}
           {state === 'error' && (
-            <p role="alert" className="p-8 text-center text-sm text-red-700 dark:text-red-300">
+            <p role="alert" className="p-8 text-center text-sm text-danger">
               {t.previewFailed}
             </p>
           )}

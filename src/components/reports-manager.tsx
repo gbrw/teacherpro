@@ -996,7 +996,7 @@ function ReportsWorkspace({
         </div>
       )}
       {error && (
-        <p className="report-controls text-sm text-red-600" role="alert">
+        <p className="report-controls text-sm text-danger" role="alert">
           {error}
         </p>
       )}

@@ -52,7 +52,7 @@ export function AccountDeleteDialog({
   return (
     <dialog
       ref={dialog}
-      className="m-auto w-[min(92vw,30rem)] rounded-2xl border border-red-500/40 bg-card p-0 text-foreground backdrop:bg-black/50"
+      className="m-auto w-[min(92vw,30rem)] rounded-2xl border border-danger/40 bg-card p-0 text-foreground backdrop:bg-black/50"
       aria-labelledby="account-delete-title"
       onCancel={e => {
         if (busy) e.preventDefault();
@@ -62,7 +62,7 @@ export function AccountDeleteDialog({
       <form className="space-y-4 p-6" onSubmit={submit}>
         <h2
           id="account-delete-title"
-          className="flex items-center gap-2 text-lg font-bold text-red-700 dark:text-red-300"
+          className="flex items-center gap-2 text-lg font-bold text-danger"
         >
           <Trash2 className="size-5" />
           {t.title}
@@ -72,7 +72,7 @@ export function AccountDeleteDialog({
             <li key={line}>{line}</li>
           ))}
         </ul>
-        <p className="rounded-xl bg-amber-500/10 p-3 text-sm leading-7">
+        <p className="rounded-xl bg-warning/10 p-3 text-sm leading-7">
           {t.backup}{' '}
           <a className="font-bold text-primary underline" href={demo ? '/demo/subscription' : '/subscription'}>
             {t.backupLink}
@@ -103,7 +103,7 @@ export function AccountDeleteDialog({
           />
         </label>
         {error && (
-          <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
+          <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
             {error}
           </p>
         )}

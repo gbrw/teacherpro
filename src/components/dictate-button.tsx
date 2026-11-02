@@ -24,7 +24,7 @@ export function DictateButton({label, onText}: {label: string; onText: (text: st
     <span className="inline-flex flex-col items-start gap-1">
       <button
         type="button"
-        className={`icon-button ${listening ? 'border-red-500! bg-red-500/10 text-red-600' : ''}`}
+        className={`icon-button ${listening ? 'border-red-500! bg-danger/10 text-danger' : ''}`}
         aria-label={listening ? t.stop : `${t.speak}: ${label}`}
         aria-pressed={listening}
         title={listening ? t.stop : t.speak}
@@ -57,7 +57,7 @@ export function DictateButton({label, onText}: {label: string; onText: (text: st
       {(heard || error) && (
         <span
           role={error ? 'alert' : 'status'}
-          className={`max-w-56 text-xs ${error ? 'text-red-600' : 'text-muted-foreground'}`}
+          className={`max-w-56 text-xs ${error ? 'text-danger' : 'text-muted-foreground'}`}
         >
           {error || heard}
         </span>

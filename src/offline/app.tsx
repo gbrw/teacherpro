@@ -292,7 +292,7 @@ function App() {
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold ${online ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-red-500/10 text-red-700 dark:text-red-300'}`}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold ${online ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'}`}
             >
               {online ? <Wifi className="size-4" /> : <WifiOff className="size-4" />}
               {online ? ar.offlineOnline : ar.offlineDisconnected}
@@ -313,9 +313,9 @@ function App() {
         <div
           role="note"
           aria-label={ar.offlineStayTitle}
-          className="flex items-start gap-3 rounded-2xl border-2 border-red-500/60 bg-red-500/10 p-4 text-red-900 dark:text-red-100"
+          className="flex items-start gap-3 rounded-2xl border-2 border-danger/60 bg-danger/10 p-4 text-danger"
         >
-          <TriangleAlert className="mt-0.5 size-6 shrink-0 text-red-600 dark:text-red-400" />
+          <TriangleAlert className="mt-0.5 size-6 shrink-0 text-danger" />
           <div>
             <p className="text-base font-bold">{ar.offlineStayTitle}</p>
             <p className="mt-1 text-sm leading-7">{ar.offlineStayText}</p>
@@ -325,7 +325,7 @@ function App() {
         {current && now - Date.parse(current.savedAt) > staleDays * 86400000 && (
           <p
             role="status"
-            className="flex items-center gap-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-100"
+            className="flex items-center gap-2 rounded-xl bg-warning/10 p-3 text-sm text-warning"
           >
             <TriangleAlert className="size-4 shrink-0" />
             {ar.offlineStale(Math.floor((now - Date.parse(current.savedAt)) / 86400000))}
@@ -347,7 +347,7 @@ function App() {
           </p>
         )}
         {error && (
-          <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
+          <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
             {error}
           </p>
         )}

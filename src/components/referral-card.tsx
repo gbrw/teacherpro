@@ -21,9 +21,9 @@ export function ReferralCard({referral}: {referral: Referral}) {
       ? 'سجّل صديقك من رابطك. يُضاف شهرك المجاني فور تفعيل اشتراكه المدفوع.'
       : 'لم يسجّل أحد من رابطك بعد.';
   return (
-    <section aria-labelledby="referral-title" className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-6">
+    <section aria-labelledby="referral-title" className="rounded-2xl border border-success/30 bg-success/5 p-6">
       <div className="flex items-start gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-success/15 text-success">
           <Gift className="size-5" />
         </span>
         <div>
@@ -57,7 +57,7 @@ export function ReferralCard({referral}: {referral: Referral}) {
                   .catch(() => {})
               }
             >
-              {copied ? <Check className="size-4 text-emerald-600" /> : <Copy className="size-4" />}
+              {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}
               {copied ? 'تم نسخ الرابط' : 'نسخ الرابط'}
             </button>
             <a
@@ -78,7 +78,7 @@ export function ReferralCard({referral}: {referral: Referral}) {
           </p>
         </>
       )}
-      <p className="mt-3 text-sm font-semibold text-emerald-800 dark:text-emerald-300">{status}</p>
+      <p className="mt-3 text-sm font-semibold text-success">{status}</p>
     </section>
   );
 }

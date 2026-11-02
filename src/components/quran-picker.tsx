@@ -65,7 +65,7 @@ export function QuranPicker({
         <label className="field min-w-40 flex-1">
           <span className="text-xs">{t.surah}</span>
           <select
-            className="control !min-h-9 !py-1 text-sm"
+            className="control control-sm text-sm"
             aria-label={`${t.surah}: ${label}`}
             value={surah}
             onChange={e => {
@@ -88,7 +88,7 @@ export function QuranPicker({
             type="number"
             min={1}
             max={count}
-            className="control !min-h-9 !px-2 !py-1 text-sm"
+            className="control control-sm !px-2 !py-1 text-sm"
             aria-label={`${t.from}: ${label}`}
             value={from}
             onChange={e => {
@@ -104,14 +104,14 @@ export function QuranPicker({
             type="number"
             min={from}
             max={count}
-            className="control !min-h-9 !px-2 !py-1 text-sm"
+            className="control control-sm !px-2 !py-1 text-sm"
             aria-label={`${t.to}: ${label}`}
             value={to}
             onChange={e => setTo(clamp(Number(e.target.value), 1, count))}
           />
         </label>
       </div>
-      {!valid && <p className="mt-1 text-xs text-red-700 dark:text-red-300">{t.range(MAX_VERSES)}</p>}
+      {!valid && <p className="mt-1 text-xs text-danger">{t.range(MAX_VERSES)}</p>}
       <div className="mt-2 flex flex-wrap gap-1.5">
         <button type="button" className={btn} disabled={!valid || busy} onClick={() => void load(onVerses)}>
           {busy ? <Loader2 className="size-4 animate-spin" /> : <BookOpenText className="size-4" />}
@@ -124,7 +124,7 @@ export function QuranPicker({
       </div>
       <p className="mt-1.5 text-xs text-muted-foreground">{t.hint}</p>
       {error && (
-        <p role="alert" className="mt-1 text-xs text-red-700 dark:text-red-300">
+        <p role="alert" className="mt-1 text-xs text-danger">
           {error}
         </p>
       )}

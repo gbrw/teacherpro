@@ -21,9 +21,9 @@ const t = ar.attendanceSheet;
 const cycle: (AttendanceStatus | null)[] = ['present', 'absent', 'late', 'excused', 'leave', null];
 const mark: Record<AttendanceStatus, string> = {present: '✓', absent: '✗', excused: 'ع', late: 'ت', leave: 'ج'};
 const tone: Record<AttendanceStatus, string> = {
-  present: 'text-emerald-600 dark:text-emerald-400',
-  absent: 'text-red-600 dark:text-red-400',
-  excused: 'text-amber-600 dark:text-amber-400',
+  present: 'text-success',
+  absent: 'text-danger',
+  excused: 'text-warning',
   late: 'text-sky-600 dark:text-sky-400',
   leave: 'text-violet-600 dark:text-violet-400',
 };
@@ -372,7 +372,7 @@ export function AttendanceSheet({
           <b className={tone.leave}>ج</b> {t.leave}
         </span>
         {readOnly && (
-          <span className="rounded-full bg-amber-500/15 px-3 text-amber-800 dark:text-amber-300">{t.readOnly}</span>
+          <span className="rounded-full bg-warning/15 px-3 text-warning">{t.readOnly}</span>
         )}
       </p>
       {notice && !error && (
@@ -381,7 +381,7 @@ export function AttendanceSheet({
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
+        <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
           {error}
         </p>
       )}

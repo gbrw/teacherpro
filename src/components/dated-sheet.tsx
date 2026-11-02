@@ -370,7 +370,7 @@ export function DatedSheet({
           </div>
           {editable && type && (
             <button
-              className="grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-red-500/10 hover:text-red-600"
+              className="grid size-10 place-items-center rounded-full text-muted-foreground hover:bg-danger/10 hover:text-danger"
               aria-label={t.remove(type.name)}
               onClick={() => void removeType(type)}
             >
@@ -420,7 +420,7 @@ export function DatedSheet({
         </div>
       )}
       {error && (
-        <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
+        <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
           {error}
         </p>
       )}
@@ -522,7 +522,7 @@ export function DatedSheet({
                             {j === 2 && editable && (
                               <button
                                 type="button"
-                                className="mx-auto mt-0.5 grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-red-500/10 hover:text-red-600"
+                                className="mx-auto mt-0.5 grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-danger/10 hover:text-danger"
                                 aria-label={t.removeThird(t.termNames[i])}
                                 title={t.removeThird(t.termNames[i])}
                                 onClick={() => removeThird(i)}
@@ -558,7 +558,7 @@ export function DatedSheet({
                       <td key={d} className="border border-border p-0">
                         <input
                           data-dated={`${rowIndex}:${at}`}
-                          className={`excel-cell h-10 w-full bg-transparent px-0.5 text-center text-sm outline-none focus:bg-primary/10 focus:ring-2 focus:ring-primary focus:ring-inset disabled:text-muted-foreground ${invalid ? 'bg-red-500/10 text-red-700' : ''}`}
+                          className={`excel-cell h-10 w-full bg-transparent px-0.5 text-center text-sm outline-none focus:bg-primary/10 focus:ring-2 focus:ring-primary focus:ring-inset disabled:text-muted-foreground ${invalid ? 'bg-danger/10 text-danger' : ''}`}
                           inputMode="decimal"
                           autoComplete="off"
                           aria-label={`${student.name} · ${label}`}

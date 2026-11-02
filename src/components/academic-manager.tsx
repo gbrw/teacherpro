@@ -41,7 +41,7 @@ const errors: Record<string, string> = {
 };
 const btn = 'min-h-11 rounded-lg border border-border px-3 text-sm hover:bg-muted disabled:opacity-40';
 const dangerBtn =
-  'min-h-11 rounded-lg border border-red-500/40 px-3 text-sm text-red-700 hover:bg-red-500/10 disabled:opacity-40 dark:text-red-300';
+  'min-h-11 rounded-lg border border-danger/40 px-3 text-sm text-danger hover:bg-danger/10 disabled:opacity-40';
 type Deleting = {kind: 'year' | 'subject' | 'class' | 'section'; id: string; name: string};
 // Demo: the same removal the server does, on the page's own data.
 function removeLocally(state: AcademicSnapshot, d: Deleting): AcademicSnapshot {
@@ -251,12 +251,12 @@ export function AcademicManager({
       </nav>
       {!canWrite && <p className="rounded-xl bg-muted p-4 text-sm">{ar.readOnly}</p>}
       {message && (
-        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+        <p role="status" className="text-sm text-success">
           {message}
         </p>
       )}
       {error && !draft && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -643,7 +643,7 @@ export function AcademicManager({
               <p className="text-sm leading-7 text-muted-foreground">{ar.confirmHint}</p>
             )}
             {error && (
-              <p role="alert" className="text-sm text-red-600">
+              <p role="alert" className="text-sm text-danger">
                 {error}
               </p>
             )}

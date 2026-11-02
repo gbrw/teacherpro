@@ -200,7 +200,7 @@ export function PlanBook({
       {error && (
         <p
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/8 p-3 text-sm text-red-700 dark:text-red-300"
+          className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger"
         >
           {error}
         </p>
@@ -387,7 +387,7 @@ function PlanRow({
           sectionName(draft.sectionId)
         ) : (
           <select
-            className="control !min-h-9 text-sm"
+            className="control control-sm text-sm"
             aria-label={`${t.section} · ${label}`}
             value={draft.sectionId}
             onChange={e => set({sectionId: e.target.value})}
@@ -405,7 +405,7 @@ function PlanRow({
           subjectName(draft.subjectId)
         ) : (
           <select
-            className="control !min-h-9 text-sm"
+            className="control control-sm text-sm"
             aria-label={`${t.subject} · ${label}`}
             value={draft.subjectId ?? ''}
             onChange={e => set({subjectId: e.target.value || null})}
@@ -430,7 +430,7 @@ function PlanRow({
           onChange={e => set({title: e.target.value})}
         />
         <p
-          className={`min-h-4 text-[11px] ${state === 'error' ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'}`}
+          className={`min-h-4 text-[11px] ${state === 'error' ? 'text-danger' : 'text-muted-foreground'}`}
           role={state === 'error' ? 'alert' : 'status'}
         >
           {state === 'saving' ? t.saving : state === 'saved' ? t.saved : state === 'error' ? message : ''}

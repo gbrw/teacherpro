@@ -276,7 +276,7 @@ export default async function Home() {
                     <ul className="mt-4 space-y-3">
                       {s.points.map(p => (
                         <li key={p} className="flex gap-2 text-sm leading-7 text-muted-foreground">
-                          <Check className="mt-1.5 size-4 shrink-0 text-emerald-600" />
+                          <Check className="mt-1.5 size-4 shrink-0 text-success" />
                           {p}
                         </li>
                       ))}

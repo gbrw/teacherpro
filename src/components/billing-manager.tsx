@@ -144,7 +144,7 @@ export function BillingManager({
         {demo && ' (تجربة محلية: الرسالة تحتوي بيانات وهمية.)'}
       </div>
       {error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+        <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-danger">
           {error}
         </p>
       )}
@@ -176,7 +176,7 @@ export function BillingManager({
             {trialing && (
               <p
                 role={daysLeft <= 7 ? 'alert' : undefined}
-                className={`mt-3 rounded-xl p-3 text-sm ${daysLeft <= 7 ? 'bg-amber-500/15 text-amber-900 dark:text-amber-200' : 'bg-primary/8'}`}
+                className={`mt-3 rounded-xl p-3 text-sm ${daysLeft <= 7 ? 'bg-warning/15 text-warning' : 'bg-primary/8'}`}
               >
                 بقي من التجربة {number(daysLeft)} {daysLeft === 1 ? 'يوم' : 'يومًا'}.
                 {daysLeft <= 7 && ' بعدها ينتقل حسابك إلى المجانية؛ اشترك الآن لتستمر الدرجات والامتحانات.'}

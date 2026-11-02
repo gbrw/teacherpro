@@ -65,14 +65,14 @@ export async function DashboardView({
       hint: ar.quickGradesHint,
       icon: ClipboardList,
       href: href('/grades'),
-      tone: 'bg-amber-500/12 text-amber-600 dark:text-amber-400',
+      tone: 'bg-warning/12 text-warning',
     },
     {
       title: ar.quickAttendance,
       hint: ar.quickAttendanceHint,
       icon: CalendarCheck,
       href: href('/attendance'),
-      tone: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400',
+      tone: 'bg-success/12 text-success',
     },
     {
       title: ar.quickStudent,
@@ -135,10 +135,10 @@ export async function DashboardView({
       {(expired || endingSoon) && (
         <div
           role={expired ? 'alert' : 'status'}
-          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm ${expired ? 'border-red-500/30 bg-red-500/8' : 'border-amber-500/30 bg-amber-500/8'}`}
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm ${expired ? 'border-danger/30 bg-danger/8' : 'border-warning/30 bg-warning/8'}`}
         >
           <p className="flex items-center gap-2">
-            <AlertTriangle className={`size-5 shrink-0 ${expired ? 'text-red-600' : 'text-amber-600'}`} />
+            <AlertTriangle className={`size-5 shrink-0 ${expired ? 'text-danger' : 'text-warning'}`} />
             {expired ? ar.subscriptionExpiredNotice : `${ar.subscriptionEndsIn} ${num.format(daysLeft)} ${ar.days}`}
           </p>
           <Link href={href('/subscription')} className="btn-primary">
@@ -248,10 +248,10 @@ export async function DashboardView({
                   ? `${Math.round((data.weekAttendance.present / data.weekAttendance.total) * 100)}%`
                   : '—',
                 CalendarCheck,
-                'text-emerald-600 dark:text-emerald-400',
+                'text-success',
                 data.weekAttendance.total ? ar.weekAttendanceHint(data.weekAttendance.total) : ar.noAttendanceThisWeek,
               ],
-              [ar.weekAbsences, data.weekAttendance.absent, CalendarX, 'text-red-600 dark:text-red-400', ar.thisWeek],
+              [ar.weekAbsences, data.weekAttendance.absent, CalendarX, 'text-danger', ar.thisWeek],
               [ar.gradesEntered, data.gradesEntered, PenLine, 'text-primary', data.yearName ?? ''],
               [ar.savedExams, data.examCount, FilePen, 'text-violet-600 dark:text-violet-400', ar.examsHint],
             ] as const

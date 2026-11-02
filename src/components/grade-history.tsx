@@ -57,7 +57,7 @@ export function GradeHistory({
           </p>
         )}
         {error && (
-          <p role="alert" className="text-red-600">
+          <p role="alert" className="text-danger">
             {error}
           </p>
         )}

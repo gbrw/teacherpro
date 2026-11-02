@@ -82,7 +82,7 @@ export function InviteAccept({token, signedIn, needsName}: {token: string; signe
             </label>
           )}
           {error && (
-            <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+            <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-danger">
               {error}
             </p>
           )}

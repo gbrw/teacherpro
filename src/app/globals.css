@@ -13,6 +13,10 @@
   --sidebar: #102a5c;
   /* The highlighted menu item; always dark enough for white text. */
   --sidebar-active: #2563eb;
+  /* Status colours: one shade per meaning, readable as text on card and background (AA). */
+  --success: #047857;
+  --warning: #b45309;
+  --danger: #b91c1c;
 }
 .dark {
   --background: #0b1120;
@@ -24,6 +28,9 @@
   --primary: #60a5fa;
   --primary-foreground: #0b1120;
   --sidebar: #0a1a3d;
+  --success: #6ee7b7;
+  --warning: #fcd34d;
+  --danger: #fca5a5;
 }
 @theme inline {
   --color-background: var(--background);
@@ -35,6 +42,9 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-sidebar: var(--sidebar);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
   --font-sans: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif;
 }
 * {
@@ -96,6 +106,20 @@ button {
   border: 1px solid var(--border);
   background: var(--card);
   color: var(--foreground);
+}
+/* Compact button for toolbars and dense editors; combine with btn-primary or btn-secondary. */
+.btn-sm {
+  min-height: 36px;
+  padding: 6px 10px;
+  gap: 6px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--muted);
+}
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 88%, black);
 }
 .btn-primary:disabled,
 .btn-secondary:disabled {
@@ -163,6 +187,11 @@ button {
   color: var(--foreground);
   padding: 8px 12px;
   font-size: 14px;
+}
+/* Compact control for toolbars and dense editors. */
+.control-sm {
+  min-height: 36px;
+  padding: 4px 10px;
 }
 .control:disabled {
   opacity: 0.6;

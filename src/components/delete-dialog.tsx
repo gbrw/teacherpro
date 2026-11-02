@@ -93,7 +93,7 @@ export function DeleteDialog({
   return (
     <dialog
       ref={dialog}
-      className="m-auto w-[min(92vw,30rem)] rounded-2xl border border-red-500/40 bg-card p-0 text-foreground backdrop:bg-black/50"
+      className="m-auto w-[min(92vw,30rem)] rounded-2xl border border-danger/40 bg-card p-0 text-foreground backdrop:bg-black/50"
       aria-labelledby="delete-title"
       onCancel={e => {
         if (busy) e.preventDefault();
@@ -102,7 +102,7 @@ export function DeleteDialog({
     >
       <div className="space-y-4 p-6">
         <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-red-500/10 text-red-600">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-danger/10 text-danger">
             <AlertTriangle className="size-5" />
           </span>
           <div>
@@ -116,7 +116,7 @@ export function DeleteDialog({
         </div>
         {counts === null && !error && <p className="text-sm">جارٍ حساب ما سيُحذف…</p>}
         {counts !== null && (
-          <div className="rounded-xl bg-red-500/5 p-4 text-sm">
+          <div className="rounded-xl bg-danger/5 p-4 text-sm">
             {listed.length ? (
               <>
                 <p className="mb-2 font-semibold">سيُحذف معه أيضًا:</p>
@@ -140,7 +140,7 @@ export function DeleteDialog({
           <input className="control" value={typed} autoComplete="off" onChange={e => setTyped(e.target.value)} />
         </label>
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}

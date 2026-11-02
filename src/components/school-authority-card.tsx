@@ -114,12 +114,12 @@ export function SchoolAuthorityCard({
           ))}
         </div>
         {error && (
-          <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}
         {notice && (
-          <p role="status" className="text-sm text-emerald-800 dark:text-emerald-200">
+          <p role="status" className="text-sm text-success">
             {notice}
           </p>
         )}

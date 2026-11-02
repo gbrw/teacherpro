@@ -121,7 +121,7 @@ export function PlatformAdmin({
       {error && (
         <p
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/8 p-3 text-sm text-red-700 dark:text-red-300"
+          className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger"
         >
           {error}
         </p>
@@ -129,7 +129,7 @@ export function PlatformAdmin({
       {notice && (
         <p
           role="status"
-          className="rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-3 text-sm text-emerald-800 dark:text-emerald-200"
+          className="rounded-xl border border-success/30 bg-success/8 p-3 text-sm text-success"
         >
           {notice}
         </p>

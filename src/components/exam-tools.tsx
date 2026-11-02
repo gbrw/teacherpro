@@ -185,7 +185,7 @@ export function EquationDialog({
             <button
               key={label + piece}
               type="button"
-              className="min-h-8 min-w-9 rounded-lg border border-border bg-card px-2 text-sm hover:bg-muted"
+              className="btn-secondary btn-sm min-w-9"
               dir="ltr"
               onClick={() => put(piece)}
             >
@@ -343,7 +343,7 @@ export function NodeTools({
           <label className="flex items-center gap-1 text-xs">
             {t.answer}
             <select
-              className="control !min-h-9 !w-auto !py-1 text-xs"
+              className="control control-sm !w-auto !py-1 text-xs"
               aria-label={`${t.answer}: ${label}`}
               value={node.answer}
               onChange={e => update({answer: e.target.value as ExamNode['answer']})}
@@ -363,7 +363,7 @@ export function NodeTools({
               type="number"
               min={0}
               max={children.length - 1}
-              className="control !min-h-9 !w-14 !px-2 !py-1 text-xs"
+              className="control control-sm !w-14 !px-2 !py-1 text-xs"
               aria-label={`${t.choose}: ${label}`}
               value={node.choose}
               onChange={e =>
@@ -417,7 +417,7 @@ export function NodeTools({
         <label className="flex items-center gap-2 text-xs">
           <span className="shrink-0">{t.section}</span>
           <input
-            className="control !min-h-9 !py-1 text-sm"
+            className="control control-sm text-sm"
             aria-label={`${t.section}: ${label}`}
             placeholder={t.sectionPlaceholder}
             maxLength={80}
@@ -450,7 +450,7 @@ export function NodeTools({
         className="rounded-xl border border-emerald-600/30 bg-emerald-50/60 p-2 dark:bg-emerald-950/30"
         open={!!node.solution}
       >
-        <summary className="cursor-pointer text-xs font-semibold text-emerald-900 dark:text-emerald-100">
+        <summary className="cursor-pointer text-xs font-semibold text-success">
           {t.solution}
         </summary>
         <textarea
@@ -513,7 +513,7 @@ function QuoteEditor({node, label, update}: {node: ExamNode; label: string; upda
                 type="number"
                 min={1}
                 max={286}
-                className="control !min-h-9 !w-16 !px-2 !py-1 text-xs"
+                className="control control-sm !w-16 !px-2 !py-1 text-xs"
                 aria-label={`${t.firstVerse}: ${label}`}
                 value={q.start ?? 1}
                 onChange={e =>
@@ -649,7 +649,7 @@ function FigureEditor({
         <label className="field">
           <span className="text-xs">{t.figureType}</span>
           <select
-            className="control !min-h-9 text-sm"
+            className="control control-sm text-sm"
             value={f.type}
             onChange={e => {
               const type = e.target.value as FigureType;
@@ -668,7 +668,7 @@ function FigureEditor({
         <label className="field">
           <span className="text-xs">{t.figureSize}</span>
           <select
-            className="control !min-h-9 text-sm"
+            className="control control-sm text-sm"
             value={f.values.size ?? 'medium'}
             onChange={e => update({figure: {...f, values: {...f.values, size: e.target.value}}})}
           >
@@ -681,7 +681,7 @@ function FigureEditor({
           <label key={field.key} className="field">
             <span className="text-xs">{field.label}</span>
             <input
-              className="control !min-h-9 text-sm"
+              className="control control-sm text-sm"
               aria-label={`${field.label}: ${label}`}
               maxLength={40}
               value={f.values[field.key] ?? ''}

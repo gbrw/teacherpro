@@ -178,7 +178,7 @@ export function QuestionBank({
         </label>
       </form>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -364,7 +364,7 @@ export function SaveExamQuestion({
         {subjects.length > 0 && (
           <label className="field">
             <span className="text-xs">{t.subject}</span>
-            <select className="control !min-h-9" value={subjectId} onChange={e => setSubjectId(e.target.value)}>
+            <select className="control control-sm" value={subjectId} onChange={e => setSubjectId(e.target.value)}>
               <option value="">{t.all}</option>
               {subjects.map(s => (
                 <option key={s.id} value={s.id}>
@@ -376,16 +376,16 @@ export function SaveExamQuestion({
         )}
         <label className="field">
           <span className="text-xs">{t.stage}</span>
-          <input className="control !min-h-9" maxLength={60} value={stage} onChange={e => setStage(e.target.value)} />
+          <input className="control control-sm" maxLength={60} value={stage} onChange={e => setStage(e.target.value)} />
         </label>
         <label className="field">
           <span className="text-xs">{t.unit}</span>
-          <input className="control !min-h-9" maxLength={100} value={unit} onChange={e => setUnit(e.target.value)} />
+          <input className="control control-sm" maxLength={100} value={unit} onChange={e => setUnit(e.target.value)} />
         </label>
         <label className="field">
           <span className="text-xs">{t.difficulty}</span>
           <select
-            className="control !min-h-9"
+            className="control control-sm"
             value={difficulty}
             onChange={e => setDifficulty(e.target.value as Difficulty)}
           >
@@ -400,7 +400,7 @@ export function SaveExamQuestion({
           <label className="field">
             <span className="text-xs">{t.rightChoice}</span>
             <select
-              className="control !min-h-9"
+              className="control control-sm"
               value={choice ?? ''}
               onChange={e => setChoice(e.target.value === '' ? undefined : Number(e.target.value))}
             >
@@ -417,7 +417,7 @@ export function SaveExamQuestion({
           <label className="field">
             <span className="text-xs">{t.rightChoice}</span>
             <select
-              className="control !min-h-9"
+              className="control control-sm"
               value={truth === undefined ? '' : String(truth)}
               onChange={e => setTruth(e.target.value === '' ? undefined : e.target.value === 'true')}
             >
@@ -434,7 +434,7 @@ export function SaveExamQuestion({
           {paper.trimmed && ` ${t.noPictures}`}
         </p>
       )}
-      {!item && <p className="text-xs text-amber-800 dark:text-amber-200">{need ? t.needRight : t.needText}</p>}
+      {!item && <p className="text-xs text-warning">{need ? t.needRight : t.needText}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"

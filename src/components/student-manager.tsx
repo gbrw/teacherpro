@@ -552,12 +552,12 @@ export function StudentManager({
         )}
       </div>
       {message && (
-        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+        <p role="status" className="text-sm text-success">
           {message}
         </p>
       )}
       {error && !mode && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -724,7 +724,7 @@ export function StudentManager({
                   </button>
                   {['owner', 'admin'].includes(s.academic.workspace.role) && (
                     <button
-                      className="min-h-11 rounded-xl border border-red-500/40 px-3 text-sm text-red-700 hover:bg-red-500/10 disabled:opacity-40 dark:text-red-300"
+                      className="min-h-11 rounded-xl border border-danger/40 px-3 text-sm text-danger hover:bg-danger/10 disabled:opacity-40"
                       type="button"
                       disabled={!writable || conflict}
                       onClick={() => setDeleting({id: selected.id, name: selected.name})}
@@ -834,7 +834,7 @@ export function StudentManager({
                   {ar.template}
                 </button>
                 {preview.length > 0 && (
-                  <p className="rounded-xl bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+                  <p className="rounded-xl bg-success/10 p-3 text-sm font-semibold text-success">
                     {ar.importCount(preview.filter(p => !p.errors.length && !p.duplicate).length)}
                   </p>
                 )}
@@ -856,7 +856,7 @@ export function StudentManager({
                       <p>
                         {ar.rowNumber} {p.line}: {p.row?.name}
                       </p>
-                      <p className={p.errors.length ? 'text-red-600' : 'text-muted-foreground'}>
+                      <p className={p.errors.length ? 'text-danger' : 'text-muted-foreground'}>
                         {p.errors.length
                           ? `${ar.importRowError}: ${p.errors.map(k => ({code: ar.studentCode, name: ar.studentName, phone: ar.phone, notes: ar.notes, COLUMN_COUNT: ar.columnCountError, BATCH_DUPLICATE: ar.batchDuplicateError})[k as 'code'] ?? ar.importRowError).join('، ')}`
                           : p.duplicate
@@ -946,7 +946,7 @@ export function StudentManager({
               </p>
             )}
             {error && (
-              <p role="alert" className="text-sm text-red-600">
+              <p role="alert" className="text-sm text-danger">
                 {error}
               </p>
             )}

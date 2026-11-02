@@ -88,7 +88,7 @@ function AddInput({
         </Button>
       </div>
       {error && (
-        <small role="alert" className="mt-1 block text-red-600">
+        <small role="alert" className="mt-1 block text-danger">
           {error}
         </small>
       )}
@@ -351,7 +351,7 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
             validate: (v: string) => (normalizeName(v).length >= 2 && normalizeName(v).length <= 100) || ar.nameLength,
           })}
         />
-        {errors[key] && <small className="text-red-600">{errors[key]?.message}</small>}
+        {errors[key] && <small className="text-danger">{errors[key]?.message}</small>}
       </label>
     );
   }
@@ -371,7 +371,7 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
             setFieldErrors(f => ({...f, [key]: undefined}));
           }}
         />
-        {fieldErrors[key] && <small className="text-red-600">{fieldErrors[key]}</small>}
+        {fieldErrors[key] && <small className="text-danger">{fieldErrors[key]}</small>}
       </label>
     );
   }
@@ -538,8 +538,8 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
                 {ar.otherClass}
               </h3>
               <AddInput label={ar.className} placeholder={ar.classPlaceholder} onAdd={addClass} />
-              {fieldErrors.classes && <small className="mt-2 block text-red-600">{fieldErrors.classes}</small>}
-              {fieldErrors.subjects && <small className="mt-2 block text-red-600">{fieldErrors.subjects}</small>}
+              {fieldErrors.classes && <small className="mt-2 block text-danger">{fieldErrors.classes}</small>}
+              {fieldErrors.subjects && <small className="mt-2 block text-danger">{fieldErrors.subjects}</small>}
               <div className="mt-4 space-y-3">
                 {classes.map((c, index) => (
                   <div key={c.name} className="rounded-xl border border-border p-4">
@@ -547,7 +547,7 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
                       <p className="font-semibold">{c.name}</p>
                       <button
                         type="button"
-                        className="text-sm text-red-600 hover:underline"
+                        className="text-sm text-danger hover:underline"
                         onClick={() => setClasses(classes.filter((_, j) => j !== index))}
                       >
                         {ar.remove} {c.name}
@@ -605,7 +605,7 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
         )}
         {step === 2 && (
           <div>
-            <span className="mb-5 grid size-12 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-600">
+            <span className="mb-5 grid size-12 place-items-center rounded-2xl bg-success/10 text-success">
               <Check />
             </span>
             <h2 className="text-xl font-bold">{ar.reviewTitle}</h2>
@@ -631,7 +631,7 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
           </div>
         )}
         {error && (
-          <p role="alert" className="mt-6 rounded-xl bg-red-500/8 p-4 text-sm leading-7 text-red-600">
+          <p role="alert" className="mt-6 rounded-xl bg-danger/8 p-4 text-sm leading-7 text-danger">
             {error}
           </p>
         )}

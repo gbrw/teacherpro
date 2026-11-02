@@ -444,7 +444,7 @@ export function WorkspaceShell({
         {(!online || waiting > 0 || sentNotice) && (
           <p
             role="status"
-            className={`mb-5 rounded-xl p-3 text-sm ${!online ? 'bg-amber-500/15 text-amber-900 dark:text-amber-200' : waiting ? 'bg-sky-500/10 text-sky-900 dark:text-sky-200' : 'bg-emerald-500/10 text-emerald-900 dark:text-emerald-200'}`}
+            className={`mb-5 rounded-xl p-3 text-sm ${!online ? 'bg-warning/15 text-warning' : waiting ? 'bg-sky-500/10 text-sky-900 dark:text-sky-200' : 'bg-success/10 text-success'}`}
           >
             {!online ? ar.offlineBanner : waiting ? ar.offlineWaiting(waiting) : ar.offlineSent}
           </p>

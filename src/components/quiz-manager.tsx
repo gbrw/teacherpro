@@ -158,7 +158,7 @@ export function QuizManager({
       {error && (
         <p
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/8 p-3 text-sm text-red-700 dark:text-red-300"
+          className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger"
         >
           {error}
         </p>
@@ -166,7 +166,7 @@ export function QuizManager({
       {notice && (
         <p
           role="status"
-          className="rounded-xl border border-emerald-500/30 bg-emerald-500/8 p-3 text-sm text-emerald-800 dark:text-emerald-200"
+          className="rounded-xl border border-success/30 bg-success/8 p-3 text-sm text-success"
         >
           {notice}
         </p>
@@ -471,7 +471,7 @@ function QuizEditor({
             {t.questions} <span className="text-sm font-normal text-muted-foreground">· {t.total(total)}</span>
           </h2>
         </div>
-        {locked && <p className="rounded-xl bg-amber-500/10 p-3 text-sm">{t.answeredLock}</p>}
+        {locked && <p className="rounded-xl bg-warning/10 p-3 text-sm">{t.answeredLock}</p>}
         <fieldset disabled={locked} className="space-y-3">
           {questions.map((q, i) => (
             <QuestionEditor
@@ -825,7 +825,7 @@ function Results({
                   <tr key={a.id} className="border-t border-border align-top">
                     <td className="p-3">
                       <p className="font-semibold">{a.student ?? a.name}</p>
-                      {!a.student && <p className="text-xs text-amber-700 dark:text-amber-300">{t.notMatched}</p>}
+                      {!a.student && <p className="text-xs text-warning">{t.notMatched}</p>}
                     </td>
                     <td className="p-3 font-bold tabular-nums">
                       {a.score === null ? '—' : `${Number(a.score)} / ${Number(a.maxScore)}`}

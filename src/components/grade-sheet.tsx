@@ -365,7 +365,7 @@ export function GradeSheet({
       <td key={c.id} className="border border-border p-0">
         <input
           data-cell={`${rowIndex}:${colIndex}`}
-          className={`excel-cell h-10 w-full bg-transparent px-1 text-center text-sm outline-none focus:bg-primary/10 focus:ring-2 focus:ring-primary focus:ring-inset disabled:text-muted-foreground ${invalid ? 'bg-red-500/10 text-red-700' : ''}`}
+          className={`excel-cell h-10 w-full bg-transparent px-1 text-center text-sm outline-none focus:bg-primary/10 focus:ring-2 focus:ring-primary focus:ring-inset disabled:text-muted-foreground ${invalid ? 'bg-danger/10 text-danger' : ''}`}
           inputMode="decimal"
           autoComplete="off"
           aria-label={`${name} · ${nameOf(c)}`}
@@ -547,7 +547,7 @@ export function GradeSheet({
             </p>
           )}
           {error && (
-            <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
+            <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
               {error}
             </p>
           )}
@@ -678,7 +678,7 @@ export function GradeSheet({
                         </td>
                         {finalExam &&
                           (exempt ? (
-                            <td className="border border-border text-xs text-emerald-700 dark:text-emerald-300">
+                            <td className="border border-border text-xs text-success">
                               {t.exempt}
                             </td>
                           ) : (
@@ -691,7 +691,7 @@ export function GradeSheet({
                           {result.finalGrade ?? '—'}
                         </td>
                         <td
-                          className={`border border-border bg-primary/5 text-xs font-bold ${exempt || result.passed ? 'text-emerald-700 dark:text-emerald-300' : result.passed === false ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'}`}
+                          className={`border border-border bg-primary/5 text-xs font-bold ${exempt || result.passed ? 'text-success' : result.passed === false ? 'text-danger' : 'text-muted-foreground'}`}
                         >
                           {status}
                         </td>

@@ -116,7 +116,7 @@ export function PasswordDialog({
           {show ? t.hide : t.show}
         </button>
         {error && (
-          <p role="alert" className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">
+          <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
             {error}
           </p>
         )}

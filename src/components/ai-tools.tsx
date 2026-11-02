@@ -89,7 +89,7 @@ export function RosterPhoto({
         onChange={e => void read(e.target.files?.[0])}
       />
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -109,7 +109,7 @@ export function RosterPhoto({
                     setNames(all => all!.map((x, k) => (k === i ? {name: e.target.value, unsure: false} : x)))
                   }
                 />
-                {n.unsure && <span className="text-xs text-amber-700 dark:text-amber-300">{t.roster.unsure}</span>}
+                {n.unsure && <span className="text-xs text-warning">{t.roster.unsure}</span>}
                 <button
                   type="button"
                   className="btn-secondary px-3"
@@ -251,12 +251,12 @@ export function AiQuestions({
       </button>
       <p className="mt-2 text-xs text-muted-foreground">{t.review}</p>
       {note && (
-        <p role="status" className="mt-2 text-xs text-emerald-700 dark:text-emerald-300">
+        <p role="status" className="mt-2 text-xs text-success">
           {note}
         </p>
       )}
       {error && (
-        <p role="alert" className="mt-2 text-red-600">
+        <p role="alert" className="mt-2 text-danger">
           {error}
         </p>
       )}
@@ -372,7 +372,7 @@ export function LessonHelper({workspaceId, subjects, demo}: {workspaceId: string
         {busy ? t.working : t.lesson.run}
       </button>
       {error && (
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}
@@ -425,7 +425,7 @@ export function GradeAnalysis({workspaceId, bookId, demo}: {workspaceId: string;
         {busy ? t.working : t.analysis.run}
       </button>
       {error && (
-        <p role="alert" className="mt-2 text-red-600">
+        <p role="alert" className="mt-2 text-danger">
           {error}
         </p>
       )}

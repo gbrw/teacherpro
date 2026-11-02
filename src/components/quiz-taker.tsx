@@ -168,7 +168,7 @@ export function QuizTaker({token, quiz}: {token: string; quiz: PublicQuiz}) {
       {error && (
         <p
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/8 p-3 text-sm text-red-700 dark:text-red-300"
+          className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger"
         >
           {error}
         </p>
@@ -210,7 +210,7 @@ export function QuizTaker({token, quiz}: {token: string; quiz: PublicQuiz}) {
               <span
                 role="timer"
                 aria-live={left < 60 ? 'assertive' : 'off'}
-                className={`flex items-center gap-1 font-bold tabular-nums ${left < 60 ? 'text-red-600' : ''}`}
+                className={`flex items-center gap-1 font-bold tabular-nums ${left < 60 ? 'text-danger' : ''}`}
               >
                 <Clock className="size-4" />
                 {String(Math.floor(left / 60)).padStart(2, '0')}:{String(left % 60).padStart(2, '0')}
@@ -295,7 +295,7 @@ export function QuizTaker({token, quiz}: {token: string; quiz: PublicQuiz}) {
       )}
       {stage === 'done' && result && (
         <section className="panel space-y-3 p-6 text-center" aria-live="polite">
-          <CheckCircle2 className="mx-auto size-10 text-emerald-600" />
+          <CheckCircle2 className="mx-auto size-10 text-success" />
           <h2 className="text-lg font-bold">{t.sent}</h2>
           {result.score !== null && result.maxScore !== null ? (
             <p className="text-2xl font-extrabold">{t.score(Number(result.score), Number(result.maxScore))}</p>

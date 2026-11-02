@@ -348,7 +348,7 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
                 </p>
               )}
               {turn.state === 'error' && (
-                <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+                <p role="alert" className="text-sm text-danger">
                   {turn.error}
                 </p>
               )}
@@ -440,7 +440,7 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
         {listening && (
           <p
             role="status"
-            className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-red-600 dark:text-red-400"
+            className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-danger"
           >
             <span className="ai-wave" aria-hidden="true">
               <i />
@@ -452,7 +452,7 @@ function AskPanel({workspaceId, demo, onClose}: {workspaceId?: string; demo: boo
           </p>
         )}
         {voiceError && (
-          <p role="alert" className="mt-1.5 text-xs text-red-700 dark:text-red-300">
+          <p role="alert" className="mt-1.5 text-xs text-danger">
             {voiceError}
           </p>
         )}
@@ -533,7 +533,7 @@ function ResultTable({
         </div>
       )}
       {messages && messages.length > 0 && (
-        <details className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3" open>
+        <details className="rounded-xl border border-success/30 bg-success/5 p-3" open>
           <summary className="cursor-pointer text-xs font-bold">
             {t.messagesTitle} ({cell(messages.length)})
           </summary>
@@ -559,7 +559,7 @@ function ResultTable({
                   <button
                     type="button"
                     aria-label={ar.followUp.copyFor(m.name)}
-                    className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-xs font-semibold"
+                    className="btn-secondary btn-sm"
                     onClick={() =>
                       void navigator.clipboard
                         ?.writeText(m.message)
@@ -568,7 +568,7 @@ function ResultTable({
                     }
                   >
                     {copied === m.enrollmentId ? (
-                      <Check className="size-3.5 text-emerald-600" />
+                      <Check className="size-3.5 text-success" />
                     ) : (
                       <Copy className="size-3.5" />
                     )}

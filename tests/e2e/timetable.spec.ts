@@ -21,6 +21,18 @@ test('add a lesson, change the working days and add a holiday', async ({page}) =
   await page.getByRole('checkbox', {name: 'السبت'}).check();
   await page.getByRole('region', {name: 'أيام الدوام وعدد الحصص'}).getByRole('button', {name: 'حفظ'}).click();
   await expect(week.locator('tbody tr')).toHaveCount(6);
+  // Each day has its own number of lessons: Sunday 5, Tuesday 0; Monday keeps its lesson in period 2.
+  const days = page.getByRole('region', {name: 'أيام الدوام وعدد الحصص'});
+  await days.getByLabel('عدد الحصص في اليوم · الاثنين').fill('1');
+  await days.getByRole('button', {name: 'حفظ'}).click();
+  await expect(page.getByText(/احذفها من الجدول أولًا/)).toBeVisible();
+  await days.getByLabel('عدد الحصص في اليوم · الاثنين').fill('7');
+  await days.getByLabel('عدد الحصص في اليوم · الأحد').fill('5');
+  await days.getByLabel('عدد الحصص في اليوم · الثلاثاء').fill('0');
+  await days.getByRole('button', {name: 'حفظ'}).click();
+  await expect(week.locator('tbody tr').nth(2)).toContainText('لا حصص في هذا اليوم');
+  await expect(page.getByRole('button', {name: /الأحد · الحصة 6/})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: /الأحد · الحصة 5/})).toHaveCount(1);
   const holidays = page.getByRole('region', {name: 'العطل'});
   await holidays.getByLabel('اسم العطلة').fill('عطلة نوروز');
   await holidays.getByLabel('من').fill('2027-03-21');

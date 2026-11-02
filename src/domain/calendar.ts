@@ -18,6 +18,9 @@ export type Slot = {
 export type CalendarSnapshot = {
   weekdays: number[];
   periods: number;
+  // Periods of each weekday (Sunday … Saturday, 0 to 12), migration 0058. Null: every day has «periods».
+  // Missing before 0058 is applied; the page then keeps one number for all days.
+  dayPeriods?: number[] | null;
   version: number;
   holidays: Holiday[];
   slots: Slot[];
@@ -25,6 +28,7 @@ export type CalendarSnapshot = {
 export const emptyCalendar: CalendarSnapshot = {
   weekdays: defaultWeekdays,
   periods: 7,
+  dayPeriods: null,
   version: 0,
   holidays: [],
   slots: [],
@@ -40,6 +44,7 @@ export const calendarCommandSchema = z.discriminatedUnion('action', [
       action: z.literal('days.save'),
       weekdays: z.array(day).min(1).max(7),
       periods: z.int().min(1).max(12),
+      dayPeriods: z.array(z.int().min(0).max(12)).length(7).optional(),
       baseVersion: z.int().min(0),
     })
     .strict(),
@@ -82,3 +87,7 @@ export type CalendarCommandBody = CalendarCommand extends infer C
     ? Omit<C, 'workspaceId' | 'operationId'>
     : never
   : never;
+
+// The number of lessons on a weekday.
+export const periodsOn = (cal: Pick<CalendarSnapshot, 'periods' | 'dayPeriods'>, weekday: number) =>
+  cal.dayPeriods?.[weekday] ?? cal.periods;

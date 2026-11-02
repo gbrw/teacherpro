@@ -12,6 +12,7 @@ const known = [
   'INVALID_SUBJECT',
   'ENTITLEMENT_LIMIT',
   'SUBSCRIPTION_READ_ONLY',
+  'PERIOD_HAS_LESSONS',
 ];
 const fail = (e: unknown): never => {
   const code = e instanceof Error ? e.message : '';

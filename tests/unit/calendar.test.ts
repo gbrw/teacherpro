@@ -42,3 +42,18 @@ describe('school calendar', () => {
     expect(calendarCommandSchema.safeParse(holiday).success).toBe(false);
   });
 });
+
+import {periodsOn as periodsOfDay, calendarCommandSchema as commands} from '@/domain/calendar';
+describe('periods per weekday', () => {
+  it('reads each day its own count, or the single count before 0058', () => {
+    expect(periodsOfDay({periods: 7, dayPeriods: [5, 0, 2, 7, 7, 0, 0]}, 1)).toBe(0);
+    expect(periodsOfDay({periods: 7, dayPeriods: [5, 0, 2, 7, 7, 0, 0]}, 0)).toBe(5);
+    expect(periodsOfDay({periods: 6}, 3)).toBe(6);
+  });
+  it('accepts seven counts from 0 to 12 only', () => {
+    const base = {workspaceId: crypto.randomUUID(), operationId: crypto.randomUUID(), action: 'days.save', weekdays: [0, 1, 2], periods: 5, baseVersion: 1};
+    expect(commands.safeParse({...base, dayPeriods: [5, 0, 2, 0, 0, 0, 0]}).success).toBe(true);
+    expect(commands.safeParse({...base, dayPeriods: [5, 0, 2]}).success).toBe(false);
+    expect(commands.safeParse({...base, dayPeriods: [13, 0, 2, 0, 0, 0, 0]}).success).toBe(false);
+  });
+});

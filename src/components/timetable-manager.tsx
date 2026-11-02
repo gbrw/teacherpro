@@ -3,6 +3,7 @@ import {useMemo, useRef, useState} from 'react';
 import {CalendarDays, Loader2, Plus, Printer, Trash2, X} from 'lucide-react';
 import {ar} from '@/i18n/ar';
 import {
+  periodsOn,
   weekdayNames,
   type CalendarCommandBody,
   type CalendarSnapshot,
@@ -65,6 +66,8 @@ export function TimetableManager({
     [draft, setDraft] = useState<Draft | null>(null),
     [days, setDays] = useState<number[]>(initial.weekdays),
     [periods, setPeriods] = useState(initial.periods),
+    // Lessons on each weekday (Sunday … Saturday), once migration 0058 lets the school save them.
+    [counts, setCounts] = useState(() => weekdayNames.map((_, i) => periodsOn(initial, i))),
     [holiday, setHoliday] = useState({name: '', startsOn: '', endsOn: ''});
   const year = academic.years.find(y => y.isCurrent) ?? academic.years[0];
   const sections = useMemo(
@@ -167,7 +170,10 @@ export function TimetableManager({
     if (ok) setDraft(null);
   }
   const shownDays = [...cal.weekdays].sort((a, b) => a - b);
-  const periodList = Array.from({length: cal.periods}, (_, i) => i + 1);
+  const perDay = cal.dayPeriods !== undefined;
+  const dayCount = (d: number) => periodsOn(cal, d);
+  const periodList = Array.from({length: Math.max(1, ...shownDays.map(dayCount))}, (_, i) => i + 1);
+  const load = cal.slots.filter(x => shownDays.includes(x.weekday) && x.period <= dayCount(x.weekday)).length;
   // A period's time is the one written on its lessons (the school bell is the same every day).
   const timeOf = (p: number) => {
     const x = cal.slots.find(v => v.period === p && v.startsAt);
@@ -243,8 +249,19 @@ export function TimetableManager({
                   <th scope="row" className="border border-border bg-muted/50 p-2 text-center">
                     {weekdayNames[d]}
                   </th>
+                  {dayCount(d) === 0 && (
+                    <td
+                      colSpan={periodList.length}
+                      className="border border-border bg-muted/40 p-3 text-center text-sm text-muted-foreground"
+                    >
+                      {t.noLessonsDay}
+                    </td>
+                  )}
                   {periodList.map(p => {
                     const s = slotAt(d, p);
+                    if (dayCount(d) === 0) return null;
+                    if (p > dayCount(d))
+                      return <td key={p} aria-hidden="true" className="border border-border bg-muted/40" />;
                     return (
                       <td key={p} className="border border-border p-0">
                         <button
@@ -273,7 +290,7 @@ export function TimetableManager({
           </table>
         </div>
         <p className="border-t border-border p-4 text-sm">
-          {t.load(cal.slots.filter(x => shownDays.includes(x.weekday) && x.period <= cal.periods).length)}
+          {t.load(load)}
         </p>
       </section>
       {draft && (
@@ -367,51 +384,84 @@ export function TimetableManager({
           </h2>
           <fieldset>
             <legend className="mb-2 text-sm text-muted-foreground">{t.daysHint}</legend>
-            <div className="flex flex-wrap gap-2">
+            <div className={perDay ? 'space-y-2' : 'flex flex-wrap gap-2'}>
               {weekdayNames.map((n, i) => (
-                <label
+                <div
                   key={n}
-                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm ${days.includes(i) ? 'border-primary bg-primary/8' : 'border-dashed border-border text-muted-foreground'}`}
+                  className={`flex min-h-11 items-center gap-3 rounded-xl border px-3 text-sm ${days.includes(i) ? 'border-primary bg-primary/8' : 'border-dashed border-border text-muted-foreground'}`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={days.includes(i)}
-                    onChange={e => setDays(e.target.checked ? [...days, i] : days.filter(x => x !== i))}
-                  />
-                  {n}
-                  {!days.includes(i) && (
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">{t.dayOff}</span>
+                  <label className={`flex cursor-pointer items-center gap-2 ${perDay ? 'min-w-24' : ''}`}>
+                    <input
+                      type="checkbox"
+                      checked={days.includes(i)}
+                      onChange={e => setDays(e.target.checked ? [...days, i] : days.filter(x => x !== i))}
+                    />
+                    {n}
+                  </label>
+                  {!days.includes(i) ? (
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">
+                      {t.dayOff}
+                    </span>
+                  ) : (
+                    perDay && (
+                      <label className="ms-auto flex items-center gap-2">
+                        <input
+                          className="control control-sm w-20! text-center"
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={12}
+                          aria-label={`${t.periods} · ${n}`}
+                          value={counts[i]}
+                          onChange={e => setCounts(c => c.map((v, k) => (k === i ? Number(e.target.value) : v)))}
+                        />
+                        <span className="text-xs text-muted-foreground">{t.lessonsUnit}</span>
+                      </label>
+                    )
                   )}
-                </label>
+                </div>
               ))}
             </div>
+            {perDay && <p className="mt-2 text-xs text-muted-foreground">{t.perDayHint}</p>}
           </fieldset>
-          <label className="field max-w-48">
-            <span>{t.periods}</span>
-            <input
-              className="control"
-              type="number"
-              min={1}
-              max={12}
-              value={periods}
-              onChange={e => setPeriods(Number(e.target.value))}
-            />
-          </label>
+          {!perDay && (
+            <label className="field max-w-48">
+              <span>{t.periods}</span>
+              <input
+                className="control"
+                type="number"
+                min={1}
+                max={12}
+                value={periods}
+                onChange={e => setPeriods(Number(e.target.value))}
+              />
+            </label>
+          )}
           <button
             className="btn-primary"
-            disabled={busy || !days.length || periods < 1 || periods > 12}
-            onClick={() =>
-              send(
-                {action: 'days.save', weekdays: [...days].sort(), periods, baseVersion: cal.version},
-                t.saved,
-                c => ({
-                  ...c,
-                  weekdays: [...days].sort(),
-                  periods,
-                  version: c.version + 1,
-                })
-              )
+            disabled={
+              busy ||
+              !days.length ||
+              (perDay ? counts.some(v => !Number.isInteger(v) || v < 0 || v > 12) : periods < 1 || periods > 12)
             }
+            onClick={() => {
+              const weekdays = [...days].sort();
+              // A day cannot be shortened below a lesson already written in the timetable.
+              if (perDay && cal.slots.some(x => weekdays.includes(x.weekday) && x.period > counts[x.weekday]))
+                return setError(t.errors.PERIOD_HAS_LESSONS);
+              const top = perDay ? Math.max(1, ...counts) : periods;
+              void send(
+                {
+                  action: 'days.save',
+                  weekdays,
+                  periods: top,
+                  ...(perDay ? {dayPeriods: counts} : {}),
+                  baseVersion: cal.version,
+                },
+                t.saved,
+                c => ({...c, weekdays, periods: top, ...(perDay ? {dayPeriods: counts} : {}), version: c.version + 1})
+              );
+            }}
           >
             {t.save}
           </button>
@@ -532,7 +582,11 @@ export function TimetableManager({
                   {periodList.map(p => {
                     const x = slotAt(d, p);
                     return (
-                      <td key={p} className="h-14 border border-black p-1.5 text-center">
+                      <td
+                        key={p}
+                        className="h-14 border border-black p-1.5 text-center"
+                        style={p > dayCount(d) ? {background: '#eee'} : undefined}
+                      >
                         {x && (
                           <>
                             <span className="block font-semibold">{sectionName(x.sectionId)}</span>
@@ -547,7 +601,7 @@ export function TimetableManager({
             </tbody>
           </table>
           <div className="mt-4 flex justify-between text-[10pt]">
-            <p>{t.load(cal.slots.filter(x => shownDays.includes(x.weekday) && x.period <= cal.periods).length)}</p>
+            <p>{t.load(load)}</p>
             <p>{t.principalSign}</p>
           </div>
         </div>

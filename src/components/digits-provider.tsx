@@ -1,6 +1,8 @@
 'use client';
 import {createContext, useContext, useEffect, type ReactNode} from 'react';
 import type {Digits} from '@/lib/digits';
+// Loaded with every page (this provider is in the root layout), before any form validates.
+import '@/lib/zod-config';
 const DigitsContext = createContext<Digits>('arab');
 const latin = '0123456789',
   hindi = '٠١٢٣٤٥٦٧٨٩';
@@ -49,14 +51,21 @@ export function DigitsProvider({value, children}: {value: Digits; children: Reac
       });
       observer.observe(document.body, {subtree: true, childList: true, characterData: true});
     };
+    // On a slow phone React may still be hydrating after «load»; wait until the browser is idle (hydration runs in
+    // tasks, so idle means it has finished), and at most 3 seconds.
+    let idle: number | undefined;
     const later = () => {
-      timer = setTimeout(start, 150);
+      timer = setTimeout(() => {
+        if ('requestIdleCallback' in window) idle = window.requestIdleCallback(start, {timeout: 3000});
+        else start();
+      }, 150);
     };
     if (document.readyState === 'complete') later();
     else window.addEventListener('load', later, {once: true});
     return () => {
       window.removeEventListener('load', later);
       clearTimeout(timer);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
       observer?.disconnect();
     };
   }, [value]);

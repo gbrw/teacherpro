@@ -3,7 +3,7 @@ import {LogoMark} from './logo';
 import {ar} from '@/i18n/ar';
 export function Brand({light = false}: {light?: boolean}) {
   return (
-    <Link href="/" className="inline-flex items-center gap-2.5" aria-label={ar.brand}>
+    <Link href="/" className="inline-flex items-center gap-2.5">
       <LogoMark className="size-10" tone={light ? 'white' : 'color'} />
       <span className="leading-none">
         <span className={`block text-2xl font-extrabold ${light ? 'text-white' : ''}`}>{ar.brand}</span>

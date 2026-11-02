@@ -25,9 +25,15 @@ export function ScreenShot({
   } = getImageProps({...common, src: `/screens/m-${name}.jpg`, width: 780, height: 1688, sizes: '300px'});
   return (
     <picture>
-      <source media="(min-width: 640px)" srcSet={wide} sizes={wideSizes} />
+      {/* Each source states its own size, so the browser keeps the right space before the image arrives (no jump). */}
+      <source media="(min-width: 640px)" srcSet={wide} sizes={wideSizes} width={2560} height={1600} />
       {/* eslint-disable-next-line jsx-a11y/alt-text -- alt comes through rest */}
-      <img {...rest} srcSet={phone} className={className} style={{width: '100%', height: 'auto', display: 'block'}} />
+      <img
+        {...rest}
+        srcSet={phone}
+        className={`aspect-[780/1688] object-cover object-top sm:aspect-[16/10] ${className ?? ''}`}
+        style={{width: '100%', height: 'auto', display: 'block'}}
+      />
     </picture>
   );
 }

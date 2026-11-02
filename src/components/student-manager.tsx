@@ -16,8 +16,6 @@ import {AcademicError, classSections, type AcademicSnapshot} from '@/domain/acad
 import {ar} from '@/i18n/ar';
 import {authorityBlock, defaultSchoolProfile, type SchoolProfile} from '@/domain/school-authority';
 const byName = new Intl.Collator('ar', {sensitivity: 'base', ignorePunctuation: true});
-import {DeleteDialog} from './delete-dialog';
-import {ParentMessage} from './parent-message';
 import {ReportExport} from './report-export';
 import type {ReportDocument} from '@/domain/reports';
 import {
@@ -29,6 +27,10 @@ import {
   downloadFile,
   type ImportPreview,
 } from '@/lib/student-files';
+import dynamic from 'next/dynamic';
+// Dialogs and the parent message open from a button.
+const DeleteDialog = dynamic(() => import('./delete-dialog').then(m => m.DeleteDialog));
+const ParentMessage = dynamic(() => import('./parent-message').then(m => m.ParentMessage));
 const button = 'min-h-11 rounded-lg border border-border px-3 text-sm hover:bg-muted disabled:opacity-40';
 const input = 'control';
 const errors: Record<string, string> = {

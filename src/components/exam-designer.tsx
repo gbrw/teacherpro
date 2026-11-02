@@ -72,9 +72,12 @@ import {PaperRibbon, type PaperEditing} from './paper-edit';
 import {EquationDialog, NodeTools, PrintCheck} from './exam-tools';
 import {useDigits} from './digits-provider';
 import {ar} from '@/i18n/ar';
-import {QuestionBank, SaveExamQuestion} from './question-bank';
 import {teacherSubjectKinds} from '@/domain/exam-defaults';
 import {draftsFor, dropDraft, findDraft, isOffline, keepDraft, uploadDrafts} from '@/lib/exam-drafts';
+import dynamic from 'next/dynamic';
+// The question bank opens from its fold, and saving to it from a question.
+const QuestionBank = dynamic(() => import('./question-bank').then(m => m.QuestionBank));
+const SaveExamQuestion = dynamic(() => import('./question-bank').then(m => m.SaveExamQuestion));
 
 type Defaults = {
   school: string;

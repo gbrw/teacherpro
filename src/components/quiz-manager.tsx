@@ -4,10 +4,6 @@ import {ArrowRight, Copy, Loader2, Plus, QrCode, Trash2} from 'lucide-react';
 import {ar} from '@/i18n/ar';
 import {suggestTestName} from '@/domain/test-name';
 import {appendText, DictateButton} from './dictate-button';
-import {QuizTransfer} from './quiz-transfer';
-import {QuestionBank, SaveToBank} from './question-bank';
-import {QuizPaper} from './quiz-paper';
-import {AiQuestions} from './ai-tools';
 import type {AcademicSnapshot} from '@/domain/academic';
 import {
   newId,
@@ -21,6 +17,13 @@ import {
   type QuizSnapshot,
   quizQuestion,
 } from '@/domain/quiz';
+import dynamic from 'next/dynamic';
+// Paper copies, the question bank, moving results to grades and the AI questions open from a quiz, not the list.
+const QuizTransfer = dynamic(() => import('./quiz-transfer').then(m => m.QuizTransfer));
+const QuestionBank = dynamic(() => import('./question-bank').then(m => m.QuestionBank));
+const SaveToBank = dynamic(() => import('./question-bank').then(m => m.SaveToBank));
+const QuizPaper = dynamic(() => import('./quiz-paper').then(m => m.QuizPaper));
+const AiQuestions = dynamic(() => import('./ai-tools').then(m => m.AiQuestions));
 
 const t = ar.quizzes;
 type Body = QuizCommand extends infer C ? (C extends unknown ? Omit<C, 'workspaceId' | 'operationId'> : never) : never;
@@ -157,18 +160,12 @@ export function QuizManager({
         </p>
       )}
       {error && (
-        <p
-          role="alert"
-          className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger"
-        >
+        <p role="alert" className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger">
           {error}
         </p>
       )}
       {notice && (
-        <p
-          role="status"
-          className="rounded-xl border border-success/30 bg-success/8 p-3 text-sm text-success"
-        >
+        <p role="status" className="rounded-xl border border-success/30 bg-success/8 p-3 text-sm text-success">
           {notice}
         </p>
       )}
@@ -192,7 +189,10 @@ export function QuizManager({
                     {[
                       academic.subjects.find(x => x.id === q.subjectId)?.name,
                       sectionName(q.sectionId),
-                      t.card.questions(q.questions.length, q.questions.reduce((n, x) => n + (Number(x.points) || 0), 0)),
+                      t.card.questions(
+                        q.questions.length,
+                        q.questions.reduce((n, x) => n + (Number(x.points) || 0), 0)
+                      ),
                       q.timeLimit ? t.card.minutes(q.timeLimit) : t.card.noLimit,
                     ]
                       .filter(Boolean)
@@ -937,7 +937,5 @@ function QuizBadge({quiz: q}: {quiz: Quiz}) {
     ended: 'bg-muted text-muted-foreground',
     closed: 'bg-danger/10 text-danger',
   };
-  return (
-    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone[state]}`}>{t.status[state]}</span>
-  );
+  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone[state]}`}>{t.status[state]}</span>;
 }

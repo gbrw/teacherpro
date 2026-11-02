@@ -17,10 +17,12 @@ import {useDigits} from './digits-provider';
 import {saveDigits, type Digits} from '@/lib/digits';
 import {z} from 'zod';
 import {applyDemoSettings, type SettingsCommand, type SettingsSnapshot} from '@/domain/settings';
-import {PasswordDialog} from './password-dialog';
 import {WorkspaceShell} from './workspace-shell';
 import {ThemeToggle} from './theme-toggle';
-import {AccountDeleteDialog} from './account-delete-dialog';
+import dynamic from 'next/dynamic';
+// The password and account-deletion dialogs open from a button.
+const PasswordDialog = dynamic(() => import('./password-dialog').then(m => m.PasswordDialog));
+const AccountDeleteDialog = dynamic(() => import('./account-delete-dialog').then(m => m.AccountDeleteDialog));
 const inputClass = 'control';
 const demoPreferences = z
   .object({
@@ -367,11 +369,7 @@ function SettingsContent({
         <section className="rounded-2xl border border-danger/30 bg-card p-6">
           <h2 className="text-sm font-bold text-danger">{ar.settingsPage.deleteTitle}</h2>
           <p className="mt-3 text-sm leading-7 text-muted-foreground">{ar.settingsPage.deleteHint}</p>
-          <button
-            type="button"
-            className="btn-secondary mt-4 text-danger"
-            onClick={() => setDeleting(true)}
-          >
+          <button type="button" className="btn-secondary mt-4 text-danger" onClick={() => setDeleting(true)}>
             {ar.settingsPage.deleteRequest}
           </button>
           {deleting && <AccountDeleteDialog demo={demo} hasPassword={hasPassword} onClose={() => setDeleting(false)} />}

@@ -26,9 +26,6 @@ import {
   Gauge,
   type LucideIcon,
 } from 'lucide-react';
-import {FeedbackAdmin} from './feedback-admin';
-import {PlatformAdmin} from './platform-admin';
-import {PlanCatalogAdmin} from './plan-catalog-admin';
 import {feedbackAr} from '@/i18n/feedback-ar';
 import {liveFeedbackApi} from '@/lib/feedback-client';
 import {createFeedbackDemo} from '@/demo/feedback-demo';
@@ -60,6 +57,11 @@ import {featureKeys, featureNames, limitKeys, limitNames, type FeatureKey, type 
 import {ar} from '@/i18n/ar';
 import {billingPeriods, periodLabels, trialDaysCompatibility} from '@/domain/subscription-policy';
 import {demoAdminSnapshot, mutateDemoAdmin, type AdminDemoData} from '@/demo/admin-fixtures';
+import dynamic from 'next/dynamic';
+// Each admin area downloads when it is opened.
+const FeedbackAdmin = dynamic(() => import('./feedback-admin').then(m => m.FeedbackAdmin));
+const PlatformAdmin = dynamic(() => import('./platform-admin').then(m => m.PlatformAdmin));
+const PlanCatalogAdmin = dynamic(() => import('./plan-catalog-admin').then(m => m.PlanCatalogAdmin));
 
 const field = 'control';
 type Editor = {action: AdminCommand['action']; row: AdminRow | null; operationId: string; plans?: AdminPlan[]};
@@ -946,18 +948,12 @@ export function AdminManager({
               </button>
             </div>
             {error && !editor && (
-              <p
-                role="alert"
-                className="rounded-xl border border-danger/30 bg-danger/8 p-4 text-sm text-danger"
-              >
+              <p role="alert" className="rounded-xl border border-danger/30 bg-danger/8 p-4 text-sm text-danger">
                 {error}
               </p>
             )}
             {notice && (
-              <p
-                role="status"
-                className="rounded-xl border border-success/30 bg-success/8 p-4 text-sm text-success"
-              >
+              <p role="status" className="rounded-xl border border-success/30 bg-success/8 p-4 text-sm text-success">
                 {notice}
               </p>
             )}

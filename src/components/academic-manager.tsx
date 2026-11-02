@@ -6,7 +6,9 @@ import {useRef, useEffect, useState} from 'react';
 import {useSearchParams} from 'next/navigation';
 import {academicCommandSchema, AcademicError, type AcademicCommand, type AcademicSnapshot} from '@/domain/academic';
 import {ar} from '@/i18n/ar';
-import {DeleteDialog} from './delete-dialog';
+import dynamic from 'next/dynamic';
+// The delete dialog opens from a button.
+const DeleteDialog = dynamic(() => import('./delete-dialog').then(m => m.DeleteDialog));
 type Draft = {
   action: AcademicCommand['action'];
   targetId?: string;

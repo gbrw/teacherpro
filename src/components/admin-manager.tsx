@@ -1380,10 +1380,10 @@ function Overview({
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="panel p-5" aria-labelledby="ending-soon">
-          <h3 id="ending-soon" className="flex items-center gap-2 font-bold">
+          <h2 id="ending-soon" className="flex items-center gap-2 font-bold">
             <Hourglass className="size-5 text-warning" />
             {a.endingSoonTitle}
-          </h3>
+          </h2>
           <p className="mt-1 text-sm leading-7 text-muted-foreground">{a.endingSoonHint}</p>
           {!ending.length ? (
             <p className="mt-4 rounded-xl bg-muted p-4 text-sm">{a.endingSoonEmpty}</p>
@@ -1417,10 +1417,10 @@ function Overview({
           )}
         </section>
         <section className="panel p-5" aria-labelledby="recent-schools">
-          <h3 id="recent-schools" className="flex items-center gap-2 font-bold">
+          <h2 id="recent-schools" className="flex items-center gap-2 font-bold">
             <School className="size-5 text-primary" />
             {a.recentTitle}
-          </h3>
+          </h2>
           {!recent.length ? (
             <p className="mt-4 rounded-xl bg-muted p-4 text-sm">{a.recentEmpty}</p>
           ) : (

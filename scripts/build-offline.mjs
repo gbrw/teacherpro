@@ -88,8 +88,9 @@ const resources = [
   ...scripts,
   cssPath,
   ...fonts.map(f => `/offline-assets/${f.name}`),
-  // Amiri for exam papers (Quran, hadith, poetry), declared in globals.css.
-  ...(await readdir('public/fonts')).filter(f => f.endsWith('.woff2')).map(f => `/fonts/${f}`),
+  // Amiri for exam papers (Quran, hadith, poetry), declared in globals.css. The interface font (plex-*) is already in
+  // the offline assets above.
+  ...(await readdir('public/fonts')).filter(f => f.endsWith('.woff2') && !f.startsWith('plex-')).map(f => `/fonts/${f}`),
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

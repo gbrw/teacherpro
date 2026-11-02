@@ -1,8 +1,6 @@
 'use client';
 import {createContext, useContext, useEffect, type ReactNode} from 'react';
 import type {Digits} from '@/lib/digits';
-// Loaded with every page (this provider is in the root layout), before any form validates.
-import '@/lib/zod-config';
 const DigitsContext = createContext<Digits>('arab');
 const latin = '0123456789',
   hindi = '٠١٢٣٤٥٦٧٨٩';

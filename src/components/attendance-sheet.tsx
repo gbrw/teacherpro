@@ -57,6 +57,7 @@ export function AttendanceSheet({
   saveLocal,
   weekdays = defaultWeekdays,
   holidays = [],
+  section: openSection,
 }: {
   initial: AttendanceSnapshot;
   demo?: boolean;
@@ -64,6 +65,8 @@ export function AttendanceSheet({
   // The school calendar (migration 0046): working days and holidays; holidays cannot be marked.
   weekdays?: readonly number[];
   holidays?: Holiday[];
+  // Opens on this section (from «سجّل الحضور» on the dashboard), when it is in the current year.
+  section?: string;
 }) {
   const [s, setS] = useState(initial);
   const ac = s.roster.academic;
@@ -71,11 +74,16 @@ export function AttendanceSheet({
   const [yearId, setYearId] = useState(current?.id ?? '');
   const year = ac.years.find(y => y.id === yearId);
   const classes = ac.classes.filter(c => c.yearId === yearId && !c.archived).sort((a, b) => a.sortOrder - b.sortOrder);
-  const [classId, setClassId] = useState(classes[0]?.id ?? '');
+  const opened = openSection ? ac.sections.find(x => x.id === openSection && !x.archived) : undefined;
+  const [classId, setClassId] = useState(
+    (opened && classes.some(c => c.id === opened.classId) ? opened.classId : null) ?? classes[0]?.id ?? ''
+  );
   const sections = ac.sections
     .filter(x => x.classId === classId && !x.archived)
     .sort((a, b) => a.sortOrder - b.sortOrder);
-  const [sectionId, setSectionId] = useState(sections[0]?.id ?? '');
+  const [sectionId, setSectionId] = useState(
+    (opened && sections.some(x => x.id === opened.id) ? opened.id : null) ?? sections[0]?.id ?? ''
+  );
   const months = year ? monthsBetween(year.startsOn, year.endsOn) : [];
   const today = new Date().toISOString().slice(0, 10);
   const [month, setMonth] = useState(months.includes(today.slice(0, 7)) ? today.slice(0, 7) : (months[0] ?? ''));

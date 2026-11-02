@@ -1,7 +1,7 @@
 import {redirect, notFound} from 'next/navigation';
 import {WorkspaceShell} from '@/components/workspace-shell';
 import {DashboardView} from '@/components/dashboard-view';
-import {TodayLessons} from '@/components/today-lessons';
+import {dayPlan} from '@/domain/day-plan';
 import {calendarOrDefault} from '@/server/calendar';
 import {getAcademic} from '@/server/academic';
 import {requireActor} from '@/server/auth';
@@ -37,16 +37,13 @@ export default async function Dashboard({searchParams}: {searchParams: Promise<{
   ]);
   return (
     <WorkspaceShell name={ws.name} school={ws.school_name} workspaceId={ws.id}>
-      <TodayLessons
-        calendar={calendar}
-        academic={academic}
-        href={`/timetable?workspace=${ws.id}`}
-        // eslint-disable-next-line react-hooks/purity -- server render: the request time decides which day is today.
-        now={Date.now()}
-      />
       <DashboardView
         // eslint-disable-next-line react-hooks/purity -- server render: the request time decides the subscription notice.
         now={Date.now()}
+        // Today's lessons until they are over, then the next school day's; none without a timetable.
+        // eslint-disable-next-line react-hooks/purity -- server render: the request time decides which day is shown.
+        plan={calendar.slots.length ? dayPlan(calendar, Date.now()) : null}
+        academic={academic}
         admin={!!admin}
         spaces={spaces.map(s => ({id: s.id, name: s.name}))}
         data={{
@@ -64,6 +61,8 @@ export default async function Dashboard({searchParams}: {searchParams: Promise<{
           weekAttendance: ws.week_attendance,
           gradesEntered: ws.grades_entered,
           examCount: ws.exam_count,
+          todayAttendance: ws.today_attendance,
+          absenceAlerts: ws.absence_alerts,
         }}
       />
     </WorkspaceShell>

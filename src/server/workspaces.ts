@@ -15,7 +15,12 @@ export type WorkspaceSummary = {
   class_count: number;
   section_count: number;
   subjects: {id: string; name: string}[];
-  classes: {id: string; name: string; sections: string[]; students: number}[];
+  // rate: present or late out of the marks taken this month (Baghdad time), null before any.
+  classes: {id: string; name: string; sections: string[]; students: number; rate: number | null}[];
+  // Today's daily attendance per section (Baghdad time): marks taken and absences.
+  today_attendance: {section: string; total: number; absent: number}[];
+  // Students with five absences or more this year, the most first (five at most).
+  absence_alerts: {name: string; class_name: string; section_name: string; absent: number}[];
   // This school week (Sunday to today, Baghdad time), the current year's grades entered, and saved exams.
   week_attendance: {total: number; present: number; absent: number};
   grades_entered: number;
@@ -56,7 +61,25 @@ export async function listWorkspaces(actorId: string) {
    (SELECT count(*)::integer FROM sections se JOIN classes c ON c.id=se.class_id AND c.workspace_id=se.workspace_id WHERE se.workspace_id=w.id AND se.academic_year_id=y.id AND se.archived_at IS NULL AND c.archived_at IS NULL) AS section_count,
    COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'name',name) ORDER BY name) FROM subjects WHERE workspace_id=w.id AND archived_at IS NULL),'[]') AS subjects,
    COALESCE((SELECT jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'sections',(SELECT COALESCE(jsonb_agg(se.name ORDER BY se.sort_order),'[]') FROM sections se WHERE se.class_id=c.id AND se.workspace_id=w.id AND se.academic_year_id=y.id AND se.archived_at IS NULL),
-     'students',(SELECT count(*) FROM student_enrollments e JOIN students st ON st.id=e.student_id AND st.workspace_id=e.workspace_id WHERE e.workspace_id=w.id AND e.class_id=c.id AND e.status='active' AND st.archived_at IS NULL)) ORDER BY c.sort_order) FROM classes c WHERE c.workspace_id=w.id AND c.academic_year_id=y.id AND c.archived_at IS NULL),'[]') AS classes,
+     'students',(SELECT count(*) FROM student_enrollments e JOIN students st ON st.id=e.student_id AND st.workspace_id=e.workspace_id WHERE e.workspace_id=w.id AND e.class_id=c.id AND e.status='active' AND st.archived_at IS NULL),
+     'rate',(SELECT round(100.0*count(*) FILTER (WHERE r.status IN ('present','late'))/NULLIF(count(r.status),0))::integer
+       FROM attendance_records r JOIN attendance_sessions se ON se.id=r.session_id AND se.workspace_id=r.workspace_id
+       WHERE r.workspace_id=w.id AND r.academic_year_id=y.id AND r.class_id=c.id AND se.archived_at IS NULL
+        AND se.session_date>=date_trunc('month',(now() AT TIME ZONE 'Asia/Baghdad'))::date)) ORDER BY c.sort_order) FROM classes c WHERE c.workspace_id=w.id AND c.academic_year_id=y.id AND c.archived_at IS NULL),'[]') AS classes,
+   COALESCE((SELECT jsonb_agg(jsonb_build_object('section',se.section_id,'total',t.total,'absent',t.absent))
+     FROM attendance_sessions se CROSS JOIN LATERAL (SELECT count(r.status)::integer AS total,count(*) FILTER (WHERE r.status='absent')::integer AS absent FROM attendance_records r WHERE r.session_id=se.id AND r.workspace_id=se.workspace_id) t
+     WHERE se.workspace_id=w.id AND se.academic_year_id=y.id AND se.archived_at IS NULL AND se.subject_id IS NULL
+      AND se.session_date=(now() AT TIME ZONE 'Asia/Baghdad')::date),'[]') AS today_attendance,
+   COALESCE((SELECT jsonb_agg(jsonb_build_object('name',a.name,'class_name',a.class_name,'section_name',a.section_name,'absent',a.absent) ORDER BY a.absent DESC,a.name)
+     FROM (SELECT st.name,c.name AS class_name,sec.name AS section_name,count(*)::integer AS absent
+       FROM attendance_records r JOIN attendance_sessions se ON se.id=r.session_id AND se.workspace_id=r.workspace_id
+       JOIN student_enrollments e ON e.id=r.enrollment_id AND e.workspace_id=r.workspace_id
+       JOIN students st ON st.id=e.student_id AND st.workspace_id=e.workspace_id
+       JOIN classes c ON c.id=e.class_id AND c.workspace_id=e.workspace_id
+       JOIN sections sec ON sec.id=e.section_id AND sec.workspace_id=e.workspace_id
+       WHERE r.workspace_id=w.id AND r.academic_year_id=y.id AND r.status='absent' AND se.archived_at IS NULL
+        AND e.status='active' AND st.archived_at IS NULL
+       GROUP BY e.id,st.name,c.name,sec.name HAVING count(*)>=5 ORDER BY count(*) DESC,st.name LIMIT 5) a),'[]') AS absence_alerts,
    (SELECT jsonb_build_object('total',count(r.status),'present',count(*) FILTER (WHERE r.status IN ('present','late')),'absent',count(*) FILTER (WHERE r.status='absent'))
      FROM attendance_records r JOIN attendance_sessions se ON se.id=r.session_id AND se.workspace_id=r.workspace_id
      WHERE r.workspace_id=w.id AND r.academic_year_id=y.id AND se.archived_at IS NULL

@@ -1947,4 +1947,42 @@ export const ar = {
       default: 'تعذر بدء السنة الجديدة. تحقق من الاتصال وأعد المحاولة.',
     },
   },
+  // The dashboard's day: today's lessons until they are over, then the next school day's.
+  teacherDay: {
+    morning: 'صباح الخير',
+    evening: 'مساء الخير',
+    todayTitle: 'حصصك اليوم',
+    tomorrowTitle: 'حصص الغد',
+    laterTitle: (day: string) => `حصص يوم ${day}`,
+    taken: (done: string, all: string) => `سُجّل حضور ${done} من ${all}`,
+    left: (n: string, count: number) =>
+      count === 1 ? 'بقيت حصة واحدة اليوم' : count === 2 ? 'بقيت حصتان اليوم' : `بقيت ${n} حصص اليوم`,
+    nextAt: (time: string, where: string) => `التالية ${time} في ${where}.`,
+    nextIn: (where: string) => `التالية في ${where}.`,
+    dayOver: 'انتهت حصص اليوم.',
+    holidayToday: (name: string) => `اليوم عطلة: ${name}.`,
+    firstAt: (when: string, n: string, count: number, time: string) =>
+      `${when} ${count === 1 ? 'حصة واحدة' : count === 2 ? 'حصتان' : `${n} حصص`}${time ? `، أولها ${time}` : ''}.`,
+    tomorrow: 'غدًا',
+    onDay: (day: string) => `يوم ${day}`,
+    next: 'التالية',
+    period: (n: string) => `الحصة ${n}`,
+    takeAttendance: 'سجّل الحضور',
+    notTaken: 'لم يُسجَّل',
+    absences: (n: number, num: string) =>
+      n === 0 ? 'لا غياب' : n === 1 ? 'غائب واحد' : n === 2 ? 'غائبان' : n <= 10 ? `${num} غائبين` : `${num} غائبًا`,
+    noTimetable: 'أضف جدولك الأسبوعي لتظهر حصصك هنا كل يوم.',
+    addTimetable: 'أضف الجدول',
+    noLessonsSoon: 'لا حصص في الأيام القادمة.',
+    timetable: 'الجدول',
+    attention: 'يحتاج انتباهك',
+    allClear: 'لا شيء يحتاج انتباهك الآن.',
+    manyAbsences: (n: string, count: number) =>
+      count === 1 ? 'طالب تجاوز ٥ غيابات' : count === 2 ? 'طالبان تجاوزا ٥ غيابات' : `${n} طلاب تجاوزوا ٥ غيابات`,
+    missed: (n: string, count: number) =>
+      count === 1 ? 'حصة اليوم بلا حضور' : count === 2 ? 'حصتان اليوم بلا حضور' : `${n} حصص اليوم بلا حضور`,
+    missedHint: 'انتهى وقتها ولم يُسجَّل الحضور.',
+    monthAttendance: 'الحضور هذا الشهر',
+    noAttendanceYet: 'لم يُسجَّل حضور هذا الشهر',
+  },
 };

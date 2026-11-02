@@ -10,6 +10,9 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  ChevronLeft,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Copy,
   FileDown,
   ImageDown,
@@ -579,6 +582,19 @@ function ExamEditor({
   const [check, setCheck] = useState<(() => void) | null>(null);
   // Shows, prints and saves the teacher's copy with the model answers.
   const [answers, setAnswers] = useState(false);
+  const [bankOpen, setBankOpen] = useState(false);
+  // Folded questions and branches (by id): only their first line shows, so a long paper stays easy to move around.
+  const [folded, setFolded] = useState<Set<string>>(() => new Set());
+  const fold = {
+    is: (id: string) => folded.has(id),
+    toggle: (id: string) =>
+      setFolded(f => {
+        const next = new Set(f);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+  };
+  const allIds = doc.questions.flatMap(q => [q.id, ...q.children.map(b => b.id)]);
   // Printing and files first show what would make a wrong or empty paper; the teacher may go on anyway.
   const guard = (action: () => void) => (warnings.length ? setCheck(() => action) : action());
   // Labels and totals use the paper's digit system (its own choice or the platform setting).
@@ -666,11 +682,11 @@ function ExamEditor({
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className={`min-w-0 space-y-4 ${view === 'edit' ? '' : 'hidden lg:block'}`}>
           <details className="panel group" open>
-            <summary className="cursor-pointer list-none px-5 py-4 font-bold">{ar.examHeader}</summary>
+            <FoldSummary className="px-5 py-4 font-bold">{ar.examHeader}</FoldSummary>
             <HeaderPanel doc={doc} defaults={defaults} setHeader={setHeader} />
           </details>
           <details className="panel group">
-            <summary className="cursor-pointer list-none px-5 py-4 font-bold">{ar.examFormat}</summary>
+            <FoldSummary className="px-5 py-4 font-bold">{ar.examFormat}</FoldSummary>
             <StylePanel
               kinds={teacherSubjectKinds(defaults.subjects)}
               style={doc.style}
@@ -679,17 +695,25 @@ function ExamEditor({
             />
           </details>
           <section className="space-y-3" aria-label={ar.examQuestions}>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-bold">
                 {ar.examQuestions} ({doc.questions.length})
               </h2>
-              <span className="text-sm text-muted-foreground">
+              <span className="ms-auto text-sm text-muted-foreground">
                 {ar.examTotal}: <b>{examNumber(totalMarks(doc), s)}</b>
               </span>
+              <button type="button" className={btn} onClick={() => setFolded(new Set(allIds))}>
+                <ChevronsDownUp className="size-4" />
+                {ar.examFoldAll}
+              </button>
+              <button type="button" className={btn} disabled={!folded.size} onClick={() => setFolded(new Set())}>
+                <ChevronsUpDown className="size-4" />
+                {ar.examOpenAll}
+              </button>
             </div>
             {warnings.length > 0 && (
-              <details className="rounded-xl border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
-                <summary className="cursor-pointer font-semibold">{ar.examTools.warnings(warnings.length)}</summary>
+              <details className="group rounded-xl border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
+                <FoldSummary className="font-semibold">{ar.examTools.warnings(warnings.length)}</FoldSummary>
                 <ul className="mt-2 list-disc space-y-1 ps-5">
                   {warnings.map(w => (
                     <li key={w}>{w}</li>
@@ -705,6 +729,7 @@ function ExamEditor({
                 label={questionLabel(qi, s)}
                 count={doc.questions.length}
                 ops={{update, add, removeAt, move, duplicate}}
+                fold={fold}
                 style={s}
                 subject={subject}
                 tools={subjectTools[subject]}
@@ -717,17 +742,19 @@ function ExamEditor({
               label={ar.examAddQuestion}
               disabled={doc.questions.length >= 40}
             />
-            <details className="panel p-4">
-              <summary className="cursor-pointer font-semibold">{ar.questionBank.fromBank}</summary>
+            <details className="panel group p-4" onToggle={e => setBankOpen(e.currentTarget.open)}>
+              <FoldSummary className="font-semibold">{ar.questionBank.fromBank}</FoldSummary>
               <div className="mt-3">
-                <QuestionBank
-                  workspaceId={workspaceId}
-                  subjects={defaults.subjectRefs ?? []}
-                  demo={demo}
-                  onPick={picked =>
-                    change(d => editList(d, [], list => [...list, ...picked.map(bankToNode)].slice(0, 40)))
-                  }
-                />
+                {bankOpen && (
+                  <QuestionBank
+                    workspaceId={workspaceId}
+                    subjects={defaults.subjectRefs ?? []}
+                    demo={demo}
+                    onPick={picked =>
+                      change(d => editList(d, [], list => [...list, ...picked.map(bankToNode)].slice(0, 40)))
+                    }
+                  />
+                )}
               </div>
             </details>
           </section>
@@ -848,6 +875,28 @@ function AddButtons({
   );
 }
 
+// The arrow of a foldable part: it points down when the part is open and left when it is folded.
+function FoldArrow({open}: {open: boolean}) {
+  return (
+    <ChevronLeft
+      aria-hidden="true"
+      className={`size-5 shrink-0 text-primary transition-transform ${open ? '-rotate-90' : ''}`}
+    />
+  );
+}
+function FoldSummary({children, className = ''}: {children: React.ReactNode; className?: string}) {
+  return (
+    <summary
+      className={`flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden ${className}`}
+    >
+      <ChevronLeft
+        aria-hidden="true"
+        className="size-5 shrink-0 text-primary transition-transform group-open:-rotate-90"
+      />
+      {children}
+    </summary>
+  );
+}
 type Ops = {
   update: (path: Path, patch: Partial<ExamNode>) => void;
   add: (parent: Path, node: ExamNode) => void;
@@ -866,7 +915,9 @@ function NodeCard({
   tools,
   figures,
   bank,
+  fold,
 }: {
+  fold?: {is: (id: string) => boolean; toggle: (id: string) => void};
   node: ExamNode;
   path: Path;
   label: string;
@@ -891,14 +942,34 @@ function NodeCard({
   const i = path.at(-1)!;
   const children = 'children' in node ? (node.children as ExamNode[]) : [];
   const name = `${label} ${plainText(node.text).slice(0, 30)}`.trim();
+  const folded = level < 3 && !!fold?.is(node.id);
   return (
     <article
       data-digits="keep"
       className={`rounded-2xl border border-border bg-card p-3 sm:p-4 ${level === 1 ? 'shadow-sm' : 'bg-muted/40'}`}
       aria-label={label}
     >
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <b className="me-auto text-sm text-primary">{label}</b>
+      <div className={`flex flex-wrap items-center gap-2 ${folded ? '' : 'mb-2'}`}>
+        {fold && level < 3 ? (
+          <button
+            type="button"
+            className="flex min-h-9 min-w-0 flex-1 items-center gap-1.5 text-start"
+            aria-expanded={!folded}
+            aria-label={`${folded ? ar.examUnfold : ar.examFold}: ${name}`}
+            onClick={() => fold.toggle(node.id)}
+          >
+            <FoldArrow open={!folded} />
+            <b className="shrink-0 text-sm text-primary">{label}</b>
+            {folded && (
+              <span className="truncate text-sm text-muted-foreground">
+                {plainText(node.text).slice(0, 80) || ar.examEmptyText}
+                {children.length > 0 && ` · ${ar.examBranches(children.length)}`}
+              </span>
+            )}
+          </button>
+        ) : (
+          <b className="me-auto text-sm text-primary">{label}</b>
+        )}
         <select
           className="control !min-h-9 !w-auto !py-1 text-xs"
           aria-label={`${ar.examKind}: ${label}`}
@@ -1007,146 +1078,151 @@ function NodeCard({
           <Trash2 className="size-4" />
         </button>
       </div>
-      {bank && saving && (
-        <SaveExamQuestion
-          {...bank}
-          question={node as ExamQuestion}
-          style={style}
-          label={label}
-          onClose={() => setSaving(false)}
-        />
-      )}
-      <DictatedText
-        label={`${ar.examText}: ${label}`}
-        value={node.text}
-        placeholder={node.kind === 'blank' ? ar.examBlankHint : ar.examTextPlaceholder}
-        onChange={text => ops.update(path, {text})}
-        onImage={image => ops.update(path, {image})}
-        dir={style.language === 'en' ? 'ltr' : 'rtl'}
-        insertRef={insert}
-      />
-      <PictureField node={node} label={label} onChange={patch => ops.update(path, patch)} />
-      <NodeTools
-        node={node}
-        level={level}
-        tools={tools}
-        figures={figures}
-        label={label}
-        update={patch => ops.update(path, patch)}
-        onEquation={setEquation}
-        onInsert={text => (insert.current ? insert.current(text) : ops.update(path, {text: node.text + text}))}
-        sections={subjectSections[subject]}
-      />
-      {equation && (
-        <EquationDialog
-          mode={equation}
-          subject={subject}
-          onInsert={text => (insert.current ? insert.current(text) : ops.update(path, {text: node.text + text}))}
-          onClose={() => setEquation(null)}
-        />
-      )}
-      {(node.kind === 'mcq' || node.kind === 'choice') && (
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {node.options.map((o, k) => (
-            <div key={k} className="flex items-center gap-1">
-              <input
-                className="control !min-h-9 !py-1 text-sm"
-                aria-label={`${ar.examOption} ${k + 1}: ${label}`}
-                value={o}
-                maxLength={300}
-                onChange={e => ops.update(path, {options: node.options.map((x, j) => (j === k ? e.target.value : x))})}
-              />
-              <button
-                type="button"
-                className={iconBtn}
-                aria-label={`${ar.remove} ${ar.examOption} ${k + 1}`}
-                onClick={() => ops.update(path, {options: node.options.filter((_, j) => j !== k)})}
-              >
-                <Trash2 className="size-3.5" />
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            className={btn}
-            disabled={node.options.length >= 8}
-            onClick={() => ops.update(path, {options: [...node.options, '']})}
-          >
-            <Plus className="size-4" />
-            {ar.examAddOption}
-          </button>
-        </div>
-      )}
-      {node.kind === 'match' && (
-        <div className="mt-2 space-y-2">
-          {node.pairs.map((p, k) => (
-            <div key={k} className="flex items-center gap-1">
-              <input
-                className="control !min-h-9 !py-1 text-sm"
-                aria-label={`${ar.examPairA} ${k + 1}: ${label}`}
-                value={p.a}
-                maxLength={300}
-                onChange={e =>
-                  ops.update(path, {pairs: node.pairs.map((x, j) => (j === k ? {...x, a: e.target.value} : x))})
-                }
-              />
-              <input
-                className="control !min-h-9 !py-1 text-sm"
-                aria-label={`${ar.examPairB} ${k + 1}: ${label}`}
-                value={p.b}
-                maxLength={300}
-                onChange={e =>
-                  ops.update(path, {pairs: node.pairs.map((x, j) => (j === k ? {...x, b: e.target.value} : x))})
-                }
-              />
-              <button
-                type="button"
-                className={iconBtn}
-                aria-label={`${ar.remove} ${k + 1}`}
-                onClick={() => ops.update(path, {pairs: node.pairs.filter((_, j) => j !== k)})}
-              >
-                <Trash2 className="size-3.5" />
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            className={btn}
-            disabled={node.pairs.length >= 12}
-            onClick={() => ops.update(path, {pairs: [...node.pairs, {a: '', b: ''}]})}
-          >
-            <Plus className="size-4" />
-            {ar.examAddPair}
-          </button>
-        </div>
-      )}
-      {level < 3 && (
-        <div className="mt-3 space-y-2 border-s-2 border-primary/20 ps-3">
-          {children.map((c, k) => (
-            <NodeCard
-              key={c.id}
-              node={c}
-              path={[...path, k]}
-              label={
-                level === 1
-                  ? `${branchLabel(k, style)}${style.branchSuffix}`
-                  : `${pointLabel(k, style)}${style.pointSuffix}`
-              }
-              count={children.length}
-              ops={ops}
-              style={style}
-              subject={subject}
-              tools={tools}
-              figures={figures}
-            />
-          ))}
-          <AddButtons
-            label={level === 1 ? ar.examAddBranch : ar.examAddPoint}
-            disabled={children.length >= 20}
-            onAdd={kind => ops.add(path, level === 1 ? emptyBranch(kind) : emptyPoint(kind))}
+      <div hidden={folded}>
+        {bank && saving && (
+          <SaveExamQuestion
+            {...bank}
+            question={node as ExamQuestion}
+            style={style}
+            label={label}
+            onClose={() => setSaving(false)}
           />
-        </div>
-      )}
+        )}
+        <DictatedText
+          label={`${ar.examText}: ${label}`}
+          value={node.text}
+          placeholder={node.kind === 'blank' ? ar.examBlankHint : ar.examTextPlaceholder}
+          onChange={text => ops.update(path, {text})}
+          onImage={image => ops.update(path, {image})}
+          dir={style.language === 'en' ? 'ltr' : 'rtl'}
+          insertRef={insert}
+        />
+        <PictureField node={node} label={label} onChange={patch => ops.update(path, patch)} />
+        <NodeTools
+          node={node}
+          level={level}
+          tools={tools}
+          figures={figures}
+          label={label}
+          update={patch => ops.update(path, patch)}
+          onEquation={setEquation}
+          onInsert={text => (insert.current ? insert.current(text) : ops.update(path, {text: node.text + text}))}
+          sections={subjectSections[subject]}
+        />
+        {equation && (
+          <EquationDialog
+            mode={equation}
+            subject={subject}
+            onInsert={text => (insert.current ? insert.current(text) : ops.update(path, {text: node.text + text}))}
+            onClose={() => setEquation(null)}
+          />
+        )}
+        {(node.kind === 'mcq' || node.kind === 'choice') && (
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {node.options.map((o, k) => (
+              <div key={k} className="flex items-center gap-1">
+                <input
+                  className="control !min-h-9 !py-1 text-sm"
+                  aria-label={`${ar.examOption} ${k + 1}: ${label}`}
+                  value={o}
+                  maxLength={300}
+                  onChange={e =>
+                    ops.update(path, {options: node.options.map((x, j) => (j === k ? e.target.value : x))})
+                  }
+                />
+                <button
+                  type="button"
+                  className={iconBtn}
+                  aria-label={`${ar.remove} ${ar.examOption} ${k + 1}`}
+                  onClick={() => ops.update(path, {options: node.options.filter((_, j) => j !== k)})}
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className={btn}
+              disabled={node.options.length >= 8}
+              onClick={() => ops.update(path, {options: [...node.options, '']})}
+            >
+              <Plus className="size-4" />
+              {ar.examAddOption}
+            </button>
+          </div>
+        )}
+        {node.kind === 'match' && (
+          <div className="mt-2 space-y-2">
+            {node.pairs.map((p, k) => (
+              <div key={k} className="flex items-center gap-1">
+                <input
+                  className="control !min-h-9 !py-1 text-sm"
+                  aria-label={`${ar.examPairA} ${k + 1}: ${label}`}
+                  value={p.a}
+                  maxLength={300}
+                  onChange={e =>
+                    ops.update(path, {pairs: node.pairs.map((x, j) => (j === k ? {...x, a: e.target.value} : x))})
+                  }
+                />
+                <input
+                  className="control !min-h-9 !py-1 text-sm"
+                  aria-label={`${ar.examPairB} ${k + 1}: ${label}`}
+                  value={p.b}
+                  maxLength={300}
+                  onChange={e =>
+                    ops.update(path, {pairs: node.pairs.map((x, j) => (j === k ? {...x, b: e.target.value} : x))})
+                  }
+                />
+                <button
+                  type="button"
+                  className={iconBtn}
+                  aria-label={`${ar.remove} ${k + 1}`}
+                  onClick={() => ops.update(path, {pairs: node.pairs.filter((_, j) => j !== k)})}
+                >
+                  <Trash2 className="size-3.5" />
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              className={btn}
+              disabled={node.pairs.length >= 12}
+              onClick={() => ops.update(path, {pairs: [...node.pairs, {a: '', b: ''}]})}
+            >
+              <Plus className="size-4" />
+              {ar.examAddPair}
+            </button>
+          </div>
+        )}
+        {level < 3 && (
+          <div className="mt-3 space-y-2 border-s-2 border-primary/20 ps-3">
+            {children.map((c, k) => (
+              <NodeCard
+                key={c.id}
+                node={c}
+                path={[...path, k]}
+                label={
+                  level === 1
+                    ? `${branchLabel(k, style)}${style.branchSuffix}`
+                    : `${pointLabel(k, style)}${style.pointSuffix}`
+                }
+                count={children.length}
+                ops={ops}
+                fold={fold}
+                style={style}
+                subject={subject}
+                tools={tools}
+                figures={figures}
+              />
+            ))}
+            <AddButtons
+              label={level === 1 ? ar.examAddBranch : ar.examAddPoint}
+              disabled={children.length >= 20}
+              onAdd={kind => ops.add(path, level === 1 ? emptyBranch(kind) : emptyPoint(kind))}
+            />
+          </div>
+        )}
+      </div>
     </article>
   );
 }

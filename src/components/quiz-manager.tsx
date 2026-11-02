@@ -18,6 +18,7 @@ import {
   type QuizCommand,
   type QuizResults,
   type QuizSnapshot,
+  quizQuestion,
 } from '@/domain/quiz';
 
 const t = ar.quizzes;
@@ -504,7 +505,7 @@ function QuizEditor({
             subjects={subjects}
             demo={demo}
             onPick={picked => {
-              setQuestions(all => [...all.filter(q => q.text.trim()), ...picked]);
+              setQuestions(all => [...all.filter(q => q.text.trim()), ...picked.map(quizQuestion)]);
               setPicking(false);
             }}
           />

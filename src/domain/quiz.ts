@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {examQuestionSchema} from './exams';
 // Online quizzes (migration 0048). The database is the authority for every rule; these schemas refuse malformed
 // requests early and type the answers.
 export const questionTypes = {mcq: 'اختيار من متعدد', tf: 'صح أو خطأ', short: 'إجابة قصيرة', essay: 'مقالي'} as const;
@@ -251,9 +252,16 @@ export type BankItem = {
   stage: string;
   unit: string;
   difficulty: Difficulty;
-  question: Question;
+  question: BankQuestion;
   createdAt: string;
 };
+// A bank question; «paper» is the exam designer's copy (with model answers) and never goes into an online quiz.
+export type BankQuestion = Question & {paper?: unknown};
+export function quizQuestion(q: BankQuestion): Question {
+  const copy = {...q};
+  delete copy.paper;
+  return copy;
+}
 export type BankList = {enabled: boolean; stages: string[]; units: string[]; items: BankItem[]};
 const label = z.string().trim().max(100);
 export const bankQuerySchema = z
@@ -279,6 +287,8 @@ export const bankCommandSchema = z.discriminatedUnion('action', [
               stage: z.string().trim().max(60),
               unit: z.string().trim().max(100),
               difficulty: z.enum(['easy', 'medium', 'hard']),
+              // The whole paper question, when saved from the exam designer; kept with the bank question.
+              paper: examQuestionSchema.optional(),
             })
             .strict()
         )

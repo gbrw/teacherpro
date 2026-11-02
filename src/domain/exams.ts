@@ -193,6 +193,8 @@ const node = {
 const pointSchema = z.object({...node}).strict();
 const branchSchema = z.object({...node, children: z.array(pointSchema).max(20)}).strict();
 const questionSchema = z.object({...node, children: z.array(branchSchema).max(20)}).strict();
+// A whole paper question (with branches, points and model answers), as kept in the question bank.
+export const examQuestionSchema = questionSchema;
 export type ExamPoint = z.infer<typeof pointSchema>;
 export type ExamBranch = z.infer<typeof branchSchema>;
 export type ExamQuestion = z.infer<typeof questionSchema>;
@@ -525,20 +527,44 @@ export const blankMarks = /(?:\.{3,}|…+|_{3,})/g;
 
 export const examNumber = numberIn;
 
-// A question from the bank (online-quiz shape) as a question of the paper. Answers stay out of the paper.
+// The same question with new ids (a copy added to a paper twice must not share ids).
+export function withNewIds(q: ExamQuestion): ExamQuestion {
+  return {
+    ...q,
+    id: newId(),
+    children: q.children.map(b => ({...b, id: newId(), children: b.children.map(p => ({...p, id: newId()}))})),
+  };
+}
+// A question from the bank as a question of the paper: the paper question saved with it when there is one (its
+// branches, model answers and verses, exactly as saved); otherwise built from the online-quiz shape, with its right
+// answer as the model answer. No answer lines are added: the teacher sets them.
 export function bankToNode(q: {
   type: 'mcq' | 'tf' | 'short' | 'essay';
   text: string;
   points: number;
-  choices?: {text: string}[];
+  choices?: {id: string; text: string}[];
+  answer?: unknown;
+  paper?: unknown;
 }): ExamQuestion {
+  const saved = questionSchema.safeParse(q.paper);
+  if (saved.success) return withNewIds(saved.data);
   const kind: QuestionKind = q.type === 'mcq' ? 'mcq' : q.type === 'tf' ? 'truefalse' : 'text';
   const node = emptyQuestion(kind);
+  const solution =
+    q.type === 'tf' && typeof q.answer === 'boolean'
+      ? q.answer
+        ? 'صح'
+        : 'خطأ'
+      : q.type === 'mcq'
+        ? (q.choices?.find(c => c.id === q.answer)?.text ?? '')
+        : q.type === 'short' && Array.isArray(q.answer)
+          ? q.answer.filter(x => typeof x === 'string').join(' / ')
+          : '';
   return {
     ...node,
     text: q.text,
     marks: q.points,
     options: q.type === 'mcq' ? (q.choices ?? []).map(c => c.text).slice(0, 8) : node.options,
-    lines: q.type === 'essay' ? 5 : q.type === 'short' ? 1 : 0,
+    solution: solution.slice(0, 3000),
   };
 }

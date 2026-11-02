@@ -7,6 +7,7 @@ import {
   newId,
   questionTypes,
   type BankItem,
+  type BankQuestion,
   type BankList,
   type Difficulty,
   type Question,
@@ -16,6 +17,8 @@ import type {ExamQuestion, ExamStyle} from '@/domain/exams';
 import {plainText} from '@/lib/rich-text';
 
 const t = ar.questionBank;
+// Questions saved in the demo during this visit (the demo has no database).
+const demoSaved: BankItem[] = [];
 const demoItems: BankItem[] = [
   {
     id: 'demo-1',
@@ -57,10 +60,10 @@ export function QuestionBank({
   subjects: {id: string; name: string}[];
   demo: boolean;
   // Present when choosing questions for a quiz.
-  onPick?: (questions: Question[]) => void;
+  onPick?: (questions: BankQuestion[]) => void;
 }) {
   const [data, setData] = useState<BankList | null>(
-      demo ? {enabled: true, stages: ['الأول المتوسط'], units: ['الكسور'], items: demoItems} : null
+      demo ? {enabled: true, stages: ['الأول المتوسط'], units: ['الكسور'], items: [...demoSaved, ...demoItems]} : null
     ),
     [filters, setFilters] = useState({subjectId: '', unit: '', difficulty: '' as Difficulty | '', search: ''}),
     [applied, setApplied] = useState(filters),
@@ -225,7 +228,7 @@ export function QuestionBank({
           disabled={!picked.length}
           onClick={() => {
             // Fresh ids so a question picked twice, or next to its original, stays unique in the quiz.
-            onPick(items.filter(i => picked.includes(i.id)).map(i => ({...i.question, id: newId()}) as Question));
+            onPick(items.filter(i => picked.includes(i.id)).map(i => ({...i.question, id: newId()}) as BankQuestion));
             setPicked([]);
           }}
         >
@@ -347,6 +350,9 @@ export function SaveExamQuestion({
     [message, setMessage] = useState(''),
     [done, setDone] = useState(false);
   const item = examToBank(question, style, {choice, truth});
+  // The whole paper question goes with it (branches, model answers, verses); pictures are left out only when the
+  // question would be too large to send.
+  const paper = paperCopy(question);
   const options = question.options.map((o, i) => ({i, text: plainText(o).trim()})).filter(o => o.text);
   return (
     <div
@@ -422,7 +428,12 @@ export function SaveExamQuestion({
           </label>
         )}
       </div>
-      {item && <p className="text-xs text-muted-foreground">{t.savedAs(questionTypes[item.type])}</p>}
+      {item && (
+        <p className="text-xs text-muted-foreground">
+          {t.savedAs(questionTypes[item.type])}
+          {paper.trimmed && ` ${t.noPictures}`}
+        </p>
+      )}
       {!item && <p className="text-xs text-amber-800 dark:text-amber-200">{need ? t.needRight : t.needText}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -434,6 +445,16 @@ export function SaveExamQuestion({
             setBusy(true);
             setMessage('');
             try {
+              if (demo)
+                demoSaved.unshift({
+                  id: `demo-${Date.now()}`,
+                  subjectId: subjectId || null,
+                  stage,
+                  unit,
+                  difficulty,
+                  question: {...item, paper: paper.question},
+                  createdAt: new Date().toISOString(),
+                });
               if (!demo) {
                 const r = await fetch('/api/quizzes/bank', {
                   method: 'POST',
@@ -441,7 +462,9 @@ export function SaveExamQuestion({
                   body: JSON.stringify({
                     workspaceId,
                     action: 'bank.save',
-                    items: [{question: item, subjectId: subjectId || null, stage, unit, difficulty}],
+                    items: [
+                      {question: item, subjectId: subjectId || null, stage, unit, difficulty, paper: paper.question},
+                    ],
                   }),
                 });
                 if (!r.ok) throw new Error();
@@ -469,4 +492,17 @@ export function SaveExamQuestion({
       </div>
     </div>
   );
+}
+
+const PAPER_LIMIT = 400_000;
+function paperCopy(q: ExamQuestion): {question: ExamQuestion; trimmed: boolean} {
+  if (JSON.stringify(q).length <= PAPER_LIMIT) return {question: q, trimmed: false};
+  return {
+    question: {
+      ...q,
+      image: '',
+      children: q.children.map(b => ({...b, image: '', children: b.children.map(p => ({...p, image: ''}))})),
+    },
+    trimmed: true,
+  };
 }

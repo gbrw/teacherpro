@@ -92,4 +92,10 @@ export async function transferQuiz(
 export const bankList = (actor: string, workspaceId: string, q: BankQuery) =>
   one<BankList>(actor, 'SELECT private.bank_list($1,$2::jsonb) r', [workspaceId, JSON.stringify(q)]);
 export const bankMutate = (actor: string, cmd: BankCommand) =>
-  one<{saved?: number; id?: string}>(actor, 'SELECT private.bank_mutate($1::jsonb) r', [JSON.stringify(cmd)]);
+  one<{saved?: number; id?: string}>(actor, 'SELECT private.bank_mutate($1::jsonb) r', [
+    JSON.stringify(
+      cmd.action === 'bank.save'
+        ? {...cmd, items: cmd.items.map(({paper, ...it}) => (paper ? {...it, question: {...it.question, paper}} : it))}
+        : cmd
+    ),
+  ]);

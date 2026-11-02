@@ -78,3 +78,51 @@ test('a paper question is saved to the question bank, with its right answer pick
   await save.click();
   await expect(panel.getByRole('status')).toContainText('حُفظ 1 سؤال في البنك.');
 });
+
+test('a question saved to the bank comes back whole: branches, model answers and verses, with no added lines', async ({
+  page,
+}) => {
+  const q1 = page.getByRole('article', {name: 'السؤال الأول'});
+  await q1.getByLabel('نص: السؤال الأول').fill('اقرأ الآيات ثم أجب:');
+  await q1.getByRole('button', {name: 'من المصحف'}).click();
+  const picker = q1.getByRole('group', {name: 'آيات من المصحف: السؤال الأول'});
+  await picker.getByLabel('السورة: السؤال الأول').selectOption('112');
+  await picker.getByLabel('من الآية: السؤال الأول').fill('1');
+  await picker.getByLabel('إلى الآية: السؤال الأول').fill('2');
+  await picker.getByRole('button', {name: 'اعرض الآيات في الورقة'}).click();
+  await q1.getByRole('button', {name: 'إضافة فرع'}).click();
+  await q1.getByLabel('نص: أ-').fill('ما معنى الصمد؟');
+  await q1.getByRole('article', {name: 'أ-'}).getByText('نموذج الإجابة (لا يظهر للطالب)').click();
+  await q1.getByLabel('نموذج الإجابة (لا يظهر للطالب): أ-').fill('السيد الذي يُقصد في الحوائج');
+  await q1.getByRole('button', {name: /^حفظ في بنك الأسئلة: السؤال الأول/}).click();
+  const panel = q1.getByRole('group', {name: 'حفظ في بنك الأسئلة: السؤال الأول'});
+  await panel.getByRole('button', {name: 'حفظ في بنك الأسئلة'}).click();
+  await expect(panel.getByRole('status')).toContainText('حُفظ 1 سؤال في البنك.');
+  await page.getByText('إضافة من البنك').click();
+  await page.getByRole('checkbox', {name: /^اختيار: اقرأ الآيات ثم أجب/}).check();
+  await page.getByRole('button', {name: /إضافة 1/}).click();
+  const q2 = page.getByRole('article', {name: 'السؤال الثاني'});
+  await expect(q2.getByLabel('نص: السؤال الثاني')).toContainText('اقرأ الآيات ثم أجب:');
+  await expect(q2.getByLabel('نص: أ-')).toContainText('ما معنى الصمد؟');
+  await expect(q2.getByLabel('نموذج الإجابة (لا يظهر للطالب): أ-')).toHaveValue('السيد الذي يُقصد في الحوائج');
+  await expect(q2.getByLabel('رقم أول آية: السؤال الثاني')).toHaveValue('1');
+  await expect(q2.getByLabel('أسطر الإجابة: السؤال الثاني')).toHaveValue('0');
+});
+
+test('questions, branches, the header and the format fold with an arrow', async ({page}) => {
+  const q1 = page.getByRole('article', {name: 'السؤال الأول'});
+  await q1.getByLabel('نص: السؤال الأول').fill('عدد أركان الإسلام');
+  await q1.getByRole('button', {name: 'إضافة فرع'}).click();
+  const fold = q1.getByRole('button', {name: /^طي: السؤال الأول/});
+  await expect(fold).toHaveAttribute('aria-expanded', 'true');
+  await fold.click();
+  await expect(q1.getByLabel('نص: السؤال الأول')).toBeHidden();
+  await expect(q1.getByRole('button', {name: /^فتح: السؤال الأول/})).toContainText('عدد أركان الإسلام · فرع واحد');
+  await page.getByRole('button', {name: 'فتح الكل'}).click();
+  await expect(q1.getByLabel('نص: السؤال الأول')).toBeVisible();
+  await page.getByRole('button', {name: 'طي الكل'}).click();
+  await expect(q1.getByLabel('نص: السؤال الأول')).toBeHidden();
+  // The header folds the same way.
+  await page.getByText('رأس الورقة', {exact: true}).click();
+  await expect(page.getByLabel('رأس الورقة · يمين')).toBeHidden();
+});

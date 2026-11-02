@@ -388,12 +388,11 @@ export function NodeTools({
               },
             })
           }
-          // The question asks for the verses; they become its model answer, with room to write them.
+          // The question asks for the verses; they become its model answer. Answer lines are the teacher's choice.
           onMemorize={(verses, range) =>
             update({
               text: memorizeText(verses),
               solution: `${verses.map(v => `${v.text} (${v.n.toLocaleString('ar-IQ')})`).join(' ')}\n${surahSource(range)}`,
-              lines: Math.max(node.lines, Math.min(30, verses.length * 2)),
             })
           }
         />

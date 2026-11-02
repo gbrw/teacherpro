@@ -12,6 +12,8 @@ import {
   Layers3,
   MessageCircle,
   Palette,
+  Plus,
+  Quote,
   ShieldCheck,
   Smartphone,
   Users,
@@ -156,7 +158,7 @@ export default async function Home() {
   return (
     <div>
       <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-10">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3 sm:px-10 sm:py-4">
           <Brand />
           <nav className="flex items-center gap-1 sm:gap-2" aria-label="روابط الصفحة">
             {links.map(([href, label]) => (
@@ -169,33 +171,33 @@ export default async function Home() {
               </a>
             ))}
             <ThemeToggle />
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="min-h-11 px-4 sm:px-5">
               <Link href="/login">{ar.login}</Link>
             </Button>
           </nav>
         </div>
-        {/* Phones and tablets: the page sections as a row of chips right under the header. */}
-        <nav aria-label="أقسام الصفحة" className="border-t border-border lg:hidden">
-          <ul className="flex gap-2 overflow-x-auto px-5 py-2.5 [scrollbar-width:none] sm:px-10">
-            {[...links, ['#register', 'ابدأ مجانًا'] as const].map(([href, label]) => (
-              <li key={href} className="shrink-0">
-                <a
-                  href={href === '#register' ? '/register' : href}
-                  className={`inline-flex min-h-9 items-center rounded-full border px-4 text-sm font-semibold ${href === '#register' ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground'}`}
-                >
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
       </header>
+      {/* Phones and tablets: the page sections as a row of chips under the header; they scroll away with the page. */}
+      <nav aria-label="أقسام الصفحة" className="border-b border-border lg:hidden">
+        <ul className="flex gap-2 overflow-x-auto px-5 py-2.5 [scrollbar-width:none] sm:px-10">
+          {[['#register', 'ابدأ مجانًا'] as const, ...links].map(([href, label]) => (
+            <li key={href} className="shrink-0">
+              <a
+                href={href === '#register' ? '/register' : href}
+                className={`inline-flex min-h-9 items-center rounded-full border px-4 text-sm font-semibold ${href === '#register' ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-foreground'}`}
+              >
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
       <main className="mx-auto max-w-7xl px-5 sm:px-10">
-        <section className="hero-grid relative -mx-5 mt-4 overflow-hidden rounded-[28px] bg-sidebar px-6 pb-0 pt-12 text-white sm:-mx-6 sm:px-12 lg:pt-16">
+        <section className="hero-grid relative -mx-5 mt-4 overflow-hidden rounded-[28px] bg-sidebar px-6 pb-0 pt-10 text-white sm:-mx-6 sm:px-12 sm:pt-12 lg:pt-16">
           <div className="grid items-end gap-10 lg:grid-cols-[1fr_1.2fr]">
             <div className="pb-10 lg:pb-16">
               <p className="mb-5 text-sm font-semibold text-cyan-300">{ar.brandArabic}</p>
-              <h1 className="max-w-xl text-4xl font-extrabold leading-[1.45] sm:text-5xl sm:leading-[1.35]">
+              <h1 className="max-w-xl text-[2rem] font-extrabold leading-[1.5] text-balance sm:text-5xl sm:leading-[1.35]">
                 صفوفك ودرجات طلابك وحضورهم، في مكان واحد.
               </h1>
               <p className="mt-5 max-w-lg text-base leading-8 text-white/75">
@@ -205,22 +207,22 @@ export default async function Home() {
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
                   href="/register"
-                  className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-6 text-sm font-bold text-sidebar hover:bg-white/90"
+                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-6 text-sm font-bold text-sidebar hover:bg-white/90 sm:w-auto"
                 >
                   ابدأ مجانًا · تجربة 30 يومًا
                   <ArrowLeft className="size-4" />
                 </Link>
                 <a
                   href="#screens"
-                  className="inline-flex min-h-12 items-center rounded-xl border border-white/25 px-6 text-sm font-semibold hover:bg-white/10"
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-white/25 px-6 text-sm font-semibold hover:bg-white/10 sm:w-auto"
                 >
                   شاهد النظام من الداخل
                 </a>
               </div>
-              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/70">
+              <ul className="mt-8 grid gap-2.5 text-sm text-white/70 sm:flex sm:flex-wrap sm:gap-x-6">
                 {['دون بطاقة دفع', 'عربي بالكامل', 'يعمل بدون إنترنت'].map(t => (
                   <li className="flex items-center gap-1.5" key={t}>
-                    <Check className="size-4 text-cyan-300" />
+                    <Check className="size-4 shrink-0 text-cyan-300" />
                     {t}
                   </li>
                 ))}
@@ -328,7 +330,8 @@ export default async function Home() {
           </div>
           <div className="grid gap-8 md:grid-cols-3">
             {examples.map(e => (
-              <figure key={e.who} className="flex flex-col border-r-4 border-primary/40 pr-5">
+              <figure key={e.who} className="flex flex-col border-t border-border pt-5">
+                <Quote aria-hidden="true" className="mb-3 size-6 -scale-x-100 text-primary/60" />
                 <blockquote className="flex-1 text-sm leading-8">{e.text}</blockquote>
                 <figcaption className="mt-4 text-sm font-semibold text-primary">{e.who}</figcaption>
               </figure>
@@ -396,37 +399,46 @@ export default async function Home() {
             </p>
           </div>
           <PricingTable tiers={plans.tiers} free={plans.free} />
-          {!plans.tiers.length && <p className="text-center text-sm">تعذر تحميل الباقات حاليًا. أعد المحاولة لاحقًا.</p>}
+          {!plans.tiers.length && (
+            <p className="text-center text-sm">تعذر تحميل الباقات حاليًا. أعد المحاولة لاحقًا.</p>
+          )}
           <p className="mt-6 text-center text-xs leading-6 text-muted-foreground">
             الأسعار بالدينار العراقي للفترة كاملة. الاشتراك يُطلب عبر واتساب ويُفعَّل بعد الدفع، دون أي تجديد أو خصم
             تلقائي.
           </p>
         </section>
 
-        <section id="faq" aria-labelledby="faq-title" className="max-w-3xl scroll-mt-24 py-12">
-          <h2 id="faq-title" className="mb-6 text-3xl font-bold sm:text-4xl">
-            أسئلة شائعة
-          </h2>
-          <div className="panel divide-y divide-border px-6">
+        <section
+          id="faq"
+          aria-labelledby="faq-title"
+          className="grid scroll-mt-24 gap-6 py-12 lg:grid-cols-[1fr_2fr] lg:gap-10"
+        >
+          <div>
+            <h2 id="faq-title" className="text-3xl font-bold sm:text-4xl">
+              أسئلة شائعة
+            </h2>
+            <p className="mt-3 text-base leading-8 text-muted-foreground">
+              لم تجد جوابك؟ راسلنا على واتساب أو تيليجرام ونرد عليك.
+            </p>
+          </div>
+          <div className="panel divide-y divide-border px-5 sm:px-6">
             {faq.map(f => (
-              <details key={f.q} className="group py-5">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
+              <details key={f.q} className="group py-3">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
                   {f.q}
-                  <span
+                  <Plus
                     aria-hidden="true"
-                    className="text-xl leading-none text-primary transition-transform group-open:rotate-45"
-                  >
-                    +
-                  </span>
+                    className="size-5 shrink-0 text-primary transition-transform duration-200 group-open:rotate-45"
+                  />
                 </summary>
-                <p className="mt-3 text-sm leading-7 text-muted-foreground">{f.a}</p>
+                <p className="pb-2 pt-1 text-sm leading-7 text-muted-foreground">{f.a}</p>
               </details>
             ))}
           </div>
         </section>
 
         <section className="py-12">
-          <div className="hero-grid rounded-[28px] bg-sidebar p-8 text-center text-white sm:p-12">
+          <div className="hero-grid rounded-[28px] bg-sidebar px-6 py-10 text-center text-white sm:p-12">
             <h2 className="text-2xl font-bold sm:text-3xl">جاهز تبدأ؟</h2>
             <p className="mx-auto mt-3 max-w-lg text-sm leading-7 text-white/70">
               أنشئ حسابك الآن مجانًا، وجرّب الدرجات والامتحانات 30 يومًا.
@@ -434,7 +446,7 @@ export default async function Home() {
             <div className="mt-7 flex flex-wrap justify-center gap-3">
               <Link
                 href="/register"
-                className="inline-flex min-h-11 items-center rounded-xl bg-white px-6 text-sm font-bold text-sidebar hover:bg-white/90"
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-white px-6 text-sm font-bold text-sidebar hover:bg-white/90 sm:w-auto"
               >
                 ابدأ تجربتك المجانية
               </Link>
@@ -442,7 +454,7 @@ export default async function Home() {
                 href={`https://wa.me/${subscriptionWhatsApp}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/20 px-5 text-sm font-semibold hover:bg-white/10"
+                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-white/25 px-6 text-sm font-semibold hover:bg-white/10 sm:w-auto"
               >
                 <MessageCircle className="size-4" />
                 تواصل معنا عبر واتساب
@@ -451,7 +463,7 @@ export default async function Home() {
           </div>
         </section>
 
-        <footer className="space-y-3 border-t border-border py-6 text-center text-xs text-muted-foreground">
+        <footer className="space-y-3 border-t border-border pb-24 pt-6 text-center text-xs text-muted-foreground sm:pb-6">
           <a
             href={supportTelegram}
             target="_blank"

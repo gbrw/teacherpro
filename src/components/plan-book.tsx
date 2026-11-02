@@ -227,8 +227,8 @@ export function PlanBook({
             {!rows.length ? (
               <p className="text-sm text-muted-foreground">{t.noLessons}</p>
             ) : (
-              <div tabIndex={0} role="region" aria-label={`${t.title} · ${dayName(d)}`} className="overflow-x-auto">
-                <table className="w-full min-w-[1400px] border-collapse text-sm">
+              <div tabIndex={0} role="region" aria-label={`${t.title} · ${dayName(d)}`} className="md:overflow-x-auto">
+                <table className="plan-table w-full border-collapse text-sm md:min-w-[1400px]">
                   <thead>
                     <tr className="bg-muted text-xs">
                       {[t.period, t.section, t.subject, t.lesson, ...planFields.map(f => t.fields[f]), t.actions].map(
@@ -381,8 +381,8 @@ function PlanRow({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void commit();
       }}
     >
-      <td className={`${cell} w-12 text-center font-bold`}>{draft.period ?? '·'}</td>
-      <td className={`${cell} w-36`}>
+      <td data-label={t.period} className={`${cell} plan-period w-12 text-center font-bold`}>{draft.period ?? '·'}</td>
+      <td data-label={t.section} className={`${cell} w-36`}>
         {row.fixed ? (
           sectionName(draft.sectionId)
         ) : (
@@ -400,7 +400,7 @@ function PlanRow({
           </select>
         )}
       </td>
-      <td className={`${cell} w-32`}>
+      <td data-label={t.subject} className={`${cell} w-32`}>
         {row.fixed && row.draft.subjectId ? (
           subjectName(draft.subjectId)
         ) : (
@@ -419,7 +419,7 @@ function PlanRow({
           </select>
         )}
       </td>
-      <td className={`${cell} w-40`}>
+      <td data-label={t.lesson} className={`${cell} w-40`}>
         <textarea
           rows={2}
           className={`${area} font-semibold`}
@@ -438,7 +438,7 @@ function PlanRow({
         </p>
       </td>
       {planFields.map(f => (
-        <td key={f} className={`${cell} ${wide.includes(f) ? 'w-56' : 'w-40'}`}>
+        <td key={f} data-label={t.fields[f]} className={`${cell} ${wide.includes(f) ? 'w-56' : 'w-40'}`}>
           <textarea
             rows={3}
             className={area}
@@ -449,7 +449,7 @@ function PlanRow({
           />
         </td>
       ))}
-      <td className={`${cell} w-10 text-center`}>
+      <td className={`${cell} plan-actions w-10 text-center`}>
         {(draft.id || !row.fixed) && (
           <button className="icon-button" aria-label={`${t.remove} · ${label}`} onClick={() => onRemove(draft)}>
             <Trash2 className="size-4" />

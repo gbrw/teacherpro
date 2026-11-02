@@ -66,6 +66,7 @@ import {
   type QuestionKind,
   type SubjectKind,
 } from '@/domain/exams';
+import {suggestTestName} from '@/domain/test-name';
 import {ExamPaper} from './exam-paper';
 import {PaperRibbon, type PaperEditing} from './paper-edit';
 import {EquationDialog, NodeTools, PrintCheck} from './exam-tools';
@@ -297,7 +298,7 @@ export function ExamDesigner({workspaceId, demo = false, enabled, initialExams, 
                 subject: defaults.subjects[0] ?? '',
                 year: defaults.year,
               }),
-              ar.examNewTitle
+              suggestTestName({subject: defaults.subjects[0], className: defaults.classes[0], kind: 'امتحان'})
             )
           }
         >

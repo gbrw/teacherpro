@@ -371,7 +371,7 @@ export function TimetableManager({
               {weekdayNames.map((n, i) => (
                 <label
                   key={n}
-                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm ${days.includes(i) ? 'border-primary bg-primary/8' : 'border-border'}`}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm ${days.includes(i) ? 'border-primary bg-primary/8' : 'border-dashed border-border text-muted-foreground'}`}
                 >
                   <input
                     type="checkbox"
@@ -379,6 +379,9 @@ export function TimetableManager({
                     onChange={e => setDays(e.target.checked ? [...days, i] : days.filter(x => x !== i))}
                   />
                   {n}
+                  {!days.includes(i) && (
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground">{t.dayOff}</span>
+                  )}
                 </label>
               ))}
             </div>

@@ -59,28 +59,33 @@ const groups: {title: string; items: Item[]}[] = [
     title: ar.navDaily,
     items: [
       {tab: 'home', label: ar.home, icon: LayoutDashboard},
-      {tab: 'students', label: ar.students, icon: Users},
-      {tab: 'grades', label: ar.grades, icon: ClipboardList},
       {tab: 'attendance', label: ar.attendance, icon: CalendarCheck},
+      {tab: 'grades', label: ar.grades, icon: ClipboardList},
       {tab: 'timetable', label: ar.timetable.nav, icon: CalendarDays},
       {tab: 'planBook', label: ar.planBook.nav, icon: BookOpen},
-      {tab: 'reports', label: ar.reports, icon: FileText},
-      {tab: 'stats', label: ar.statsPage.title, icon: BarChart3},
-      {tab: 'exams', label: ar.exams, icon: FilePenLine},
-      {tab: 'quizzes', label: ar.quizzes.nav, icon: ListChecks},
-      {tab: 'files', label: ar.myFiles, icon: FolderOpen},
     ],
   },
   {
-    title: ar.navSetup,
+    title: ar.navManage,
     items: [
+      {tab: 'students', label: ar.students, icon: Users},
       {tab: 'academic', label: ar.classesAndSubjects, icon: School},
       {tab: 'promotion', label: ar.promotion, icon: ArrowUpFromLine},
+      {tab: 'reports', label: ar.reports, icon: FileText},
+    ],
+  },
+  {
+    title: ar.navAssess,
+    items: [
+      {tab: 'exams', label: ar.exams, icon: FilePenLine},
+      {tab: 'quizzes', label: ar.quizzes.nav, icon: ListChecks},
+      {tab: 'stats', label: ar.statsPage.title, icon: BarChart3},
     ],
   },
   {
     title: ar.navAccount,
     items: [
+      {tab: 'files', label: ar.myFiles, icon: FolderOpen},
       {tab: 'subscription', label: ar.subscription, icon: CreditCard},
       {tab: 'settings', label: ar.settings, icon: Settings},
       {tab: 'help', label: feedbackAr.nav, icon: LifeBuoy},

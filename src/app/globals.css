@@ -692,3 +692,23 @@ dialog:modal {
   zoom: 1 !important;
   width: auto !important;
 }
+
+/* Plan book on phones: each lesson is a card with its fields one under another; the wide table stays for
+   computers and printing. */
+@media (max-width: 767.98px) {
+  .plan-table thead { display: none; }
+  .plan-table, .plan-table tbody, .plan-table tr, .plan-table td { display: block; width: 100% !important; }
+  .plan-table tr {
+    position: relative; margin-bottom: 0.75rem; padding: 0.75rem; border: 1px solid var(--border);
+    border-radius: 1rem; background: var(--card);
+  }
+  .plan-table td { border: 0 !important; padding: 0.25rem 0 !important; text-align: start !important; }
+  .plan-table td[data-label]::before {
+    content: attr(data-label); display: block; margin-bottom: 0.125rem; font-size: 0.75rem; font-weight: 600;
+    color: var(--muted-foreground);
+  }
+  .plan-table td textarea { border: 1px solid var(--border); }
+  .plan-table td.plan-period { display: flex; align-items: baseline; gap: 0.375rem; padding-inline-end: 3rem !important; }
+  .plan-table td.plan-period::before { display: inline; margin: 0; }
+  .plan-table td.plan-actions { position: absolute; top: 0.5rem; inset-inline-end: 0.5rem; width: auto !important; padding: 0 !important; }
+}

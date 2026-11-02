@@ -2,6 +2,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {ArrowRight, Copy, Loader2, Plus, QrCode, Trash2} from 'lucide-react';
 import {ar} from '@/i18n/ar';
+import {suggestTestName} from '@/domain/test-name';
 import {appendText, DictateButton} from './dictate-button';
 import {QuizTransfer} from './quiz-transfer';
 import {QuestionBank, SaveToBank} from './question-bank';
@@ -183,10 +184,29 @@ export function QuizManager({
             {state.quizzes.map(q => (
               <li key={q.id} className="panel flex flex-wrap items-center gap-3 p-4">
                 <div className="min-w-0 flex-1">
-                  <p className="font-bold">{q.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {sectionName(q.sectionId)} · {q.questions.length} · {t.status[q.status]} · {t.attempts(q.attempts)}
-                    {q.toGrade > 0 && <> · {t.toGrade(q.toGrade)}</>}
+                  <p className="flex flex-wrap items-center gap-2 font-bold">
+                    {q.title}
+                    <QuizBadge quiz={q} />
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {[
+                      academic.subjects.find(x => x.id === q.subjectId)?.name,
+                      sectionName(q.sectionId),
+                      t.card.questions(q.questions.length, q.questions.reduce((n, x) => n + (Number(x.points) || 0), 0)),
+                      q.timeLimit ? t.card.minutes(q.timeLimit) : t.card.noLimit,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {[
+                      q.opensAt && t.card.opens(when(q.opensAt)),
+                      q.closesAt && t.card.closes(when(q.closesAt)),
+                      t.attempts(q.attempts),
+                      q.toGrade > 0 && t.toGrade(q.toGrade),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -360,6 +380,11 @@ function QuizEditor({
     [questions, setQuestions] = useState<Question[]>(quiz?.questions ?? [blank('mcq')]),
     [picking, setPicking] = useState(false);
   const locked = (quiz?.attempts ?? 0) > 0;
+  const suggested = suggestTestName({
+    subject: subjects.find(x => x.id === subjectId)?.name,
+    className: sections.find(x => x.id === sectionId)?.label.replace(' · ', ' '),
+    kind: 'اختبار',
+  });
   const total = questions.reduce((n, q) => n + (Number(q.points) || 0), 0);
   const update = (i: number, q: Question) => setQuestions(all => all.map((x, k) => (k === i ? q : x)));
   return (
@@ -372,7 +397,7 @@ function QuizEditor({
           ...(quiz ? {id: quiz.id, baseVersion: quiz.version} : {}),
           sectionId,
           subjectId: subjectId || null,
-          title: title.trim() || t.untitled,
+          title: title.trim() || suggested,
           instructions,
           questions: questions.map(q =>
             q.type === 'short' ? {...q, answer: q.answer.map(a => a.trim()).filter(Boolean)} : q
@@ -389,7 +414,14 @@ function QuizEditor({
       <section className="panel grid gap-4 p-5 sm:grid-cols-2">
         <label className="field sm:col-span-2">
           <span>{t.fields.title}</span>
-          <input className="control" maxLength={150} value={title} onChange={e => setTitle(e.target.value)} />
+          <input
+            className="control"
+            maxLength={150}
+            value={title}
+            placeholder={suggested}
+            onChange={e => setTitle(e.target.value)}
+          />
+          {!title.trim() && <small className="text-xs text-muted-foreground">{t.fields.titleHint(suggested)}</small>}
         </label>
         <label className="field">
           <span>{t.fields.section}</span>
@@ -882,5 +914,30 @@ function Results({
         </>
       )}
     </section>
+  );
+}
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('ar-IQ-u-nu-latn', {day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit'});
+// Draft, open, scheduled (opens later), ended (its closing time passed) or closed, each in its own colour.
+function QuizBadge({quiz: q}: {quiz: Quiz}) {
+  const [now] = useState(() => Date.now());
+  const state =
+    q.status !== 'open'
+      ? q.status
+      : q.opensAt && Date.parse(q.opensAt) > now
+        ? 'scheduled'
+        : q.closesAt && Date.parse(q.closesAt) <= now
+          ? 'ended'
+          : 'open';
+  const tone: Record<string, string> = {
+    draft: 'bg-muted text-muted-foreground',
+    open: 'bg-success/12 text-success',
+    scheduled: 'bg-warning/12 text-warning',
+    ended: 'bg-muted text-muted-foreground',
+    closed: 'bg-danger/10 text-danger',
+  };
+  return (
+    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone[state]}`}>{t.status[state]}</span>
   );
 }

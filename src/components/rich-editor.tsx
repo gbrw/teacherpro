@@ -1,5 +1,5 @@
 'use client';
-import {useEffect, useLayoutEffect, useRef} from 'react';
+import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {Bold, Italic, RemoveFormatting, Underline} from 'lucide-react';
 import {ar} from '@/i18n/ar';
 import {fromEditor, richHtml} from '@/lib/rich-text';
@@ -23,6 +23,7 @@ export function RichEditor({
   onImage,
   className = 'min-h-20',
   insertRef,
+  contextual = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -33,6 +34,8 @@ export function RichEditor({
   className?: string;
   // Lets a tool outside the box (the equation dialog) put text where the cursor was.
   insertRef?: React.RefObject<((text: string) => void) | null>;
+  // The tools show only while the teacher is in the box, under the text (so the text does not move when they appear).
+  contextual?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const filled = useRef(false);
@@ -134,13 +137,47 @@ export function RichEditor({
       document.execCommand('removeFormat');
       box.current?.querySelectorAll('span, b, i, u, font').forEach(s => s.replaceWith(...s.childNodes));
     });
+  // With contextual tools: shown while the focus is in the box or its tools. Hidden only once the press that took the
+  // focus away is over, so the page does not move under the pointer between pressing and releasing (the click would
+  // land on something else).
+  const wrap = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(false);
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (!contextual) return;
+    const down = (e: PointerEvent) => (pressed.current = e.pointerType === 'mouse' || e.pointerType === 'pen');
+    window.addEventListener('pointerdown', down, true);
+    return () => window.removeEventListener('pointerdown', down, true);
+  }, [contextual]);
+  const settle = () => {
+    const check = () => setTimeout(() => setActive(!!wrap.current?.contains(document.activeElement)), 0);
+    if (!pressed.current) return check();
+    window.addEventListener(
+      'pointerup',
+      () => {
+        pressed.current = false;
+        check();
+      },
+      {once: true}
+    );
+  };
   const tool = 'grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-card hover:bg-muted';
   // Pressing a tool must not take the selection out of the text.
   const hold = (e: React.MouseEvent) => e.preventDefault();
   return (
-    <div className="rounded-xl border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
+    <div
+      ref={wrap}
+      className={`rounded-xl border border-input bg-background focus-within:ring-2 focus-within:ring-ring ${contextual ? 'flex flex-col' : ''}`}
+      onFocus={contextual ? () => setActive(true) : undefined}
+      onBlur={contextual ? settle : undefined}
+    >
       <div
-        className="flex flex-wrap items-center gap-1 border-b border-border p-1.5"
+        hidden={contextual && !active}
+        className={
+          contextual
+            ? 'order-last flex flex-wrap items-center gap-1 border-t border-border p-1.5 [&[hidden]]:hidden'
+            : 'flex flex-wrap items-center gap-1 border-b border-border p-1.5'
+        }
         role="toolbar"
         aria-label={t.toolbar}
       >

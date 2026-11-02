@@ -5,7 +5,17 @@ import {AlignCenter, AlignLeft, AlignRight, Library, Printer} from 'lucide-react
 import {useApple} from '@/lib/device';
 import {printElement} from '@/lib/print';
 import Link from 'next/link';
-import {useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   ArrowDown,
   ArrowRight,
@@ -55,6 +65,11 @@ import {
   subjectKinds,
   subjectNames,
   subjectTools,
+  subjectTables,
+  subjectSymbols,
+  examTypes,
+  headerSubject,
+  withHeaderSubject,
   type ExamDocument,
   type ExamNode,
   type ExamQuestion,
@@ -505,51 +520,102 @@ function ExamEditor({
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [status]);
-  const setStyle = (patch: Partial<ExamStyle>) => change(d => ({...d, style: {...d.style, ...patch}}));
-  const setHeader = (patch: Partial<ExamDocument['header']>) => change(d => ({...d, header: {...d.header, ...patch}}));
-  const update = (path: Path, patch: Partial<ExamNode>) =>
-    change(d =>
-      editList(d, path.slice(0, -1), list =>
-        list.map((n, i) => (i === path.at(-1) ? ({...n, ...patch} as ExamNode) : n))
-      )
-    );
-  const add = (parent: Path, node: ExamNode) => change(d => editList(d, parent, list => [...list, node]));
-  const removeAt = (path: Path) =>
-    change(d => editList(d, path.slice(0, -1), list => list.filter((_, i) => i !== path.at(-1))));
-  const move = (path: Path, step: number) =>
-    change(d =>
-      editList(d, path.slice(0, -1), list => {
-        const i = path.at(-1)!,
-          j = i + step;
-        if (j < 0 || j >= list.length) return list;
-        const copy = [...list];
-        [copy[i], copy[j]] = [copy[j], copy[i]];
-        return copy;
-      })
-    );
-  const duplicate = (path: Path) =>
-    change(d =>
-      editList(d, path.slice(0, -1), list => {
-        const i = path.at(-1)!;
-        return [...list.slice(0, i + 1), fresh(list[i]), ...list.slice(i + 1)];
-      })
-    );
+  const setStyle = useCallback(
+    (patch: Partial<ExamStyle>) => change(d => ({...d, style: {...d.style, ...patch}})),
+    [change]
+  );
+  const setHeader = useCallback(
+    (patch: Partial<ExamDocument['header']>) => change(d => ({...d, header: {...d.header, ...patch}})),
+    [change]
+  );
+  // Deleting asks nothing: a short notice offers to undo it instead.
+  const [removed, setRemoved] = useState(0);
+  useEffect(() => {
+    if (!removed) return;
+    const timer = setTimeout(() => setRemoved(0), 7000);
+    return () => clearTimeout(timer);
+  }, [removed]);
+  // The paper header starts folded once it has text (a new paper is filled from the teacher's school and subjects);
+  // the subject and the kind of paper stay above it.
+  const [headerOpen] = useState(() => ![doc.header.right, doc.header.center, doc.header.left].some(z => z.trim()));
+  // The same functions on every render, so a question card redraws only when its own question changed (memo below):
+  // with every card redrawn, a keystroke on a full paper took about half a second on an ordinary phone.
+  const ops: Ops = useMemo(() => {
+    // Adding, deleting, moving and copying are each their own undo step (never merged with typing just before).
+    const step: typeof change = next => {
+      lastPush.current = 0;
+      change(next);
+    };
+    return {
+      update: (path, patch) =>
+        change(d =>
+          editList(d, path.slice(0, -1), list =>
+            list.map((n, i) => (i === path.at(-1) ? ({...n, ...patch} as ExamNode) : n))
+          )
+        ),
+      add: (parent, node) => step(d => editList(d, parent, list => [...list, node])),
+      removeAt: path => {
+        step(d => editList(d, path.slice(0, -1), list => list.filter((_, i) => i !== path.at(-1))));
+        // A count, so a second delete shows the notice for its full time again.
+        setRemoved(n => n + 1);
+      },
+      move: (path, by) =>
+        step(d =>
+          editList(d, path.slice(0, -1), list => {
+            const i = path.at(-1)!,
+              j = i + by;
+            if (j < 0 || j >= list.length) return list;
+            const copy = [...list];
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+            return copy;
+          })
+        ),
+      duplicate: path =>
+        step(d =>
+          editList(d, path.slice(0, -1), list => {
+            const i = path.at(-1)!;
+            return [...list.slice(0, i + 1), fresh(list[i]), ...list.slice(i + 1)];
+          })
+        ),
+    };
+  }, [change]);
+  const {add} = ops;
+  // The full-size copy for printing and files is drawn only while one is being made: kept on the page, it was laid
+  // out again on every keystroke next to the preview. Resolves once it has its pages (fonts loaded, pages measured).
+  const [copy, setCopy] = useState(false);
+  async function exportCopy() {
+    setCopy(true);
+    const frame = () => new Promise(r => requestAnimationFrame(r));
+    for (let i = 0; i < 120; i++) {
+      await frame();
+      const el = document.getElementById('exam-export');
+      if (el?.querySelector('.exam-page')) {
+        await document.fonts.ready;
+        await frame();
+        await frame();
+        return el;
+      }
+    }
+    return null;
+  }
   // The paper alone on A4 without page margins (it draws its own), the closing line at the bottom of the last page.
   async function printPaper() {
-    const el = document.getElementById('exam-export');
-    if (!el) return;
+    const el = await exportCopy();
+    if (!el) return setCopy(false);
     try {
       // The paper is already laid out as A4 pages (see exam-paper.tsx).
       await printElement(el, {pageCss: '@page { size: A4; margin: 0; }', width: '210mm'});
     } catch {
       setError(ar.examExportError);
+    } finally {
+      setCopy(false);
     }
   }
   async function exportAs(kind: 'pdf' | 'png') {
-    const el = document.getElementById('exam-export');
-    if (!el) return;
     setExporting(true);
     try {
+      const el = await exportCopy();
+      if (!el) throw new Error('NO_COPY');
       await document.fonts.ready;
       const name = `${(title.trim() || 'exam').replace(/[\\/:*?"<>|]+/g, '-')}.${kind}`;
       let blob: Blob;
@@ -579,6 +645,7 @@ function ExamEditor({
       setError(ar.examExportError);
     } finally {
       setExporting(false);
+      setCopy(false);
     }
   }
   const platformDigits = useDigits();
@@ -592,39 +659,56 @@ function ExamEditor({
   // «تحرير على الورقة»: the preview becomes the editor.
   const [onPaper, setOnPaper] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
-  const paperEdit: PaperEditing = {
-    node: (id, patch) =>
-      change(d => {
-        const walk = <T extends ExamNode>(list: T[]): T[] =>
-          list.map(n =>
-            n.id === id
-              ? ({...n, ...patch} as T)
-              : 'children' in n
-                ? ({...n, children: walk(n.children as ExamNode[])} as T)
-                : n
-          );
-        return {...d, questions: walk(d.questions)};
-      }),
-    header: (key, value) => setHeader({[key]: value}),
-    selected: picked,
-    select: setPicked,
-  };
+  const paperEdit: PaperEditing = useMemo(
+    () => ({
+      node: (id, patch) =>
+        change(d => {
+          const walk = <T extends ExamNode>(list: T[]): T[] =>
+            list.map(n =>
+              n.id === id
+                ? ({...n, ...patch} as T)
+                : 'children' in n
+                  ? ({...n, children: walk(n.children as ExamNode[])} as T)
+                  : n
+            );
+          return {...d, questions: walk(d.questions)};
+        }),
+      header: (key, value) => setHeader({[key]: value}),
+      selected: picked,
+      select: setPicked,
+    }),
+    [change, setHeader, picked]
+  );
+  // The preview follows the editor in the background: typing shows at once and the paper (laid out and measured
+  // page by page) catches up when the browser is free. Editing on the paper itself uses the paper as typed.
+  const deferredDoc = useDeferredValue(doc);
+  const previewDoc = onPaper ? doc : deferredDoc;
   // Folded questions and branches (by id): only their first line shows, so a long paper stays easy to move around.
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
-  const fold = {
-    is: (id: string) => folded.has(id),
-    toggle: (id: string) =>
-      setFolded(f => {
-        const next = new Set(f);
-        if (!next.delete(id)) next.add(id);
-        return next;
-      }),
-  };
+  const fold = useMemo(
+    () => ({
+      is: (id: string) => folded.has(id),
+      toggle: (id: string) =>
+        setFolded(f => {
+          const next = new Set(f);
+          if (!next.delete(id)) next.add(id);
+          return next;
+        }),
+    }),
+    [folded]
+  );
   const allIds = doc.questions.flatMap(q => [q.id, ...q.children.map(b => b.id)]);
   // Printing and files first show what would make a wrong or empty paper; the teacher may go on anyway.
   const guard = (action: () => void) => (warnings.length ? setCheck(() => action) : action());
   // Labels and totals use the paper's digit system (its own choice or the platform setting).
-  const s = {...doc.style, digits: paperDigits(doc.style, platformDigits)};
+  const s = useMemo(
+    () => ({...doc.style, digits: paperDigits(doc.style, platformDigits)}),
+    [doc.style, platformDigits]
+  );
+  const bank = useMemo(
+    () => ({workspaceId, demo, subjects: defaults.subjectRefs ?? [], header: doc.header}),
+    [workspaceId, demo, defaults.subjectRefs, doc.header]
+  );
   return (
     <div className="space-y-4">
       <div className="panel sticky top-2 z-20 flex flex-wrap items-center gap-2 p-3">
@@ -723,7 +807,8 @@ function ExamEditor({
         className={`grid items-start gap-4 ${onPaper ? 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}`}
       >
         <div className={`min-w-0 space-y-4 ${view === 'edit' ? '' : 'hidden lg:block'}`}>
-          <details className="panel group" open>
+          <SubjectStrip doc={doc} subjects={defaults.subjects} subject={subject} setHeader={setHeader} />
+          <details className="panel group" open={headerOpen}>
             <FoldSummary className="px-5 py-4 font-bold">{ar.examHeader}</FoldSummary>
             <HeaderPanel doc={doc} defaults={defaults} setHeader={setHeader} />
           </details>
@@ -770,13 +855,13 @@ function ExamEditor({
                 path={[qi]}
                 label={questionLabel(qi, s)}
                 count={doc.questions.length}
-                ops={{update, add, removeAt, move, duplicate}}
+                ops={ops}
                 fold={fold}
                 style={s}
                 subject={subject}
                 tools={subjectTools[subject]}
                 figures={subjectFigures[subject]}
-                bank={{workspaceId, demo, subjects: defaults.subjectRefs ?? [], header: doc.header}}
+                bank={bank}
               />
             ))}
             <AddButtons
@@ -802,18 +887,39 @@ function ExamEditor({
           </section>
         </div>
         <div className={`min-w-0 lg:sticky lg:top-24 ${view === 'preview' ? '' : 'hidden lg:block'}`}>
-          <Preview doc={doc} answers={answers} edit={onPaper ? paperEdit : undefined} setStyle={setStyle} />
+          <Preview doc={previewDoc} answers={answers} edit={onPaper ? paperEdit : undefined} setStyle={setStyle} />
         </div>
       </div>
+      {removed > 0 && (
+        <div
+          role="status"
+          className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-sm items-center gap-3 rounded-xl bg-foreground px-4 py-3 text-sm text-background shadow-lg"
+        >
+          <span className="flex-1">{ar.examTools.deleted}</span>
+          <button
+            type="button"
+            className="min-h-9 rounded-lg px-3 font-semibold underline underline-offset-4"
+            onClick={() => {
+              undo();
+              setRemoved(0);
+            }}
+          >
+            {ar.examTools.undoDelete}
+          </button>
+        </div>
+      )}
       {/* Full-size copy used for PDF and PNG, outside the visible scaled preview. */}
-      <div aria-hidden="true" style={{position: 'fixed', left: -10000, top: 0, pointerEvents: 'none'}}>
-        <ExamPaper doc={doc} id="exam-export" digits={platformDigits} answers={answers} />
-      </div>
+      {copy && (
+        <div aria-hidden="true" style={{position: 'fixed', left: -10000, top: 0, pointerEvents: 'none'}}>
+          <ExamPaper doc={doc} id="exam-export" digits={platformDigits} answers={answers} />
+        </div>
+      )}
     </div>
   );
 }
 
-function Preview({
+const Preview = memo(PreviewView);
+function PreviewView({
   doc,
   answers,
   edit,
@@ -957,7 +1063,16 @@ type Ops = {
   move: (path: Path, step: number) => void;
   duplicate: (path: Path) => void;
 };
-function NodeCard({
+// A card is drawn again only when something it shows changed. Its path is a new array on every render, so it is
+// compared by value.
+type CardProps = Parameters<typeof NodeCardView>[0];
+const sameCard = (a: CardProps, b: CardProps) =>
+  Object.keys(a).length === Object.keys(b).length &&
+  (Object.keys(a) as (keyof CardProps)[]).every(k =>
+    k === 'path' ? a.path.length === b.path.length && a.path.every((n, i) => n === b.path[i]) : a[k] === b[k]
+  );
+const NodeCard = memo(NodeCardView, sameCard);
+function NodeCardView({
   node,
   path,
   label,
@@ -1161,6 +1276,8 @@ function NodeCard({
           onEquation={setEquation}
           onInsert={text => (insert.current ? insert.current(text) : ops.update(path, {text: node.text + text}))}
           sections={subjectSections[subject]}
+          tables={subjectTables[subject]}
+          symbols={subjectSymbols[subject]}
         />
         {equation && (
           <EquationDialog
@@ -1349,6 +1466,7 @@ function DictatedText({
   return (
     <div className="relative">
       <RichEditor
+        contextual
         label={label}
         placeholder={placeholder}
         insertRef={insertRef}
@@ -1380,6 +1498,62 @@ function DictatedText({
   );
 }
 
+// Always above the folded header: the subject (it picks the tools offered on every question) and the kind of paper.
+function SubjectStrip({
+  doc,
+  subjects,
+  subject,
+  setHeader,
+}: {
+  doc: ExamDocument;
+  subjects: string[];
+  subject: SubjectKind;
+  setHeader: (p: Partial<ExamDocument['header']>) => void;
+}) {
+  const h = doc.header;
+  const written = headerSubject(h);
+  const names = written && !subjects.includes(written) ? [written, ...subjects] : subjects;
+  const [first = '', ...rest] = h.center.split('\n');
+  const type = examTypes.includes(first.trim()) ? first.trim() : '';
+  return (
+    <div className="panel flex flex-wrap items-end gap-3 p-3">
+      {names.length > 0 && (
+        <label className="field min-w-40 flex-1">
+          <span className="text-xs">{ar.examTools.subjectBar}</span>
+          <select
+            className="control !min-h-10"
+            value={written}
+            onChange={e => {
+              const next = withHeaderSubject(h, e.target.value);
+              setHeader({right: next.right, center: next.center, left: next.left});
+            }}
+          >
+            {!written && <option value="">—</option>}
+            {names.map(n => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label className="field min-w-48 flex-1">
+        <span className="text-xs">{ar.examTools.examType}</span>
+        <select
+          className="control !min-h-10"
+          value={type}
+          onChange={e => setHeader({center: [e.target.value, ...rest].join('\n')})}
+        >
+          {!type && <option value="">{ar.examTools.examTypePick}</option>}
+          {examTypes.map(n => (
+            <option key={n}>{n}</option>
+          ))}
+        </select>
+      </label>
+      <p className="w-full text-xs text-muted-foreground">
+        {ar.examTools.title}: <b className="text-foreground">{subjectNames[subject]}</b>
+      </p>
+    </div>
+  );
+}
 function HeaderPanel({
   doc,
   defaults,
@@ -1449,7 +1623,13 @@ function HeaderPanel({
       </div>
       <label className="field">
         <span className="text-xs">{ar.examNote}</span>
-        <RichEditor label={ar.examNote} className="min-h-14" value={h.note} onChange={note => setHeader({note})} />
+        <RichEditor
+          contextual
+          label={ar.examNote}
+          className="min-h-14"
+          value={h.note}
+          onChange={note => setHeader({note})}
+        />
       </label>
       <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={ar.richText.noteAlign}>
         <span className="text-xs">{ar.richText.noteAlign}</span>

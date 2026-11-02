@@ -179,6 +179,7 @@ test('text can be bold, coloured and sized, on the whole text or a selected word
     sel.addRange(range);
   });
   await q1.getByRole('button', {name: 'لون النص #c00000'}).first().click();
+  await page.getByText('رأس الورقة', {exact: true}).click();
   const note = page.getByRole('textbox', {name: 'ملاحظة تحت الترويسة'});
   await note.fill('ملاحظة: أجب عن ثلاثة فقط');
   await page.getByRole('radio', {name: 'وسط'}).click();

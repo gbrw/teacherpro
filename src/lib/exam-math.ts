@@ -14,7 +14,19 @@ const decode = (s: string) =>
     .replace(/&#39;/g, "'")
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&');
+// A paper is drawn again on every keystroke, with the same equations: each one is drawn by KaTeX once and kept
+// (the output depends only on the text and the mode). Bounded so a long session cannot grow it without end.
+const drawn = new Map<string, string>();
 export function mathHtml(latex: string, display = false) {
+  const key = (display ? 'D' : 'I') + latex;
+  const hit = drawn.get(key);
+  if (hit !== undefined) return hit;
+  const html = draw(latex, display);
+  if (drawn.size >= 2000) drawn.delete(drawn.keys().next().value!);
+  drawn.set(key, html);
+  return html;
+}
+function draw(latex: string, display: boolean) {
   const html = katex.renderToString(latex, {
     displayMode: display,
     throwOnError: false,

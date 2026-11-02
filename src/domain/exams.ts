@@ -27,6 +27,10 @@ export const subjectKinds = [
   'islamic',
   'english',
   'social',
+  // Vocational education: computer and IT, commerce and accounting, and the industrial and agricultural branches.
+  'computer',
+  'commercial',
+  'vocational',
 ] as const;
 export type SubjectKind = (typeof subjectKinds)[number];
 export const subjectNames: Record<SubjectKind, string> = {
@@ -39,6 +43,9 @@ export const subjectNames: Record<SubjectKind, string> = {
   islamic: 'التربية الإسلامية',
   english: 'اللغة الإنكليزية',
   social: 'الاجتماعيات',
+  computer: 'الحاسوب والبرمجة',
+  commercial: 'التجاري والمحاسبة',
+  vocational: 'المهني (الصناعي والزراعي)',
 };
 export const examTools = [
   'equation',
@@ -51,6 +58,8 @@ export const examTools = [
   'box',
   'space',
   'grid',
+  // A code block (kept exactly, left to right, in a fixed-width font).
+  'code',
 ] as const;
 export type ExamTool = (typeof examTools)[number];
 export const figureTypes = [
@@ -75,6 +84,9 @@ export const subjectTools: Record<SubjectKind, ExamTool[]> = {
   islamic: ['quran', 'hadith', 'box', 'space'],
   english: ['box', 'table', 'space'],
   social: ['table', 'box', 'space'],
+  computer: ['code', 'table', 'box', 'space'],
+  commercial: ['table', 'box', 'space', 'grid'],
+  vocational: ['table', 'figure', 'box', 'space', 'grid'],
 };
 export const subjectFigures: Record<SubjectKind, FigureType[]> = {
   general: [],
@@ -86,6 +98,9 @@ export const subjectFigures: Record<SubjectKind, FigureType[]> = {
   islamic: [],
   english: [],
   social: [],
+  computer: [],
+  commercial: [],
+  vocational: ['pointsLine', 'coordinates'],
 };
 // Ready section headings offered under «عنوان قسم» for each subject.
 export const subjectSections: Record<SubjectKind, string[]> = {
@@ -98,11 +113,145 @@ export const subjectSections: Record<SubjectKind, string[]> = {
   islamic: ['التلاوة والأحكام', 'التفسير', 'الحديث الشريف', 'العقيدة', 'الفقه', 'السيرة', 'التهذيب', 'الحفظ'],
   english: ['Reading Comprehension', 'Grammar', 'Vocabulary', 'Writing'],
   social: [],
+  computer: ['النظري', 'العملي', 'البرمجة'],
+  commercial: ['النظري', 'التمارين'],
+  vocational: ['النظري', 'العملي'],
 };
+// Ready tables for a subject, offered next to the empty table (their first row is the heading).
+export type TablePreset = {name: string; rows: string[][]};
+const blank = (n: number) => Array.from({length: n}, () => '');
+export const subjectTables: Record<SubjectKind, TablePreset[]> = {
+  general: [],
+  math: [
+    {
+      name: 'جدول قيم',
+      rows: [
+        ['س', ...blank(4)],
+        ['ص', ...blank(4)],
+      ],
+    },
+  ],
+  physics: [{name: 'جدول قياسات', rows: [['الكمية', 'الرمز', 'القيمة', 'الوحدة'], blank(4), blank(4), blank(4)]}],
+  chemistry: [{name: 'جدول نتائج تجربة', rows: [['المادة', 'الملاحظة', 'الاستنتاج'], blank(3), blank(3)]}],
+  biology: [
+    {
+      name: 'مربع بانيت',
+      rows: [
+        ['', 'A', 'a'],
+        ['A', '', ''],
+        ['a', '', ''],
+      ],
+    },
+    {name: 'جدول تصنيف', rows: [['الكائن', 'المملكة', 'الصفة المميزة'], blank(3), blank(3)]},
+  ],
+  arabic: [{name: 'جدول إعراب', rows: [['الكلمة', 'إعرابها'], blank(2), blank(2), blank(2)]}],
+  islamic: [{name: 'جدول الأحكام', rows: [['الكلمة', 'الحكم التجويدي', 'السبب'], blank(3), blank(3)]}],
+  english: [{name: 'Vocabulary table', rows: [['Word', 'Meaning', 'Sentence'], blank(3), blank(3)]}],
+  social: [
+    {name: 'خط زمني', rows: [['السنة', 'الحدث'], blank(2), blank(2), blank(2)]},
+    {name: 'جدول مقارنة', rows: [['وجه المقارنة', '', ''], blank(3), blank(3)]},
+  ],
+  computer: [
+    {
+      name: 'جدول الحقيقة',
+      rows: [
+        ['A', 'B', 'الناتج'],
+        ['0', '0', ''],
+        ['0', '1', ''],
+        ['1', '0', ''],
+        ['1', '1', ''],
+      ],
+    },
+    {name: 'تتبع البرنامج', rows: [['الخطوة', 'المتغير', 'القيمة', 'الإخراج'], blank(4), blank(4)]},
+  ],
+  commercial: [
+    {name: 'قيد يومية', rows: [['التاريخ', 'البيان', 'مدين', 'دائن'], blank(4), blank(4), blank(4)]},
+    {name: 'ميزان مراجعة', rows: [['اسم الحساب', 'مدين', 'دائن'], blank(3), blank(3), ['المجموع', '', '']]},
+    {name: 'فاتورة', rows: [['المادة', 'الكمية', 'سعر الوحدة', 'المبلغ'], blank(4), blank(4), ['', '', 'المجموع', '']]},
+  ],
+  vocational: [
+    {name: 'جدول مواصفات', rows: [['القطعة', 'المادة', 'القياس', 'ملاحظات'], blank(4), blank(4)]},
+    {name: 'جدول قياسات', rows: [['القياس', 'القيمة', 'الوحدة'], blank(3), blank(3)]},
+  ],
+};
+// Characters a phone keyboard makes hard to type, put at the cursor with one tap. Diacritics show on a dotted circle.
+export type SymbolGroup = {name: string; items: string[]};
+const marks = (list: string) => [...list].map(c => '◌' + c);
+export const symbolText = (label: string) => label.replace(/◌/g, '');
+export const subjectSymbols: Record<SubjectKind, SymbolGroup[]> = {
+  general: [],
+  math: [],
+  physics: [],
+  chemistry: [],
+  biology: [{name: 'رموز', items: ['♂', '♀', '×', '→', 'µm', '°C']}],
+  arabic: [
+    {name: 'الحركات', items: marks('\u064E\u064B\u064F\u064C\u0650\u064D\u0652\u0651')},
+    {name: 'الهمزات', items: ['أ', 'إ', 'آ', 'ؤ', 'ئ', 'ء', 'ى', 'ة']},
+  ],
+  islamic: [{name: 'الحركات', items: marks('\u064E\u064B\u064F\u064C\u0650\u064D\u0652\u0651\u0670')}],
+  english: [
+    {
+      name: 'IPA',
+      items: [
+        'ə',
+        'æ',
+        'ɑː',
+        'ɒ',
+        'ʌ',
+        'ɪ',
+        'iː',
+        'ʊ',
+        'uː',
+        'e',
+        'ɜː',
+        'ʃ',
+        'ʒ',
+        'θ',
+        'ð',
+        'ŋ',
+        'tʃ',
+        'dʒ',
+        'ˈ',
+        'ˌ',
+        'ː',
+      ],
+    },
+  ],
+  social: [],
+  computer: [{name: 'رموز', items: ['≤', '≥', '≠', '←', '→', '∧', '∨', '¬', '⊕']}],
+  commercial: [{name: 'رموز', items: ['د.ع', '٪', '$', '×', '÷', '=']}],
+  vocational: [{name: 'رموز', items: ['Ω', 'µ', '°', '±', '⌀', 'mm', 'kW', '→']}],
+};
+// Ready kinds of paper, written as the first line of the header's middle part.
+export const examTypes = [
+  'امتحان الشهر الأول',
+  'امتحان الشهر الثاني',
+  'امتحان نصف السنة',
+  'امتحان نهاية الفصل الدراسي الأول',
+  'امتحان نهاية الفصل الدراسي الثاني',
+  'امتحان نهاية السنة',
+  'اختبار يومي',
+  'امتحان تجريبي',
+  'واجب بيتي',
+  'ورقة مراجعة',
+  'ورقة عمل',
+];
+// The subject written after «المادة:» in the header, and the header with another subject written there.
+export const headerSubject = (header: {right: string; center: string; left: string}) =>
+  [header.right, header.center, header.left]
+    .join('\n')
+    .match(/(?:المادة|Subject)\s*[:：]\s*([^\n]+)/i)?.[1]
+    ?.trim() ?? '';
+export function withHeaderSubject<T extends {right: string; center: string; left: string}>(header: T, name: string): T {
+  for (const key of ['right', 'center', 'left'] as const)
+    if (/(?:المادة|Subject)\s*[:：]/i.test(header[key]))
+      return {...header, [key]: header[key].replace(/((?:المادة|Subject)\s*[:：]\s*)[^\n]*/i, `$1${name}`)};
+  return {...header, right: [header.right.trim(), `المادة: ${name}`].filter(Boolean).join('\n').slice(0, 400)};
+}
 // Phrases inserted with one tap into the text of an Islamic education question.
 export const islamicPhrases = ['ﷺ', '(رضي الله عنه)', '(رضي الله عنها)', '(عليه السلام)', '(سبحانه وتعالى)'];
 // The source line under a verse or a hadith, written the usual way: [سورة الإخلاص: ١-٤] and (متفق عليه).
-export function quoteSource(style: 'quran' | 'hadith' | 'poem' | 'box', source: string) {
+export function quoteSource(style: 'quran' | 'hadith' | 'poem' | 'box' | 'code', source: string) {
   const t = source.trim();
   if (!t || /^[[(«﴿]/.test(t)) return t;
   return style === 'quran' ? `[${t}]` : style === 'hadith' ? `(${t})` : t;
@@ -111,8 +260,12 @@ export function quoteSource(style: 'quran' | 'hadith' | 'poem' | 'box', source: 
 export const underlineRuns = (text: string) =>
   text.split(/__(.+?)__/g).map((part, i) => ({text: part, underline: i % 2 === 1}));
 const subjectWords: [SubjectKind, RegExp][] = [
+  // Before the sciences: «علوم الحاسوب» is computing, not biology.
+  ['computer', /حاسوب|الحاسب|برمجة|البرمجة|معلوماتية|تقنية المعلومات|computer|programming|\bIT\b/i],
   ['math', /رياضيات|رياضة|الجبر|الهندسة|math/i],
   ['physics', /فيزياء|physics/i],
+  ['commercial', /محاسبة|المحاسبة|تجاري|التجارة|تجارة|مسك الدفاتر|accounting|commerce/i],
+  ['vocational', /صناعي|الصناعي|زراعي|الزراعي|زراعة|ميكانيك|كهرباء|الكترونيك|إلكترونيك|ورشة|رسم صناعي|فنون تطبيقية/i],
   ['chemistry', /كيمياء|chemistry/i],
   ['biology', /أحياء|احياء|الأحياء|علوم|biology|science/i],
   ['islamic', /إسلامية|اسلامية|القرآن|القران|التربية الدينية|تجويد|تفسير|حديث|فقه|عقيدة|عقائد|السيرة|islamic/i],
@@ -177,7 +330,7 @@ const node = {
   // A verse, a hadith, lines of poetry or a framed passage, under the question text.
   quote: z
     .object({
-      style: z.enum(['quran', 'hadith', 'poem', 'box']),
+      style: z.enum(['quran', 'hadith', 'poem', 'box', 'code']),
       text: z.string().max(4000),
       source: z.string().max(150),
       // The number of the first verse quoted (verses 5–8 start at 5).
@@ -402,11 +555,11 @@ const arabicOrdinals = [
 ];
 const abjad = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي', 'ك', 'ل', 'م', 'ن', 'س', 'ع', 'ف', 'ص', 'ق', 'ر'];
 const latin = 'abcdefghijklmnopqrst'.split('');
+// One formatter for the whole paper (toLocaleString builds a new one on every call).
+let arabicNumbers: Intl.NumberFormat | undefined;
+export const arabicNumber = (n: number) => (arabicNumbers ??= new Intl.NumberFormat('ar-IQ')).format(n);
 const numberIn = (n: number, style: ExamStyle) =>
-  (style.digits === 'latn' || (style.digits === 'auto' && style.language === 'en')
-    ? n
-    : n.toLocaleString('ar-IQ')
-  ).toString();
+  (style.digits === 'latn' || (style.digits === 'auto' && style.language === 'en') ? n : arabicNumber(n)).toString();
 const pick = (list: string[], i: number) => list[i] ?? String(i + 1);
 
 export function questionLabel(i: number, style: ExamStyle) {
@@ -498,6 +651,18 @@ export function examWarnings(doc: ExamDocument): string[] {
     if (!filled(q)) out.push(`${name} فارغ.`);
     else if (doc.style.showMarks && nodeMarks(q) === null) out.push(`${name} بلا درجة.`);
     if (q.choose && q.choose >= q.children.length) out.push(`${name}: «أجب عن ${q.choose}» أكبر من عدد فروعه.`);
+    // Parts worth more than the whole they belong to (less is fine: the question's own text may carry the rest).
+    // Shown, never changed.
+    const parts: [ExamNode, string][] = [
+      [q, name],
+      ...q.children.map((b, k): [ExamNode, string] => [b, `${name} (${branchLabel(k, style)})`]),
+    ];
+    for (const [n, title] of parts) {
+      const kids = 'children' in n ? (n.children as ExamNode[]).map(nodeMarks) : [];
+      if (n.marks === null || !kids.length || kids.some(m => m === null)) continue;
+      const sum = best(kids as number[], n.choose ?? 0);
+      if (sum > n.marks) out.push(`${title}: مجموع فروعه (${sum}) أكبر من درجته (${n.marks}).`);
+    }
     const dollars = [q, ...q.children, ...q.children.flatMap(b => b.children)].some(
       n => (n.text.replace(/\\\$/g, '').match(/\$/g)?.length ?? 0) % 2 === 1
     );

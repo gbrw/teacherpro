@@ -1067,6 +1067,7 @@ export const ar = {
     hadith: 'حديث شريف',
     poem: 'أبيات شعر',
     box: 'نص في مربع',
+    code: 'شفرة برمجية',
     remove: 'حذف',
     answer: 'مكان الإجابة',
     answerLines: 'أسطر',
@@ -1094,12 +1095,14 @@ export const ar = {
       hadith: 'نص الحديث',
       poem: 'الأبيات (كل بيت في سطر: الصدر | العجز)',
       box: 'النص داخل المربع',
+      code: 'الشفرة (تُطبع كما هي، من اليسار، بخط ثابت العرض)',
     },
     quoteSource: {
       quran: 'المصدر، مثل: سورة الإخلاص: ١-٤ (تُضاف المعقوفتان تلقائيًا)',
       hadith: 'المصدر، مثل: متفق عليه (يُضاف القوسان تلقائيًا)',
       poem: 'الشاعر (اختياري)',
       box: 'سطر تحت النص (اختياري)',
+      code: 'اللغة أو العنوان (اختياري)، مثل: Python',
     },
     eqTitle: 'إدراج معادلة',
     chemTitle: 'إدراج صيغة كيميائية',
@@ -1146,6 +1149,16 @@ export const ar = {
     checkTitle: 'راجع هذه الملاحظات قبل الطباعة',
     printAnyway: 'متابعة رغم ذلك',
     backToEdit: 'رجوع للتعديل',
+    tablePresets: 'جداول جاهزة',
+    symbols: 'رموز',
+    symbolInsert: (c: string) => `إدراج ${c}`,
+    moreOptions: 'خيارات أخرى',
+    lessOptions: 'إخفاء الخيارات',
+    deleted: 'تم الحذف.',
+    undoDelete: 'تراجع عن الحذف',
+    subjectBar: 'المادة',
+    examType: 'نوع الورقة',
+    examTypePick: 'اختر نوع الورقة',
   },
   paperEdit: {
     toggle: 'تحرير على الورقة',
@@ -1312,7 +1325,8 @@ export const ar = {
     saved: 'تم الحفظ.',
     removed: 'تم الحذف.',
     days: 'أيام الدوام وعدد الحصص',
-    daysHint: 'علّم أيام الدوام في مدرستك. اليوم غير المعلَّم عطلة أسبوعية: لا يظهر في جدول الحصص ولا الحضور ولا دفتر الخطة.',
+    daysHint:
+      'علّم أيام الدوام في مدرستك. اليوم غير المعلَّم عطلة أسبوعية: لا يظهر في جدول الحصص ولا الحضور ولا دفتر الخطة.',
     dayOff: 'عطلة',
     periods: 'عدد الحصص في اليوم',
     lessonsUnit: 'حصة',
@@ -1671,7 +1685,10 @@ export const ar = {
     create: 'اختبار جديد',
     empty: 'لا توجد اختبارات بعد.',
     untitled: 'اختبار بلا عنوان',
-    status: {draft: 'مسودة', open: 'مفتوح', scheduled: 'مجدول', ended: 'منتهٍ', closed: 'مغلق'} as Record<string, string>,
+    status: {draft: 'مسودة', open: 'مفتوح', scheduled: 'مجدول', ended: 'منتهٍ', closed: 'مغلق'} as Record<
+      string,
+      string
+    >,
     card: {
       questions: (n: number, points: number) =>
         `${n} ${n === 1 ? 'سؤال' : n === 2 ? 'سؤالان' : n <= 10 ? 'أسئلة' : 'سؤالًا'} · ${points} درجة`,

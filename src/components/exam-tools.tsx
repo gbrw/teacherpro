@@ -3,6 +3,8 @@ import {useEffect, useRef, useState} from 'react';
 import {
   AlertTriangle,
   BookOpen,
+  ChevronDown,
+  Code,
   FlaskConical,
   Grid3x3,
   PenLine,
@@ -18,7 +20,10 @@ import {mathHtml} from '@/lib/exam-math';
 import {
   figureTypes,
   islamicPhrases,
+  symbolText,
   type ExamNode,
+  type SymbolGroup,
+  type TablePreset,
   type ExamTool,
   type FigureType,
   type SubjectKind,
@@ -242,7 +247,7 @@ export function EquationDialog({
 }
 
 // ---------- The tools of one question, branch or point ----------
-const quoteIcons = {quran: BookOpen, hadith: Quote, poem: PenLine, box: Square} as const;
+const quoteIcons = {quran: BookOpen, hadith: Quote, poem: PenLine, box: Square, code: Code} as const;
 export function NodeTools({
   node,
   level,
@@ -253,6 +258,8 @@ export function NodeTools({
   onEquation,
   onInsert,
   sections = [],
+  tables = [],
+  symbols = [],
 }: {
   node: ExamNode;
   level: number;
@@ -265,12 +272,17 @@ export function NodeTools({
   onInsert?: (text: string) => void;
   // Ready section headings for the paper's subject.
   sections?: string[];
+  // Ready tables and hard-to-type characters for the paper's subject.
+  tables?: TablePreset[];
+  symbols?: SymbolGroup[];
 }) {
   const has = (tool: ExamTool) => tools.includes(tool);
   const children = 'children' in node ? (node.children as ExamNode[]) : [];
-  const quoteStyles = (['quran', 'hadith', 'poem', 'box'] as const).filter(has);
+  const quoteStyles = (['quran', 'hadith', 'poem', 'box', 'code'] as const).filter(has);
   const answerKinds = (['lines', 'space', 'grid'] as const).filter(k => k === 'lines' || has(k));
   const [mushaf, setMushaf] = useState(false);
+  // Section heading and «new page» are used on few questions: kept folded until asked for (open when already set).
+  const [more, setMore] = useState(() => !!(node.section || node.newPage));
   return (
     <div className="mt-2 space-y-2">
       <div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label={`${t.title}: ${label}`}>
@@ -308,6 +320,20 @@ export function NodeTools({
             {t.table}
           </button>
         )}
+        {has('table') &&
+          !node.table &&
+          tables.map(preset => (
+            <button
+              key={preset.name}
+              type="button"
+              className={`${btn} border-dashed`}
+              aria-label={`${t.tablePresets}: ${preset.name}`}
+              onClick={() => update({table: {rows: preset.rows.map(r => [...r]), header: true, caption: ''}})}
+            >
+              <Grid3x3 className="size-4" />
+              {preset.name}
+            </button>
+          ))}
         {has('figure') && figures.length > 0 && !node.figure && (
           <button
             type="button"
@@ -413,7 +439,42 @@ export function NodeTools({
           ))}
         </div>
       )}
+      {onInsert &&
+        symbols.map(group => (
+          <div
+            key={group.name}
+            className="flex flex-wrap items-center gap-1"
+            role="group"
+            aria-label={`${t.symbols} ${group.name}: ${label}`}
+          >
+            <span className="text-xs text-muted-foreground">{group.name}</span>
+            {group.items.map(item => (
+              <button
+                key={item}
+                type="button"
+                className="min-h-8 min-w-8 rounded-lg border bg-background px-1.5 text-base leading-none hover:bg-muted"
+                aria-label={t.symbolInsert(symbolText(item))}
+                // Keeps the cursor in the question text while the button is pressed.
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => onInsert(symbolText(item))}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        ))}
       {level === 1 && (
+        <button
+          type="button"
+          className="flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+          aria-expanded={more}
+          onClick={() => setMore(v => !v)}
+        >
+          <ChevronDown className={`size-3.5 transition-transform ${more ? 'rotate-180' : ''}`} />
+          {more ? t.lessOptions : t.moreOptions}
+        </button>
+      )}
+      {level === 1 && more && (
         <label className="flex items-center gap-2 text-xs">
           <span className="shrink-0">{t.section}</span>
           <input
@@ -426,7 +487,7 @@ export function NodeTools({
           />
         </label>
       )}
-      {level === 1 && !node.section.trim() && sections.length > 0 && (
+      {level === 1 && more && !node.section.trim() && sections.length > 0 && (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${t.sectionPicks}: ${label}`}>
           {sections.map(name => (
             <button
@@ -440,7 +501,7 @@ export function NodeTools({
           ))}
         </div>
       )}
-      {level === 1 && (
+      {level === 1 && more && (
         <label className="flex items-center gap-2 text-xs">
           <input type="checkbox" checked={node.newPage ?? false} onChange={e => update({newPage: e.target.checked})} />
           {t.newPage}
@@ -450,9 +511,7 @@ export function NodeTools({
         className="rounded-xl border border-emerald-600/30 bg-emerald-50/60 p-2 dark:bg-emerald-950/30"
         open={!!node.solution}
       >
-        <summary className="cursor-pointer text-xs font-semibold text-success">
-          {t.solution}
-        </summary>
+        <summary className="cursor-pointer text-xs font-semibold text-success">{t.solution}</summary>
         <textarea
           className="control mt-1.5 min-h-14 py-2 text-sm"
           aria-label={`${t.solution}: ${label}`}
@@ -527,9 +586,25 @@ function QuoteEditor({node, label, update}: {node: ExamNode; label: string; upda
       )}
       <textarea
         ref={area}
-        className="control min-h-20 py-2 leading-8"
-        dir="rtl"
-        style={q.style === 'quran' ? {fontFamily: "'Amiri Quran', 'Amiri', serif", fontSize: 18} : undefined}
+        className={`control min-h-20 py-2 ${q.style === 'code' ? 'leading-6' : 'leading-8'}`}
+        dir={q.style === 'code' ? 'ltr' : 'rtl'}
+        spellCheck={q.style !== 'code'}
+        style={
+          q.style === 'quran'
+            ? {fontFamily: "'Amiri Quran', 'Amiri', serif", fontSize: 18}
+            : q.style === 'code'
+              ? {fontFamily: "Consolas, 'Courier New', monospace", fontSize: 14, tabSize: 4}
+              : undefined
+        }
+        onKeyDown={e => {
+          // In code, Tab indents instead of leaving the box.
+          if (q.style !== 'code' || e.key !== 'Tab' || e.shiftKey) return;
+          e.preventDefault();
+          const el = e.currentTarget;
+          const [a, b] = [el.selectionStart, el.selectionEnd];
+          update({quote: {...q, text: `${q.text.slice(0, a)}    ${q.text.slice(b)}`}});
+          requestAnimationFrame(() => el.setSelectionRange(a + 4, a + 4));
+        }}
         aria-label={`${t.quoteText[q.style]}: ${label}`}
         placeholder={t.quoteText[q.style]}
         maxLength={4000}

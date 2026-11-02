@@ -28,6 +28,8 @@ async function showEditor(page: Page) {
 }
 async function newPaper(page: Page, subject: string) {
   await page.getByRole('button', {name: 'امتحان جديد'}).click();
+  // The header starts folded once it has text.
+  await page.getByText('رأس الورقة', {exact: true}).click();
   await page.getByLabel('رأس الورقة · يمين').fill(`المدرسة: ثانوية الاختبار\nالمادة: ${subject}\nالصف: الخامس`);
   return page.getByRole('article', {name: 'السؤال الأول'});
 }
@@ -60,7 +62,7 @@ test('mathematics: equations from the buttons, a ready drawing and a table; no Q
   await expect(q1.getByLabel('نص: السؤال الأول')).toContainText('\\frac{3}{4}');
   await tools.getByRole('button', {name: 'رسم جاهز'}).click();
   await q1.getByLabel('قياس الزاوية (°): السؤال الأول').fill('55');
-  await tools.getByRole('button', {name: 'جدول'}).click();
+  await tools.getByRole('button', {name: 'جدول', exact: true}).click();
   await q1.getByLabel('الصف 1، العمود 1: السؤال الأول').fill('الزمن (s)');
   await q1.getByLabel('الصف 2، العمود 1: السؤال الأول').fill('...');
   await showPreview(page);
@@ -94,7 +96,8 @@ test('Islamic education: verses from any number with underlined words, a hadith,
   const q1 = await newPaper(page, 'التربية الإسلامية');
   const tools = q1.getByRole('toolbar', {name: 'أدوات المادة: السؤال الأول'});
   await expect(tools.getByRole('button', {name: 'معادلة'})).toHaveCount(0);
-  // Ready Islamic sections, offered while the heading is empty.
+  // Ready Islamic sections, offered while the heading is empty (under «خيارات أخرى»).
+  await q1.getByRole('button', {name: 'خيارات أخرى'}).click();
   await q1
     .getByRole('group', {name: 'أقسام جاهزة: السؤال الأول'})
     .getByRole('button', {name: 'التلاوة والأحكام'})
@@ -121,6 +124,7 @@ test('Islamic education: verses from any number with underlined words, a hadith,
   await q2.getByLabel('نص: السؤال الثاني').fill('قال رسول الله ');
   await q2.getByRole('button', {name: 'إدراج ﷺ'}).click();
   await expect(q2.getByLabel('نص: السؤال الثاني')).toContainText('ﷺ');
+  await q2.getByRole('button', {name: 'خيارات أخرى'}).click();
   await q2.getByLabel('يبدأ هذا السؤال في صفحة جديدة').check();
   await q2.getByRole('toolbar', {name: 'أدوات المادة: السؤال الثاني'}).getByRole('button', {name: 'حديث شريف'}).click();
   await q2.getByLabel('نص الحديث: السؤال الثاني').fill('إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ');
@@ -159,6 +163,7 @@ test('Arabic: poetry in two halves, a section heading, and «answer one question
 }) => {
   const q1 = await newPaper(page, 'اللغة العربية');
   const tools = q1.getByRole('toolbar', {name: 'أدوات المادة: السؤال الأول'});
+  await q1.getByRole('button', {name: 'خيارات أخرى'}).click();
   await q1.getByLabel('عنوان قسم فوق السؤال: السؤال الأول').fill('الأدب والنصوص');
   await q1.getByLabel('نص: السؤال الأول').fill('اقرأ البيتين ثم أجب:');
   await q1.getByLabel('الدرجة: السؤال الأول').fill('20');
@@ -227,4 +232,36 @@ test('the check before printing lists a total that differs from the header and a
   await expect(check).toBeVisible();
   await check.getByRole('button', {name: 'رجوع للتعديل'}).click();
   await expect(check).toBeHidden();
+});
+
+test('computing: the subject strip, a code block kept as typed, a ready truth table, and delete with undo', async ({
+  page,
+}) => {
+  const q1 = await newPaper(page, 'الحاسوب');
+  await expect(page.getByText('أدوات المادة: الحاسوب والبرمجة')).toBeVisible();
+  // The kind of paper is chosen from the strip and written at the top of the header's middle part.
+  await page.getByLabel('نوع الورقة').selectOption('امتحان نصف السنة');
+  await expect(page.getByLabel('رأس الورقة · وسط')).toHaveValue(/^امتحان نصف السنة/);
+  const tools = q1.getByRole('toolbar', {name: 'أدوات المادة: السؤال الأول'});
+  await expect(tools.getByRole('button', {name: 'آيات قرآنية'})).toHaveCount(0);
+  await q1.getByLabel('نص: السؤال الأول').fill('ما ناتج تنفيذ البرنامج الآتي؟');
+  // The formatting tools show only while typing in the box.
+  await expect(q1.getByRole('toolbar', {name: 'تنسيق النص', exact: true})).toBeVisible();
+  await tools.getByRole('button', {name: 'شفرة برمجية'}).click();
+  await q1.getByLabel(/^الشفرة .*: السؤال الأول$/).fill('for i in range(3):\n    print(i)');
+  await tools.getByRole('button', {name: 'جداول جاهزة: جدول الحقيقة'}).click();
+  await expect(q1.getByLabel('الصف 1، العمود 3: السؤال الأول')).toHaveValue('الناتج');
+  await showPreview(page);
+  const code = paperOf(page).locator('pre');
+  await expect(code).toBeVisible();
+  // Every space and line exactly as typed.
+  expect(await code.textContent()).toBe('for i in range(3):\n    print(i)');
+  await expect(code).toHaveCSS('direction', 'ltr');
+  await showEditor(page);
+  await page.getByRole('button', {name: 'إضافة سؤال'}).click();
+  const q2 = page.getByRole('article', {name: 'السؤال الثاني'});
+  await q2.getByRole('button', {name: 'حذف: السؤال الثاني', exact: true}).click();
+  await expect(q2).toHaveCount(0);
+  await page.getByRole('button', {name: 'تراجع عن الحذف'}).click();
+  await expect(page.getByRole('article', {name: 'السؤال الثاني'})).toBeVisible();
 });

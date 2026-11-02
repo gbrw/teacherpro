@@ -17,6 +17,8 @@ test.beforeEach(async ({page}) => {
   });
   await page.goto('/demo/exams');
   await page.getByRole('button', {name: 'امتحان جديد'}).click();
+  // The header starts folded once it has text.
+  await page.getByText('رأس الورقة', {exact: true}).click();
   await page.getByLabel('رأس الورقة · يمين').fill('المدرسة: ثانوية الاختبار\nالمادة: التربية الإسلامية\nالصف: الخامس');
 });
 const preview = async (page: import('@playwright/test').Page) => {

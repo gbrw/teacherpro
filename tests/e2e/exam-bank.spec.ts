@@ -6,6 +6,8 @@ test.beforeEach(async ({page}) => {
   await page.getByRole('button', {name: 'امتحان جديد'}).click();
 });
 test('the header offers each class its own subjects', async ({page}) => {
+  // The header starts folded once it has text.
+  await page.getByText('رأس الورقة', {exact: true}).click();
   const cls = page.getByRole('combobox', {name: 'الصفوف', exact: true});
   const subject = page.getByRole('combobox', {name: 'المواد', exact: true});
   await expect(cls.locator('option')).toHaveText(['الأول', 'الثاني']);

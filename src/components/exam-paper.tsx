@@ -8,6 +8,7 @@ import {ExamFigure} from './exam-figures';
 import {PaperEdit, PaperText, PictureTools, usePaperEdit, type PaperEditing} from './paper-edit';
 import {ar} from '@/i18n/ar';
 import {
+  arabicNumber,
   blankMarks,
   branchLabel,
   chooseText,
@@ -55,7 +56,7 @@ const textHtml = (n: ExamNode, lang: Lang) => {
   if (n.kind === 'blank' || n.kind === 'choice') out = out.replace(blankMarks, blankLine);
   return out;
 };
-const arabicDigits = (n: number) => n.toLocaleString('ar-IQ');
+const arabicDigits = arabicNumber;
 
 function Body({n, style, label}: {n: ExamNode; style: ExamStyle; label: string}) {
   const edit = usePaperEdit();
@@ -137,6 +138,31 @@ function Quote({n, lang}: {n: ExamNode; lang: Lang}) {
       )
     );
   const start = q.start ?? 1;
+  // Code keeps every space and line exactly as typed, left to right.
+  if (q.style === 'code')
+    return (
+      <figure style={{margin: '8px 0'}} dir="ltr">
+        {q.source.trim() && (
+          <figcaption style={{fontSize: '0.75em', fontWeight: 700, marginBottom: 2}}>{q.source.trim()}</figcaption>
+        )}
+        <pre
+          style={{
+            margin: 0,
+            padding: '6px 10px',
+            border: '1px solid #9ca3af',
+            borderRadius: 4,
+            fontFamily: "Consolas, 'Courier New', monospace",
+            fontSize: '0.86em',
+            lineHeight: 1.5,
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+            textAlign: 'left',
+          }}
+        >
+          {q.text.replace(/\s+$/, '')}
+        </pre>
+      </figure>
+    );
   if (q.style === 'quran')
     return (
       <div style={{textAlign: 'center', margin: '8px 0'}}>

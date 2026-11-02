@@ -9,6 +9,7 @@ import {
   ClipboardList,
   FilePen,
   FileText,
+  ChartColumn,
   Layers3,
   MessageCircle,
   Palette,
@@ -20,6 +21,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import {Brand} from '@/components/brand';
+import {ScreenShot} from '@/components/screen-shot';
 import {Button} from '@/components/ui/button';
 import {ThemeToggle} from '@/components/theme-toggle';
 import {PricingTable} from '@/components/pricing-table';
@@ -31,7 +33,7 @@ import {subscriptionWhatsApp} from '@/domain/subscription-request';
 const screens = [
   {
     when: 'كل يوم',
-    image: '/screens/attendance.jpg',
+    image: 'attendance',
     icon: CalendarCheck,
     title: 'الحضور الأسبوعي مثل ورقة Excel',
     points: [
@@ -42,7 +44,7 @@ const screens = [
   },
   {
     when: 'كل شهر',
-    image: '/screens/grades.jpg',
+    image: 'grades',
     icon: ClipboardList,
     title: 'الدرجات والنتيجة تُحسب وحدها',
     points: [
@@ -53,7 +55,7 @@ const screens = [
   },
   {
     when: 'قبل الامتحان',
-    image: '/screens/exams.jpg',
+    image: 'exams',
     icon: FilePen,
     title: 'منشئ الأسئلة الامتحانية',
     points: [
@@ -64,7 +66,7 @@ const screens = [
   },
   {
     when: 'نهاية الفصل',
-    image: '/screens/reports.jpg',
+    image: 'reports',
     icon: FileText,
     title: 'تقارير جاهزة للطباعة',
     points: [
@@ -74,8 +76,19 @@ const screens = [
     ],
   },
   {
+    when: 'طوال السنة',
+    image: 'stats',
+    icon: ChartColumn,
+    title: 'الإحصائيات ومتابعة الطلاب',
+    points: [
+      'نسبة النجاح والحضور لكل صف أو للسنة كلها',
+      'قائمة بالطلاب الذين يحتاجون متابعة: غياب متكرر أو درجة دون النجاح',
+      'رسالة جاهزة لولي الأمر تنسخها بضغطة',
+    ],
+  },
+  {
     when: 'السنة التالية',
-    image: '/screens/new-year.jpg',
+    image: 'new-year',
     icon: CalendarPlus,
     title: 'سنة جديدة بضغطة زر',
     points: [
@@ -229,14 +242,12 @@ export default async function Home() {
               </ul>
             </div>
             <div className="relative">
-              <div className="overflow-hidden rounded-t-2xl border border-b-0 border-white/15 bg-card shadow-2xl">
-                <Image
-                  src="/screens/dashboard.jpg"
+              <div className="mx-auto max-h-[460px] w-[82%] max-w-[320px] overflow-hidden rounded-t-[34px] border-[7px] border-b-0 border-white/90 bg-card shadow-2xl sm:max-h-none sm:w-auto sm:max-w-none sm:rounded-b-none sm:rounded-t-2xl sm:border sm:border-b-0 sm:border-white/15">
+                <ScreenShot
+                  name="dashboard"
                   alt="الصفحة الرئيسية في مسار: المهام اليومية وإحصائيات الصفوف"
-                  width={2560}
-                  height={1600}
                   priority
-                  sizes="(min-width: 1024px) 55vw, 100vw"
+                  wideSizes="(min-width: 1024px) 55vw, 100vw"
                 />
               </div>
               <div className="absolute bottom-6 left-3 hidden w-[24%] overflow-hidden rounded-[20px] border-4 border-white/90 bg-card shadow-2xl sm:block">
@@ -284,14 +295,8 @@ export default async function Home() {
                       ))}
                     </ul>
                   </div>
-                  <div className="overflow-hidden rounded-xl border border-border bg-card shadow-lg">
-                    <Image
-                      src={s.image}
-                      alt={s.title}
-                      width={2560}
-                      height={1600}
-                      sizes="(min-width: 1024px) 58vw, 100vw"
-                    />
+                  <div className="mx-auto w-full max-w-[300px] overflow-hidden rounded-[32px] border-[7px] border-foreground/85 bg-card shadow-xl sm:max-w-none sm:rounded-xl sm:border sm:border-border sm:shadow-lg">
+                    <ScreenShot name={s.image} alt={s.title} />
                   </div>
                 </div>
               </li>

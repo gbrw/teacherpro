@@ -10,6 +10,7 @@ import {ReportExport} from './report-export';
 import {buildReport} from '@/domain/reports';
 import {officialLayoutFor} from '@/domain/report-layout';
 import {ar} from '@/i18n/ar';
+import {convertDigits, useDigits} from './digits-provider';
 import {AcademicError} from '@/domain/academic';
 import {
   calculateSubjectResult,
@@ -82,6 +83,8 @@ export function GradeSheet({
   saveLocal?: (cmd: GradeCommand | DatedOfflineCommand) => Promise<void>;
   dated?: DatedScore[];
 }) {
+  // Grade cells show the chosen digits (١٢٣ or 123); the stored value keeps Latin digits.
+  const digits = useDigits();
   const params = useSearchParams();
   const [s, setS] = useState(initial);
   const ac = s.roster.academic;
@@ -369,12 +372,15 @@ export function GradeSheet({
           inputMode="decimal"
           autoComplete="off"
           aria-label={`${name} · ${nameOf(c)}`}
-          value={value}
+          value={convertDigits(value, digits)}
           disabled={!editable}
           onFocus={e => e.currentTarget.select()}
           onKeyDown={e => move(e, rowIndex, colIndex)}
           onChange={e => {
-            setDrafts(d => ({...d, [cellKey(enrollmentId, c.id)]: e.target.value}));
+            setDrafts(d => ({
+              ...d,
+              [cellKey(enrollmentId, c.id)]: convertDigits(e.target.value, 'latn').replace('٫', '.'),
+            }));
             setNotice('');
           }}
         />
@@ -678,9 +684,7 @@ export function GradeSheet({
                         </td>
                         {finalExam &&
                           (exempt ? (
-                            <td className="border border-border text-xs text-success">
-                              {t.exempt}
-                            </td>
+                            <td className="border border-border text-xs text-success">{t.exempt}</td>
                           ) : (
                             cellInput(rowIndex, termColumns.length, e.id, finalExam, student.name)
                           ))}

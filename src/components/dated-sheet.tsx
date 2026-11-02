@@ -2,6 +2,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {Plus, X} from 'lucide-react';
 import {ar} from '@/i18n/ar';
+import {convertDigits, useDigits} from './digits-provider';
 import type {AcademicYear} from '@/domain/academic';
 import {parseScore, type GradeBook, type GradeColumn} from '@/domain/grades';
 import {
@@ -90,6 +91,8 @@ export function DatedSheet({
   // The offline page: grades come from the device copy and are saved there first.
   local?: {scores: DatedScore[]; save: (cmd: DatedOfflineCommand) => Promise<void>};
 }) {
+  // Grade cells show the chosen digits (١٢٣ or 123); the stored value keeps Latin digits.
+  const digits = useDigits();
   const [scores, setScores] = useState<DatedScore[] | null>(() =>
     local ? local.scores : demo ? (demoScores.get(book.id) ?? []) : null
   );
@@ -562,11 +565,16 @@ export function DatedSheet({
                           inputMode="decimal"
                           autoComplete="off"
                           aria-label={`${student.name} · ${label}`}
-                          value={value}
+                          value={convertDigits(value, digits)}
                           disabled={!editable}
                           onFocus={ev => ev.currentTarget.select()}
                           onKeyDown={ev => move(ev, rowIndex, at)}
-                          onChange={ev => setDrafts(x => ({...x, [datedKey(e.id, column.id, d)]: ev.target.value}))}
+                          onChange={ev =>
+                            setDrafts(x => ({
+                              ...x,
+                              [datedKey(e.id, column.id, d)]: convertDigits(ev.target.value, 'latn').replace('٫', '.'),
+                            }))
+                          }
                         />
                       </td>
                     );

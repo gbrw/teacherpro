@@ -88,23 +88,70 @@ test('chemistry: formulas written as read become proper chemistry, with the benz
   await expect(paper.getByRole('img', {name: 'حلقة البنزين'})).toBeVisible();
 });
 
-test('Islamic education: a Quran passage numbered and framed, a hadith with its source; no equations', async ({
+test('Islamic education: verses from any number with underlined words, a hadith, basmala and the answer copy', async ({
   page,
 }) => {
   const q1 = await newPaper(page, 'التربية الإسلامية');
   const tools = q1.getByRole('toolbar', {name: 'أدوات المادة: السؤال الأول'});
   await expect(tools.getByRole('button', {name: 'معادلة'})).toHaveCount(0);
+  // Ready Islamic sections, offered while the heading is empty.
+  await q1
+    .getByRole('group', {name: 'أقسام جاهزة: السؤال الأول'})
+    .getByRole('button', {name: 'التلاوة والأحكام'})
+    .click();
+  await expect(q1.getByLabel('عنوان قسم فوق السؤال: السؤال الأول')).toHaveValue('التلاوة والأحكام');
   await q1.getByLabel('نص: السؤال الأول').fill('اقرأ الآيات الكريمة الآتية ثم أجب:');
   await tools.getByRole('button', {name: 'آيات قرآنية'}).click();
-  await q1
-    .getByLabel('الآيات (كل آية في سطر، تُرقَّم تلقائيًا): السؤال الأول')
-    .fill('قُلْ هُوَ اللَّهُ أَحَدٌ\nاللَّهُ الصَّمَدُ');
-  await q1.getByLabel('المصدر، مثل: [سورة الإخلاص: ١-٤]: السؤال الأول').fill('[سورة الإخلاص: ١-٢]');
+  const verses = q1.getByLabel(/^الآيات \(كل آية في سطر.*: السؤال الأول$/);
+  await verses.fill('لَمْ يَلِدْ وَلَمْ يُولَدْ\nوَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ');
+  await q1.getByLabel('رقم أول آية: السؤال الأول').fill('3');
+  // Underline «يَكُن» for «استخرج الحكم التجويدي فيما تحته خط».
+  await verses.evaluate((el: HTMLTextAreaElement) => {
+    const i = el.value.indexOf('يَكُن');
+    el.focus();
+    el.setSelectionRange(i, i + 'يَكُن'.length);
+  });
+  await q1.getByRole('button', {name: 'سطّر المحدد'}).click();
+  await expect(verses).toHaveValue(/وَلَمْ __يَكُن__ لَّهُ/);
+  await q1.getByLabel(/^المصدر، مثل: سورة الإخلاص.*: السؤال الأول$/).fill('سورة الإخلاص: ٣-٤');
+  await q1.getByText('نموذج الإجابة (لا يظهر للطالب)', {exact: true}).click();
+  await q1.getByLabel('نموذج الإجابة (لا يظهر للطالب): السؤال الأول').fill('الإخفاء الحقيقي');
+  await page.getByRole('button', {name: 'إضافة سؤال'}).click();
+  const q2 = page.getByRole('article', {name: 'السؤال الثاني'});
+  await q2.getByLabel('نص: السؤال الثاني').fill('قال رسول الله ');
+  await q2.getByRole('button', {name: 'إدراج ﷺ'}).click();
+  await expect(q2.getByLabel('نص: السؤال الثاني')).toContainText('ﷺ');
+  await q2.getByLabel('يبدأ هذا السؤال في صفحة جديدة').check();
+  await q2.getByRole('toolbar', {name: 'أدوات المادة: السؤال الثاني'}).getByRole('button', {name: 'حديث شريف'}).click();
+  await q2.getByLabel('نص الحديث: السؤال الثاني').fill('إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ');
+  await q2.getByLabel(/^المصدر، مثل: متفق عليه.*: السؤال الثاني$/).fill('متفق عليه');
+  await page.getByLabel('البسملة أعلى الورقة').check();
+  await page.getByLabel('سطر اسم الطالب والشعبة').check();
+  await page.getByRole('button', {name: 'مدرسة المادة'}).click();
   await showPreview(page);
   const paper = paperOf(page);
-  await expect(paper).toContainText('﴿قُلْ هُوَ اللَّهُ أَحَدٌ');
-  await expect(paper).toContainText('۝٢﴾');
-  await expect(paper).toContainText('[سورة الإخلاص: ١-٢]');
+  await expect(paper).toContainText('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ');
+  await expect(paper).toContainText('اسم الطالب:');
+  await expect(paper).toContainText('﴿لَمْ يَلِدْ');
+  await expect(paper).toContainText('۝٣');
+  await expect(paper).toContainText('۝٤﴾');
+  await expect(paper.locator('u').filter({hasText: 'يَكُن'})).toBeVisible();
+  await expect(paper).not.toContainText('__');
+  await expect(paper).toContainText('[سورة الإخلاص: ٣-٤]');
+  await expect(paper).toContainText('(متفق عليه)');
+  await expect(paper).toContainText('مدرسة المادة');
+  // The second question opens page two; the model answer stays off the student's paper.
+  await expect(paper.locator('.exam-page')).toHaveCount(2);
+  await expect(paper.locator('.exam-page').nth(1)).toContainText('قال رسول الله');
+  await expect(paper).not.toContainText('الإخفاء الحقيقي');
+  await page.getByLabel('نموذج الإجابة', {exact: true}).check();
+  await expect(paper).toContainText('الإخفاء الحقيقي');
+  await page.screenshot({path: test.info().outputPath('islamic-answer-copy.png'), fullPage: true});
+  await page.getByLabel('نموذج الإجابة', {exact: true}).uncheck();
+  await page
+    .locator('.exam-paper')
+    .first()
+    .screenshot({path: test.info().outputPath('islamic-paper.png')});
 });
 
 test('Arabic: poetry in two halves, a section heading, and «answer one question only» with the right total', async ({

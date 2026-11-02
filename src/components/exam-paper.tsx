@@ -18,7 +18,9 @@ import {
   optionLabel,
   pointLabel,
   questionLabel,
+  quoteSource,
   sectionMarks,
+  underlineRuns,
   totalMarks,
   type ExamDocument,
   type ExamNode,
@@ -34,7 +36,8 @@ const pagePadding = {narrow: 28, normal: 44, wide: 64};
 const frames = {none: 'none', simple: '2px solid', double: '5px double'};
 const frameWidth = {none: 0, simple: 2, double: 5};
 const FOOTER = 26;
-type Block = {key: string; node: ReactNode; keepNext?: boolean; indent?: number};
+// breakBefore: the block starts a new page («صفحة جديدة» on a question).
+type Block = {key: string; node: ReactNode; keepNext?: boolean; indent?: number; breakBefore?: boolean};
 
 const html = (value: string) => ({__html: value});
 // The blank of a fill-in question, drawn where the teacher typed «...» or «___».
@@ -104,14 +107,32 @@ function Quote({n, lang}: {n: ExamNode; lang: Lang}) {
     .split('\n')
     .map(l => l.trim())
     .filter(Boolean);
-  const source = q.source.trim() && (
-    <div style={{fontSize: '0.78em', marginTop: 2, fontFamily: fontFamilies.amiri}}>{q.source.trim()}</div>
-  );
+  const src = quoteSource(q.style, q.source);
+  const source = src && <div style={{fontSize: '0.78em', marginTop: 2, fontFamily: fontFamilies.amiri}}>{src}</div>;
+  // Words the teacher marked with __…__ are underlined (for «استخرج الحكم فيما تحته خط»).
+  const marked = (text: string) =>
+    underlineRuns(text).map((r, i) =>
+      r.underline ? (
+        <u key={i} style={{textUnderlineOffset: 6}}>
+          {r.text}
+        </u>
+      ) : (
+        <Fragment key={i}>{r.text}</Fragment>
+      )
+    );
+  const start = q.start ?? 1;
   if (q.style === 'quran')
     return (
       <div style={{textAlign: 'center', margin: '8px 0'}}>
         <div style={{fontFamily: "'Amiri Quran', 'Amiri', serif", fontSize: '1.3em', lineHeight: 2.1}}>
-          ﴿{lines.map((l, i) => `${l} ۝${arabicDigits(i + 1)}`).join(' ')}﴾
+          ﴿
+          {lines.map((l, i) => (
+            <Fragment key={i}>
+              {marked(l)} {`۝${arabicDigits(start + i)}`}
+              {i < lines.length - 1 ? ' ' : ''}
+            </Fragment>
+          ))}
+          ﴾
         </div>
         {source}
       </div>
@@ -120,7 +141,7 @@ function Quote({n, lang}: {n: ExamNode; lang: Lang}) {
     return (
       <div style={{textAlign: 'center', margin: '8px 0'}}>
         <div style={{fontFamily: fontFamilies.amiri, fontSize: '1.18em', fontWeight: 700, lineHeight: 1.9}}>
-          «{lines.join(' ')}»
+          «{marked(lines.join(' '))}»
         </div>
         {source}
       </div>
@@ -246,7 +267,7 @@ function Answer({n, style}: {n: ExamNode; style: ExamStyle}) {
   );
 }
 // What follows a node's first line: quote, picture, table, drawing, choices and the answer room, one block each.
-function parts(n: ExamNode, style: ExamStyle, key: string, indent: number): Block[] {
+function parts(n: ExamNode, style: ExamStyle, key: string, indent: number, answers = false): Block[] {
   const out: Block[] = [];
   if (n.quote?.text.trim()) out.push({key: `${key}q`, indent, node: <Quote n={n} lang={style.language} />});
   if (n.image)
@@ -277,6 +298,27 @@ function parts(n: ExamNode, style: ExamStyle, key: string, indent: number): Bloc
     });
   if ((n.kind === 'mcq' && n.options.some(Boolean)) || (n.kind === 'match' && n.pairs.some(p => p.a || p.b)))
     out.push({key: `${key}x`, indent, node: <Extras n={n} style={style} />});
+  // The answer copy shows the model answer where the student would write.
+  if (answers && n.solution?.trim()) {
+    out.push({
+      key: `${key}k`,
+      indent,
+      node: (
+        <div
+          style={{
+            margin: '3px 1.6em 4px',
+            padding: '3px 10px',
+            borderInlineStart: '3px solid #15803d',
+            background: '#f0fdf4',
+            color: '#14532d',
+            whiteSpace: 'pre-wrap',
+          }}
+          dangerouslySetInnerHTML={html(cellHtml(n.solution, style.language))}
+        />
+      ),
+    });
+    return out;
+  }
   // Ruled lines are a block each, so a long answer room continues on the next page instead of leaving a gap.
   if (n.lines && n.answer === 'lines') {
     const h = Math.round(style.fontSize * style.lineHeight * 1.5);
@@ -291,44 +333,65 @@ function parts(n: ExamNode, style: ExamStyle, key: string, indent: number): Bloc
   } else if (n.lines) out.push({key: `${key}a`, indent, node: <Answer n={n} style={style} />});
   return out;
 }
-function blocksOf(doc: ExamDocument, s: ExamStyle): Block[] {
+function blocksOf(doc: ExamDocument, s: ExamStyle, answers = false): Block[] {
   const h = doc.header;
   const total = totalMarks(doc);
   const zones = [h.right, h.center, h.left];
   const sides = ['right', 'center', 'left'] as const;
   const instruction = paperInstruction(doc, s);
-  const out: Block[] = [
-    {
-      key: 'head',
+  const out: Block[] = [];
+  if (answers)
+    out.push({
+      key: 'key',
       node: (
-        // Zones keep their physical place (right, center, left) on Arabic and English papers alike.
-        <header
-          dir="rtl"
-          style={{display: 'grid', gridTemplateColumns: '1fr 1.2fr 1fr', gap: 12, alignItems: 'start', fontWeight: 600}}
-        >
-          {sides.map((side, i) => (
-            <div
-              key={side}
-              dir="auto"
-              style={{
-                whiteSpace: 'pre-line',
-                textAlign: side,
-                fontSize: side === 'center' ? s.fontSize * 1.08 : s.fontSize * 0.92,
-              }}
-            >
-              {h.logo && h.logoPosition === side && (
-                <div>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={h.logo} alt="" style={{maxHeight: 72, maxWidth: 110, display: 'inline-block'}} />
-                </div>
-              )}
-              {zones[i]}
-            </div>
-          ))}
-        </header>
+        <div style={{textAlign: 'center', marginBottom: 6}}>
+          <span style={{border: '2px solid #15803d', color: '#15803d', padding: '1px 14px', fontWeight: 700}}>
+            {s.language === 'en' ? 'Answer key' : 'نموذج الإجابة'}
+          </span>
+        </div>
       ),
-    },
-  ];
+    });
+  if (h.basmala)
+    out.push({
+      key: 'basmala',
+      node: (
+        <div
+          style={{textAlign: 'center', fontFamily: fontFamilies.amiri, fontSize: s.fontSize * 1.15, marginBottom: 4}}
+        >
+          بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+        </div>
+      ),
+    });
+  out.push({
+    key: 'head',
+    node: (
+      // Zones keep their physical place (right, center, left) on Arabic and English papers alike.
+      <header
+        dir="rtl"
+        style={{display: 'grid', gridTemplateColumns: '1fr 1.2fr 1fr', gap: 12, alignItems: 'start', fontWeight: 600}}
+      >
+        {sides.map((side, i) => (
+          <div
+            key={side}
+            dir="auto"
+            style={{
+              whiteSpace: 'pre-line',
+              textAlign: side,
+              fontSize: side === 'center' ? s.fontSize * 1.08 : s.fontSize * 0.92,
+            }}
+          >
+            {h.logo && h.logoPosition === side && (
+              <div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={h.logo} alt="" style={{maxHeight: 72, maxWidth: 110, display: 'inline-block'}} />
+              </div>
+            )}
+            {zones[i]}
+          </div>
+        ))}
+      </header>
+    ),
+  });
   if (h.note || (s.showTotal && total > 0))
     out.push({
       key: 'note',
@@ -362,6 +425,20 @@ function blocksOf(doc: ExamDocument, s: ExamStyle): Block[] {
     key: 'rule',
     node: <hr style={{border: 0, borderTop: `2px solid ${s.frameColor}`, margin: '10px 0 12px'}} />,
   });
+  if (h.studentLine)
+    out.push({
+      key: 'student',
+      node: (
+        <div style={{display: 'flex', gap: 24, margin: '0 0 12px', fontWeight: 600}}>
+          {(s.language === 'en' ? ['Name', 'Class'] : ['اسم الطالب', 'الشعبة']).map((label, i) => (
+            <span key={label} style={{display: 'flex', flex: i === 0 ? 3 : 1, gap: 6, alignItems: 'baseline'}}>
+              {label}:
+              <span style={{flex: 1, borderBottom: '1px dotted #555', minHeight: '1em'}} />
+            </span>
+          ))}
+        </div>
+      ),
+    });
   if (instruction)
     out.push({
       key: 'choose',
@@ -382,6 +459,8 @@ function blocksOf(doc: ExamDocument, s: ExamStyle): Block[] {
     });
   doc.questions.forEach((q, qi) => {
     const framed = s.questionFrames;
+    // «صفحة جديدة»: the question's first block (its section title, or the question itself) opens a page.
+    const first = out.length;
     if (q.section.trim()) {
       const covers = doc.questions.slice(qi + 1).findIndex(x => x.section.trim());
       const many = (covers === -1 ? doc.questions.length - qi : covers + 1) > 1;
@@ -400,7 +479,7 @@ function blocksOf(doc: ExamDocument, s: ExamStyle): Block[] {
         ),
       });
     }
-    const after = parts(q, s, q.id, 0);
+    const after = parts(q, s, q.id, 0, answers);
     const hasMore = after.length > 0 || q.children.length > 0;
     out.push({
       key: q.id,
@@ -416,9 +495,10 @@ function blocksOf(doc: ExamDocument, s: ExamStyle): Block[] {
         </div>
       ),
     });
+    if (q.newPage && qi > 0) out[first] = {...out[first], breakBefore: true};
     out.push(...after);
     q.children.forEach((b, bi) => {
-      const sub = parts(b, s, b.id, 1);
+      const sub = parts(b, s, b.id, 1, answers);
       out.push({
         key: b.id,
         indent: 1,
@@ -436,7 +516,7 @@ function blocksOf(doc: ExamDocument, s: ExamStyle): Block[] {
       });
       out.push(...sub);
       b.children.forEach((p, pi) => {
-        const pp = parts(p, s, p.id, 2);
+        const pp = parts(p, s, p.id, 2, answers);
         out.push({
           key: p.id,
           indent: 2,
@@ -456,14 +536,14 @@ function blocksOf(doc: ExamDocument, s: ExamStyle): Block[] {
 }
 // Places measured blocks on pages: a block that does not fit starts a new page, and a heading travels with what
 // follows it (a section title with its question, a question's first line with its first part).
-export function paginate(blocks: {height: number; keepNext?: boolean}[], room: number) {
+export function paginate(blocks: {height: number; keepNext?: boolean; breakBefore?: boolean}[], room: number) {
   const pages: number[][] = [[]];
   let used = 0;
   for (let i = 0; i < blocks.length; i++) {
     let chain = blocks[i].height;
     for (let j = i; blocks[j]?.keepNext && j + 1 < blocks.length; j++) chain += blocks[j + 1].height;
     const need = blocks[i].keepNext ? Math.min(chain, room) : blocks[i].height;
-    if (used > 0 && used + need > room) {
+    if (used > 0 && (blocks[i].breakBefore || used + need > room)) {
       pages.push([]);
       used = 0;
     }
@@ -478,8 +558,11 @@ export function ExamPaper({
   id,
   digits = 'arab',
   gap = 0,
+  answers = false,
 }: {
   doc: ExamDocument;
+  // The teacher's answer copy: model answers in place of the answer room.
+  answers?: boolean;
   id?: string;
   digits?: 'arab' | 'latn';
   // Space between pages on screen; none for printing and files.
@@ -488,7 +571,7 @@ export function ExamPaper({
   const base = {...doc.style, digits: paperDigits(doc.style, digits)};
   // «اجعلها صفحة واحدة»: the type size is reduced (not below 9 px) until the paper fits one page.
   const [shrink, setShrink] = useState<{key: string; size: number} | null>(null);
-  const key = `${JSON.stringify(doc).length}:${base.fontSize}:${base.fitOnePage}`;
+  const key = `${JSON.stringify(doc).length}:${base.fontSize}:${base.fitOnePage}:${answers}`;
   const size = base.fitOnePage && shrink?.key === key ? shrink.size : base.fontSize;
   const s = {
     ...base,
@@ -498,7 +581,7 @@ export function ExamPaper({
         ? Math.max(1.25, base.lineHeight - (base.fontSize - size) * 0.04)
         : base.lineHeight,
   };
-  const blocks = blocksOf(doc, s);
+  const blocks = blocksOf(doc, s, answers);
   const end = doc.header.closing || doc.header.teacher;
   const measure = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<{pages: number[][]; endPage: number} | null>(null);
@@ -514,7 +597,7 @@ export function ExamPaper({
       );
       const endHeight = box.querySelector<HTMLElement>(':scope > [data-end]')?.getBoundingClientRect().height ?? 0;
       const placed = paginate(
-        items.map((height, i) => ({height, keepNext: blocks[i]?.keepNext})),
+        items.map((height, i) => ({height, keepNext: blocks[i]?.keepNext, breakBefore: blocks[i]?.breakBefore})),
         inner.h
       );
       // The closing line goes to a new page when it no longer fits under the last question.

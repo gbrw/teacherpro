@@ -87,6 +87,29 @@ export const subjectFigures: Record<SubjectKind, FigureType[]> = {
   english: [],
   social: [],
 };
+// Ready section headings offered under «عنوان قسم» for each subject.
+export const subjectSections: Record<SubjectKind, string[]> = {
+  general: [],
+  math: [],
+  physics: [],
+  chemistry: [],
+  biology: [],
+  arabic: ['القواعد', 'الأدب', 'النصوص', 'المطالعة', 'الإملاء', 'التعبير'],
+  islamic: ['التلاوة والأحكام', 'التفسير', 'الحديث الشريف', 'العقيدة', 'الفقه', 'السيرة', 'التهذيب', 'الحفظ'],
+  english: ['Reading Comprehension', 'Grammar', 'Vocabulary', 'Writing'],
+  social: [],
+};
+// Phrases inserted with one tap into the text of an Islamic education question.
+export const islamicPhrases = ['ﷺ', '(رضي الله عنه)', '(رضي الله عنها)', '(عليه السلام)', '(سبحانه وتعالى)'];
+// The source line under a verse or a hadith, written the usual way: [سورة الإخلاص: ١-٤] and (متفق عليه).
+export function quoteSource(style: 'quran' | 'hadith' | 'poem' | 'box', source: string) {
+  const t = source.trim();
+  if (!t || /^[[(«﴿]/.test(t)) return t;
+  return style === 'quran' ? `[${t}]` : style === 'hadith' ? `(${t})` : t;
+}
+// A verse or passage split into plain and underlined runs: the teacher marks a word with __كلمة__.
+export const underlineRuns = (text: string) =>
+  text.split(/__(.+?)__/g).map((part, i) => ({text: part, underline: i % 2 === 1}));
 const subjectWords: [SubjectKind, RegExp][] = [
   ['math', /رياضيات|رياضة|الجبر|الهندسة|math/i],
   ['physics', /فيزياء|physics/i],
@@ -156,10 +179,16 @@ const node = {
       style: z.enum(['quran', 'hadith', 'poem', 'box']),
       text: z.string().max(4000),
       source: z.string().max(150),
+      // The number of the first verse quoted (verses 5–8 start at 5).
+      start: z.int().min(1).max(286).default(1),
     })
     .strict()
     .nullable()
     .default(null),
+  // The answer model: kept with the question for the teacher, printed only on the answer copy.
+  solution: z.string().max(3000).default(''),
+  // Start a new page at this question.
+  newPage: z.boolean().default(false),
 };
 const pointSchema = z.object({...node}).strict();
 const branchSchema = z.object({...node, children: z.array(pointSchema).max(20)}).strict();
@@ -232,6 +261,10 @@ export const examHeaderSchema = z
       .max(60000)
       .regex(/^(data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+)?$/),
     logoPosition: z.enum(['right', 'center', 'left']),
+    // «بسم الله الرحمن الرحيم» above the header.
+    basmala: z.boolean().default(false),
+    // «اسم الطالب: …… الشعبة: ……» under the header.
+    studentLine: z.boolean().default(false),
   })
   .strict();
 export type ExamHeader = z.infer<typeof examHeaderSchema>;
@@ -287,6 +320,8 @@ export const emptyNode = (kind: QuestionKind = 'text') => ({
   table: null,
   figure: null,
   quote: null,
+  solution: '',
+  newPage: false,
 });
 export const emptyQuestion = (kind: QuestionKind = 'text'): ExamQuestion => ({...emptyNode(kind), children: []});
 export const emptyBranch = (kind: QuestionKind = 'text'): ExamBranch => ({...emptyNode(kind), children: []});
@@ -331,6 +366,8 @@ export function newExam(info: {school: string; className: string; subject: strin
       teacher: 'مدرس المادة',
       logo: '',
       logoPosition: 'left',
+      basmala: detectSubject(info.subject) === 'islamic',
+      studentLine: false,
     },
     style: defaultExamStyle,
     questions: [emptyQuestion()],

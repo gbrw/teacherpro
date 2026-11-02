@@ -47,6 +47,7 @@ import {
   paperSubject,
   detectSubject,
   subjectFigures,
+  subjectSections,
   subjectKinds,
   subjectNames,
   subjectTools,
@@ -575,6 +576,8 @@ function ExamEditor({
   const subject = paperSubject(doc);
   const warnings = examWarnings(doc);
   const [check, setCheck] = useState<(() => void) | null>(null);
+  // Shows, prints and saves the teacher's copy with the model answers.
+  const [answers, setAnswers] = useState(false);
   // Printing and files first show what would make a wrong or empty paper; the teacher may go on anyway.
   const guard = (action: () => void) => (warnings.length ? setCheck(() => action) : action());
   // Labels and totals use the paper's digit system (its own choice or the platform setting).
@@ -613,6 +616,10 @@ function ExamEditor({
               ? ar.examNotSaved
               : ar.examSaving}
         </span>
+        <label className="flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-600/40 px-2.5 text-xs font-semibold text-emerald-900 dark:text-emerald-100">
+          <input type="checkbox" checked={answers} onChange={e => setAnswers(e.target.checked)} />
+          {ar.examTools.answerCopy}
+        </label>
         <button type="button" className={iconBtn} aria-label={ar.examUndo} disabled={!past.length} onClick={undo}>
           <Undo2 className="size-4" />
         </button>
@@ -724,18 +731,18 @@ function ExamEditor({
           </section>
         </div>
         <div className={`min-w-0 lg:sticky lg:top-24 ${view === 'preview' ? '' : 'hidden lg:block'}`}>
-          <Preview doc={doc} />
+          <Preview doc={doc} answers={answers} />
         </div>
       </div>
       {/* Full-size copy used for PDF and PNG, outside the visible scaled preview. */}
       <div aria-hidden="true" style={{position: 'fixed', left: -10000, top: 0, pointerEvents: 'none'}}>
-        <ExamPaper doc={doc} id="exam-export" digits={platformDigits} />
+        <ExamPaper doc={doc} id="exam-export" digits={platformDigits} answers={answers} />
       </div>
     </div>
   );
 }
 
-function Preview({doc}: {doc: ExamDocument}) {
+function Preview({doc, answers}: {doc: ExamDocument; answers: boolean}) {
   const digits = useDigits();
   const box = useRef<HTMLDivElement>(null);
   const [fit, setFit] = useState(0.5);
@@ -799,7 +806,7 @@ function Preview({doc}: {doc: ExamDocument}) {
             style={{transform: `scale(${scale})`, transformOrigin: 'top left', width: 794}}
             className="shadow-lg"
           >
-            <ExamPaper doc={doc} digits={digits} gap={16} />
+            <ExamPaper doc={doc} digits={digits} gap={16} answers={answers} />
           </div>
         </div>
       </div>
@@ -996,6 +1003,8 @@ function NodeCard({
         label={label}
         update={patch => ops.update(path, patch)}
         onEquation={setEquation}
+        onInsert={text => (insert.current ? insert.current(text) : ops.update(path, {text: node.text + text}))}
+        sections={subjectSections[subject]}
       />
       {equation && (
         <EquationDialog
@@ -1313,6 +1322,44 @@ function HeaderPanel({
           onChange={e => setHeader({closing: e.target.value})}
         />
       </label>
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={h.basmala ?? false} onChange={e => setHeader({basmala: e.target.checked})} />
+          {ar.examTools.basmala}
+        </label>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={h.studentLine ?? false}
+            onChange={e => setHeader({studentLine: e.target.checked})}
+          />
+          {ar.examTools.studentLine}
+        </label>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={ar.examTools.teacherTitle}>
+        <span className="text-xs">{ar.examTools.teacherTitle}</span>
+        {ar.examTools.teacherTitles.map(title => {
+          const [first, ...rest] = h.teacher.split('\n');
+          return (
+            <button
+              key={title}
+              type="button"
+              aria-pressed={first.trim() === title}
+              className={`min-h-8 rounded-full border px-3 text-xs ${first.trim() === title ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-card'}`}
+              // Replaces the first line (the title) and keeps the name under it.
+              onClick={() =>
+                setHeader({
+                  teacher: [title, ...(ar.examTools.teacherTitles.includes(first.trim()) ? rest : [first, ...rest])]
+                    .join('\n')
+                    .slice(0, 200),
+                })
+              }
+            >
+              {title}
+            </button>
+          );
+        })}
+      </div>
       <label className="field">
         <span className="text-xs">{ar.examTools.teacher}</span>
         <textarea

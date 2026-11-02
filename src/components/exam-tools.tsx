@@ -15,7 +15,14 @@ import {
 } from 'lucide-react';
 import {ar} from '@/i18n/ar';
 import {mathHtml} from '@/lib/exam-math';
-import {figureTypes, type ExamNode, type ExamTool, type FigureType, type SubjectKind} from '@/domain/exams';
+import {
+  figureTypes,
+  islamicPhrases,
+  type ExamNode,
+  type ExamTool,
+  type FigureType,
+  type SubjectKind,
+} from '@/domain/exams';
 import {figureDefaults, figureFields, figureNames} from './exam-figures';
 
 const t = ar.examTools;
@@ -242,6 +249,8 @@ export function NodeTools({
   label,
   update,
   onEquation,
+  onInsert,
+  sections = [],
 }: {
   node: ExamNode;
   level: number;
@@ -250,6 +259,10 @@ export function NodeTools({
   label: string;
   update: (patch: Partial<ExamNode>) => void;
   onEquation: (mode: 'math' | 'chem') => void;
+  // Puts text at the cursor in the question text (ﷺ and the like).
+  onInsert?: (text: string) => void;
+  // Ready section headings for the paper's subject.
+  sections?: string[];
 }) {
   const has = (tool: ExamTool) => tools.includes(tool);
   const children = 'children' in node ? (node.children as ExamNode[]) : [];
@@ -310,7 +323,7 @@ export function NodeTools({
                 key={style}
                 type="button"
                 className={btn}
-                onClick={() => update({quote: {style, text: '', source: ''}})}
+                onClick={() => update({quote: {style, text: '', source: '', start: 1}})}
               >
                 <Icon className="size-4" />
                 {t[style]}
@@ -352,6 +365,22 @@ export function NodeTools({
           </label>
         )}
       </div>
+      {has('quran') && onInsert && (
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={`${t.phrases}: ${label}`}>
+          <span className="text-xs text-muted-foreground">{t.phrases}</span>
+          {islamicPhrases.map(p => (
+            <button
+              key={p}
+              type="button"
+              className={`${btn} font-[Amiri,serif]`}
+              aria-label={`${t.insertPhrase} ${p}`}
+              onClick={() => onInsert(p)}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+      )}
       {level === 1 && (
         <label className="flex items-center gap-2 text-xs">
           <span className="shrink-0">{t.section}</span>
@@ -365,6 +394,42 @@ export function NodeTools({
           />
         </label>
       )}
+      {level === 1 && !node.section.trim() && sections.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${t.sectionPicks}: ${label}`}>
+          {sections.map(name => (
+            <button
+              key={name}
+              type="button"
+              className="min-h-8 rounded-full border border-dashed border-primary/40 px-3 text-xs text-primary hover:bg-primary/10"
+              onClick={() => update({section: name})}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+      {level === 1 && (
+        <label className="flex items-center gap-2 text-xs">
+          <input type="checkbox" checked={node.newPage ?? false} onChange={e => update({newPage: e.target.checked})} />
+          {t.newPage}
+        </label>
+      )}
+      <details
+        className="rounded-xl border border-emerald-600/30 bg-emerald-50/60 p-2 dark:bg-emerald-950/30"
+        open={!!node.solution}
+      >
+        <summary className="cursor-pointer text-xs font-semibold text-emerald-900 dark:text-emerald-100">
+          {t.solution}
+        </summary>
+        <textarea
+          className="control mt-1.5 min-h-14 py-2 text-sm"
+          aria-label={`${t.solution}: ${label}`}
+          placeholder={t.solutionHint}
+          maxLength={3000}
+          value={node.solution ?? ''}
+          onChange={e => update({solution: e.target.value})}
+        />
+      </details>
       {node.quote && <QuoteEditor node={node} label={label} update={update} />}
       {node.table && <TableEditor node={node} label={label} update={update} />}
       {node.figure && <FigureEditor node={node} label={label} figures={figures} update={update} />}
@@ -386,9 +451,50 @@ function Panel({title, onRemove, children}: {title: string; onRemove: () => void
 }
 function QuoteEditor({node, label, update}: {node: ExamNode; label: string; update: (p: Partial<ExamNode>) => void}) {
   const q = node.quote!;
+  const area = useRef<HTMLTextAreaElement>(null);
+  // Wraps the selected words in __…__ so the paper underlines them.
+  const underline = () => {
+    const el = area.current;
+    if (!el || el.selectionStart === el.selectionEnd) return;
+    const [a, b] = [el.selectionStart, el.selectionEnd];
+    const picked = q.text.slice(a, b).trim();
+    if (!picked) return;
+    update({quote: {...q, text: `${q.text.slice(0, a)}__${picked}__${q.text.slice(b)}`}});
+  };
   return (
     <Panel title={t[q.style]} onRemove={() => update({quote: null})}>
+      {(q.style === 'quran' || q.style === 'hadith') && (
+        <div className="mb-1.5 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={btn}
+            // Keeps the selection in the text box while the button is pressed.
+            onMouseDown={e => e.preventDefault()}
+            onClick={underline}
+          >
+            <u>{t.underline}</u>
+          </button>
+          {q.style === 'quran' && (
+            <label className="flex items-center gap-1 text-xs">
+              {t.firstVerse}
+              <input
+                type="number"
+                min={1}
+                max={286}
+                className="control !min-h-9 !w-16 !px-2 !py-1 text-xs"
+                aria-label={`${t.firstVerse}: ${label}`}
+                value={q.start ?? 1}
+                onChange={e =>
+                  update({quote: {...q, start: Math.max(1, Math.min(286, Math.trunc(Number(e.target.value) || 1)))}})
+                }
+              />
+            </label>
+          )}
+          <span className="text-xs text-muted-foreground">{t.underlineHint}</span>
+        </div>
+      )}
       <textarea
+        ref={area}
         className="control min-h-20 py-2 leading-8"
         dir="rtl"
         style={q.style === 'quran' ? {fontFamily: "'Amiri Quran', 'Amiri', serif", fontSize: 18} : undefined}

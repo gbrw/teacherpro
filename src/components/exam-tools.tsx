@@ -24,6 +24,8 @@ import {
   type SubjectKind,
 } from '@/domain/exams';
 import {figureDefaults, figureFields, figureNames} from './exam-figures';
+import {QuranPicker} from './quran-picker';
+import {memorizeText, surahSource} from '@/domain/quran';
 
 const t = ar.examTools;
 const btn =
@@ -268,6 +270,7 @@ export function NodeTools({
   const children = 'children' in node ? (node.children as ExamNode[]) : [];
   const quoteStyles = (['quran', 'hadith', 'poem', 'box'] as const).filter(has);
   const answerKinds = (['lines', 'space', 'grid'] as const).filter(k => k === 'lines' || has(k));
+  const [mushaf, setMushaf] = useState(false);
   return (
     <div className="mt-2 space-y-2">
       <div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label={`${t.title}: ${label}`}>
@@ -313,6 +316,12 @@ export function NodeTools({
           >
             <Shapes className="size-4" />
             {t.figure}
+          </button>
+        )}
+        {has('quran') && (
+          <button type="button" className={btn} aria-expanded={mushaf} onClick={() => setMushaf(v => !v)}>
+            <BookOpen className="size-4" />
+            {t.quranPicker.open}
           </button>
         )}
         {!node.quote &&
@@ -365,6 +374,30 @@ export function NodeTools({
           </label>
         )}
       </div>
+      {mushaf && (
+        <QuranPicker
+          label={label}
+          onClose={() => setMushaf(false)}
+          onVerses={(verses, range) =>
+            update({
+              quote: {
+                style: 'quran',
+                text: verses.map(v => v.text).join('\n'),
+                source: surahSource(range),
+                start: range.from,
+              },
+            })
+          }
+          // The question asks for the verses; they become its model answer, with room to write them.
+          onMemorize={(verses, range) =>
+            update({
+              text: memorizeText(verses),
+              solution: `${verses.map(v => `${v.text} (${v.n.toLocaleString('ar-IQ')})`).join(' ')}\n${surahSource(range)}`,
+              lines: Math.max(node.lines, Math.min(30, verses.length * 2)),
+            })
+          }
+        />
+      )}
       {has('quran') && onInsert && (
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={`${t.phrases}: ${label}`}>
           <span className="text-xs text-muted-foreground">{t.phrases}</span>

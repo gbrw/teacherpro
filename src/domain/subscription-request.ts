@@ -1,5 +1,6 @@
 import {periodLabels} from './subscription-policy';
 import {statusNames, type Entitlements} from './billing';
+import {instantText} from '@/lib/digits';
 
 // Subscriptions are requested on WhatsApp and activated manually by the platform owner after payment.
 // 07730694474 in international format, without "+" or the leading zero, as wa.me requires.
@@ -20,7 +21,7 @@ export type SubscriptionRequest = {
 // The message carries no personal details: only a short request code (the start of the school id), which the
 // administrator types into the dashboard search to find the school.
 export const requestCode = (workspaceId: string) => workspaceId.replace(/-/g, '').slice(0, 8).toUpperCase();
-const day = (value: string) => new Date(value).toLocaleDateString('ar-IQ', {timeZone: 'Asia/Baghdad'});
+const day = instantText;
 
 export function subscriptionRequestMessage(r: SubscriptionRequest) {
   return [

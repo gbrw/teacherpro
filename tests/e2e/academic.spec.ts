@@ -43,7 +43,9 @@ test('academic demo creates, edits, archives, restores and protects closed years
   await page.getByRole('dialog').getByLabel('علوم معدلة', {exact: true}).check();
   await page.getByRole('button', {name: 'حفظ', exact: true}).click();
   await expect(cls.getByText('المواد: علوم معدلة', {exact: true})).toBeVisible();
-  await page.getByLabel('السنة الدراسية', {exact: true}).selectOption({label: '2025–2026 · مغلقة'});
+  const years = page.getByLabel('السنة الدراسية', {exact: true});
+  // The page marks the year's dash so it reads in order on a right-to-left page; pick the option by its value.
+  await years.selectOption((await years.locator('option', {hasText: /2025.*مغلقة/}).getAttribute('value'))!);
   await expect(page.getByText('السنة مغلقة: صفوفها وشعبها للقراءة فقط. إعادة الفتح تتطلب سببًا.')).toBeVisible();
   await expect(page.getByRole('button', {name: 'إضافة الصفوف', exact: true})).toBeDisabled();
   await expect(cls).toHaveCount(0);
@@ -51,7 +53,7 @@ test('academic demo creates, edits, archives, restores and protects closed years
     .getByRole('navigation', {name: 'تنظيم أكاديمي'})
     .getByRole('link', {name: 'السنوات الدراسية', exact: true})
     .click();
-  const year = page.locator('article').filter({has: page.getByRole('heading', {name: '2025–2026', exact: true})});
+  const year = page.locator('article').filter({has: page.getByRole('heading', {name: /^2025\u200e?–\u200e?2026$/})});
   await year.getByRole('button', {name: 'إعادة فتح السنة', exact: true}).click();
   await page.getByLabel('سبب العملية').fill('تصحيح إعداد السنة');
   await page.getByRole('button', {name: 'حفظ', exact: true}).click();

@@ -6,7 +6,7 @@ import {subscriptionRequestMessage, whatsappLink} from '@/domain/subscription-re
 import {planCode, sectionLimit, toPricedTiers} from '@/domain/plan-tiers';
 import {PricingTable} from './pricing-table';
 import {useDigits} from './digits-provider';
-import {formatNumber} from '@/lib/digits';
+import {formatNumber, instantText} from '@/lib/digits';
 import {ReferralCard} from './referral-card';
 import type {Referral} from '@/domain/referral';
 export function BillingManager({
@@ -169,7 +169,7 @@ export function BillingManager({
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">
                   نهاية الفترة:{' '}
-                  <time>{new Date(e.endsAt).toLocaleDateString('ar-IQ', {timeZone: 'Asia/Baghdad'})}</time>
+                  <time>{instantText(e.endsAt)}</time>
                 </p>
               </>
             )}

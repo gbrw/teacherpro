@@ -1,4 +1,5 @@
 'use client';
+import {dayText} from '@/lib/digits';
 import {useMemo, useRef, useState} from 'react';
 import {CalendarDays, Loader2, Plus, Printer, Trash2, X} from 'lucide-react';
 import {ar} from '@/i18n/ar';
@@ -14,6 +15,7 @@ import type {AcademicSnapshot} from '@/domain/academic';
 import {defaultSchoolProfile, type SchoolProfile} from '@/domain/school-authority';
 import {OfficialHeader} from './official-header';
 import {printElement} from '@/lib/print';
+import {DateInput} from './date-input';
 
 const t = ar.timetable;
 type Draft = {
@@ -477,9 +479,9 @@ export function TimetableManager({
                 <li key={h.id} className="flex items-center gap-2 rounded-xl bg-muted p-3 text-sm">
                   <span className="min-w-0 flex-1">
                     <b>{h.name}</b>{' '}
-                    <span className="text-muted-foreground" dir="ltr">
-                      {h.startsOn}
-                      {h.endsOn !== h.startsOn ? ` → ${h.endsOn}` : ''}
+                    <span className="text-muted-foreground">
+                      {dayText(h.startsOn)}
+                      {h.endsOn !== h.startsOn ? ` ${ar.until} ${dayText(h.endsOn)}` : ''}
                     </span>
                   </span>
                   <button
@@ -528,18 +530,16 @@ export function TimetableManager({
             </label>
             <label className="field">
               <span>{t.from}</span>
-              <input
+              <DateInput
                 className="control"
-                type="date"
                 value={holiday.startsOn}
                 onChange={e => setHoliday({...holiday, startsOn: e.target.value})}
               />
             </label>
             <label className="field">
               <span>{t.to}</span>
-              <input
+              <DateInput
                 className="control"
-                type="date"
                 value={holiday.endsOn}
                 onChange={e => setHoliday({...holiday, endsOn: e.target.value})}
               />

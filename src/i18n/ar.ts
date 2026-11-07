@@ -710,6 +710,8 @@ export const ar = {
   printDate: 'التاريخ',
   // The field that sets the date written on printed sheets.
   printDateField: 'تاريخ الطباعة',
+  // An empty date field (dd/mm/yy).
+  datePlaceholder: 'يوم/شهر/سنة',
   reportPeriods: {
     quick: 'الفترة:',
     thisWeek: 'هذا الأسبوع',

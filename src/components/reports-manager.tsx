@@ -53,6 +53,7 @@ import {downloadFile} from '@/lib/student-files';
 import {formatPrintDate, pageFooterText, printDateText, usePrintDate} from '@/lib/print-date';
 import {PrintDateField} from './print-date-field';
 import {ar} from '@/i18n/ar';
+import {DateInput} from './date-input';
 
 const field = 'control';
 const demoTemplatesKey = 'masar-report-templates';
@@ -733,6 +734,17 @@ function ReportsWorkspace({
     return scope;
   }
   const inYear = (d: string) => (d < year.startsOn ? year.startsOn : d > year.endsOn ? year.endsOn : d);
+  // On leaving a date typed by hand: it is brought inside the school year, and «from» never comes after «to»
+  // (the other end moves with it), so the report is never refused for its period.
+  const settlePeriod = (key: 'from' | 'to', value: string) => {
+    if (!value) return update({[key]: key === 'from' ? year.startsOn : year.endsOn});
+    const d = inYear(value);
+    update(
+      key === 'from'
+        ? {from: d, to: d > options.to ? d : inYear(options.to)}
+        : {to: d, from: d < options.from ? d : inYear(options.from)}
+    );
+  };
   const monthRange = (m: string) => ({
     from: inYear(`${m}-01`),
     to: inYear(isoDay(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)))),
@@ -1000,24 +1012,24 @@ function ReportsWorkspace({
                 </div>
                 <label className="field">
                   <span>{ar.periodFrom}</span>
-                  <input
-                    type="date"
+                  <DateInput
                     className={field}
                     min={year.startsOn}
                     max={year.endsOn}
                     value={options.from}
                     onChange={e => update({from: e.target.value})}
+                    onBlur={e => settlePeriod('from', e.target.value)}
                   />
                 </label>
                 <label className="field">
                   <span>{ar.periodTo}</span>
-                  <input
-                    type="date"
+                  <DateInput
                     className={field}
                     min={year.startsOn}
                     max={year.endsOn}
                     value={options.to}
                     onChange={e => update({to: e.target.value})}
+                    onBlur={e => settlePeriod('to', e.target.value)}
                   />
                 </label>
               </>

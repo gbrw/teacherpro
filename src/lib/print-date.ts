@@ -1,6 +1,7 @@
 'use client';
 import {useSyncExternalStore} from 'react';
-// The date written on every report and printout (for example 22/4/2026). It is today's date unless the teacher picks
+import {dayText} from './digits';
+// The date written on every report and printout (for example 22/04/26). It is today's date unless the teacher picks
 // another one; a picked date is remembered on this device for the rest of that day, then today's date comes back.
 const key = 'masar-print-date';
 const listeners = new Set<() => void>();
@@ -39,8 +40,5 @@ export const usePrintDate = () => useSyncExternalStore(subscribe, get, () => '')
 export const pageFooterText = () => `منصة مسار · ${window.location.host}`;
 // The date as printed, for files made outside a component (Excel).
 export const printDateText = () => formatPrintDate(get());
-// 2026-04-22 → 22/4/2026
-export const formatPrintDate = (iso: string) => {
-  const [y, m, d] = iso.split('-').map(Number);
-  return y && m && d ? `${d}/${m}/${y}` : '';
-};
+// 2026-04-22 → 22/04/26 (dd/mm/yy, like every date on the platform).
+export const formatPrintDate = dayText;

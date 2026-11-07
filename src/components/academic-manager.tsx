@@ -1,4 +1,5 @@
 'use client';
+import {dayText} from '@/lib/digits';
 import {StageGroups} from './class-options';
 import {groupByStage, suggestedClasses} from '@/domain/school-stages';
 import Link from 'next/link';
@@ -7,6 +8,7 @@ import {useSearchParams} from 'next/navigation';
 import {academicCommandSchema, AcademicError, type AcademicCommand, type AcademicSnapshot} from '@/domain/academic';
 import {ar} from '@/i18n/ar';
 import dynamic from 'next/dynamic';
+import {DateInput} from './date-input';
 // The delete dialog opens from a button.
 const DeleteDialog = dynamic(() => import('./delete-dialog').then(m => m.DeleteDialog));
 type Draft = {
@@ -321,8 +323,8 @@ export function AcademicManager({
                     {ar[y.status]} {y.isCurrent && `· ${ar.current}`}
                   </span>
                 </div>
-                <p className="text-sm text-muted-foreground" dir="ltr">
-                  {y.startsOn} — {y.endsOn}
+                <p className="text-sm text-muted-foreground">
+                  {dayText(y.startsOn)} {ar.until} {dayText(y.endsOn)}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {y.status !== 'archived' && (
@@ -583,8 +585,7 @@ export function AcademicManager({
               <>
                 <label className="block space-y-2 text-sm">
                   {ar.startsOn}
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     className={field}
                     value={draft.startsOn}
@@ -593,8 +594,7 @@ export function AcademicManager({
                 </label>
                 <label className="block space-y-2 text-sm">
                   {ar.endsOn}
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     min={draft.startsOn}
                     className={field}

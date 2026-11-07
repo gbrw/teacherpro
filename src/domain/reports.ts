@@ -13,7 +13,7 @@ import {
 import {attendanceStats, type AttendanceSnapshot} from './attendance';
 import type {DatedScore} from './dated';
 import {ar} from '@/i18n/ar';
-import {formatNumber, type Digits} from '@/lib/digits';
+import {dayText, formatNumber, type Digits} from '@/lib/digits';
 import {authorityBlock, type SchoolProfile} from './school-authority';
 import {applyReportLayout, reportLayoutSchema, type ReportSection} from './report-layout';
 import {classSections, usesSections} from './academic';
@@ -247,7 +247,7 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     ['الصف', cls?.name ?? 'جميع الصفوف'],
     ...(sec ? [['الشعبة', sec.name] as [string, string]] : []),
     ['المادة', book ? subject(book) : 'جميع المواد والحضور العام'],
-    ['الفترة', `${o.from} — ${o.to}`],
+    ['الفترة', `${dayText(o.from)} حتى ${dayText(o.to)}`],
   ];
   if (student && o.kind === 'student') metadata.push(['الطالب', student.name], ['رمز الطالب', student.code]);
   const notes = [
@@ -515,13 +515,8 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     const listed = !sessions.length && !blankWeek
       ? []
       : sortByName(selected.filter(e => roster.includes(e) || records.some(r => r.enrollmentId === e.id)));
-    const dateText = (d: string) =>
-      new Date(`${d}T00:00:00Z`).toLocaleDateString('ar-IQ-u-nu-latn', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
-      });
+    // dd/mm/yy, like every date on the platform.
+    const dateText = dayText;
     const wholeYear = o.from === year.startsOn && o.to === year.endsOn;
     const period =
       o.kind === 'monthly'

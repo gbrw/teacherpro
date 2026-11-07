@@ -58,6 +58,7 @@ import {ar} from '@/i18n/ar';
 import {billingPeriods, periodLabels, trialDaysCompatibility} from '@/domain/subscription-policy';
 import {demoAdminSnapshot, mutateDemoAdmin, type AdminDemoData} from '@/demo/admin-fixtures';
 import dynamic from 'next/dynamic';
+import {instantText} from '@/lib/digits';
 // Each admin area downloads when it is opened.
 const FeedbackAdmin = dynamic(() => import('./feedback-admin').then(m => m.FeedbackAdmin));
 const PlatformAdmin = dynamic(() => import('./platform-admin').then(m => m.PlatformAdmin));
@@ -80,7 +81,7 @@ const statuses: Record<string, string> = {
   verified: a.verified,
   failed: a.failed,
 };
-const date = (value: string) => new Date(value).toLocaleDateString('ar-IQ', {timeZone: 'Asia/Baghdad'});
+const date = instantText;
 const number = (value: number) => value.toLocaleString('ar-IQ');
 function errorMessage(code: string) {
   return ['VERSION_CONFLICT', 'OPERATION_CONFLICT'].includes(code)

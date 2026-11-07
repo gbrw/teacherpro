@@ -149,7 +149,9 @@ test('historical year and historical identity are read-only', async ({page}) => 
   await expect(dialog.getByText(/للطالب سجل في سنة مغلقة/)).toBeVisible();
   await expect(dialog.getByRole('button', {name: 'تعديل الالتحاق', exact: true})).toBeEnabled();
   await dialog.getByRole('button', {name: 'إلغاء'}).click();
-  await page.getByLabel('السنة الدراسية', {exact: true}).selectOption({label: '2025–2026 · مغلقة'});
+  const years = page.getByLabel('السنة الدراسية', {exact: true});
+  // The page marks the year's dash so it reads in order on a right-to-left page; pick the option by its value.
+  await years.selectOption((await years.locator('option', {hasText: /2025.*مغلقة/}).getAttribute('value'))!);
   await expect(page.getByRole('button', {name: 'إضافة طالب', exact: true})).toBeDisabled();
   await expect(page.getByRole('button', {name: 'استيراد الطلاب'})).toBeDisabled();
   await expect(page.locator('article')).toHaveCount(1);

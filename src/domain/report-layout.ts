@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import type {ReportCell, ReportDocument, ReportOptions} from './reports';
 import {ministryBlock} from './school-authority';
+import {instantText} from '@/lib/digits';
 
 // Presentation choices for one report kind. Names refer to what the report builder produces (column headings,
 // metadata labels, metric labels, table titles), so a template keeps working when data changes.
@@ -193,7 +194,7 @@ export function fillPlaceholders(text: string, doc: ReportDocument) {
     المادة: meta['المادة'] ?? '',
     المعلم: doc.teacher,
     الموقّع: doc.signature,
-    التاريخ: new Date(doc.generatedAt).toLocaleDateString('ar-IQ', {timeZone: 'Asia/Baghdad'}),
+    التاريخ: instantText(doc.generatedAt),
   };
   // Templates saved with the grade-register title keep their layout, but other reports show their own title.
   if (!/كشف/.test(doc.title)) text = text.replaceAll('سجل درجات المدرسين', doc.title);

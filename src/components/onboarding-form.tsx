@@ -4,7 +4,9 @@ import {useRouter} from 'next/navigation';
 import {useForm} from 'react-hook-form';
 import {ArrowLeft, ArrowRight, Check, Loader2, Plus, School, CalendarDays, ClipboardCheck, X} from 'lucide-react';
 import {Button} from './ui/button';
-import {Input} from './ui/input';
+import {Input, inputClass} from './ui/input';
+import {DateInput} from './date-input';
+import {dayText} from '@/lib/digits';
 import {onboardingSchema} from '@/domain/validation';
 import {
   academicErrors,
@@ -359,18 +361,30 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
     return (
       <label className="field">
         <span>{label}</span>
-        <Input
-          type={type}
-          dir={type === 'date' || type === 'number' ? 'ltr' : 'auto'}
-          min={type === 'number' ? 0 : undefined}
-          max={type === 'number' ? 100 : undefined}
-          aria-invalid={!!fieldErrors[key]}
-          value={year[key]}
-          onChange={e => {
-            setYear(y => ({...y, [key]: e.target.value}));
-            setFieldErrors(f => ({...f, [key]: undefined}));
-          }}
-        />
+        {type === 'date' ? (
+          <DateInput
+            className={inputClass}
+            aria-invalid={!!fieldErrors[key]}
+            value={String(year[key])}
+            onChange={e => {
+              setYear(y => ({...y, [key]: e.target.value}));
+              setFieldErrors(f => ({...f, [key]: undefined}));
+            }}
+          />
+        ) : (
+          <Input
+            type={type}
+            dir={type === 'number' ? 'ltr' : 'auto'}
+            min={type === 'number' ? 0 : undefined}
+            max={type === 'number' ? 100 : undefined}
+            aria-invalid={!!fieldErrors[key]}
+            value={year[key]}
+            onChange={e => {
+              setYear(y => ({...y, [key]: e.target.value}));
+              setFieldErrors(f => ({...f, [key]: undefined}));
+            }}
+          />
+        )}
         {fieldErrors[key] && <small className="text-danger">{fieldErrors[key]}</small>}
       </label>
     );
@@ -615,7 +629,7 @@ export function OnboardingForm({demo = false}: {demo?: boolean}) {
                 [ar.fullName, values.fullName],
                 [ar.school, values.schoolName],
                 // Left-to-right isolates keep "2026–2027" and the dates from being reordered in right-to-left text.
-                [ar.year, `⁦${year.yearName}⁩ (⁦${year.startsOn} — ${year.endsOn}⁩)`],
+                [ar.year, `${year.yearName} (${dayText(year.startsOn)} ${ar.until} ${dayText(year.endsOn)})`],
                 [ar.passingScore, year.passingScore],
                 [ar.schoolType, schoolType ? schoolTypeNames[schoolType] : '—'],
                 [ar.subjects, subjects.join('، ')],

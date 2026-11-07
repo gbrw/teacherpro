@@ -11,6 +11,7 @@ import {
   rolloverStudents,
   type RolloverResult,
 } from '@/domain/rollover';
+import {DateInput} from './date-input';
 
 const t = ar.rollover;
 function errorText(code: string) {
@@ -147,11 +148,11 @@ export function YearRollover({initial, demo = false}: {initial: GradeSnapshot; d
           </label>
           <label className="field">
             <span>{t.startsOn}</span>
-            <input className="control" type="date" value={startsOn} onChange={e => setStartsOn(e.target.value)} />
+            <DateInput className="control" value={startsOn} onChange={e => setStartsOn(e.target.value)} />
           </label>
           <label className="field">
             <span>{t.endsOn}</span>
-            <input className="control" type="date" value={endsOn} onChange={e => setEndsOn(e.target.value)} />
+            <DateInput className="control" value={endsOn} onChange={e => setEndsOn(e.target.value)} />
           </label>
         </div>
       </section>

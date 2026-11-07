@@ -19,6 +19,7 @@ import {
 import {ar} from '@/i18n/ar';
 import {FilePreview} from './file-preview';
 import {fileTypes, maxFileSize, type AiKind, type FileMime, type TeacherFile} from '@/domain/files';
+import {instantText} from '@/lib/digits';
 
 const t = ar.filesPage;
 // aiAllowed: the plan includes AI (PRO, or a trial from before the 2026-11 plans); missing means allowed (demo).
@@ -269,7 +270,7 @@ export function FilesManager({
                       {f.name}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {fileTypes[f.mime]} · {size(f.size)} · {new Date(f.createdAt).toLocaleDateString('ar-IQ')}
+                      {fileTypes[f.mime]} · {size(f.size)} · {instantText(f.createdAt)}
                     </p>
                   </div>
                 </div>

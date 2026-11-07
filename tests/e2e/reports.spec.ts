@@ -351,3 +351,20 @@ test('on iPhone every page has one «طباعة / PDF» button (the share sheet 
     await expect(page.getByRole('button', {name: iphone ? 'طباعة / PDF' : 'طباعة', exact: true})).toBeVisible();
   }
 });
+test('report dates read dd/mm/yy, and a typed period stays inside the year with «from» before «to»', async ({page}) => {
+  await kind(page, 'تقرير الحضور');
+  const from = page.getByLabel('من تاريخ', {exact: true}),
+    to = page.getByLabel('إلى تاريخ', {exact: true});
+  const drawn = (field: typeof from) => field.evaluate(i => (i.nextElementSibling as HTMLElement).dataset.text);
+  await from.fill('2026-11-07');
+  await from.blur();
+  await expect.poll(() => drawn(from)).toMatch(/^(07\/11\/26|٠٧\/١١\/٢٦)$/);
+  // «to» before «from»: «from» moves back with it.
+  await to.fill('2026-10-01');
+  await to.blur();
+  await expect(from).toHaveValue('2026-10-01');
+  // Outside the year: brought back to its last day.
+  await to.fill('2030-01-01');
+  await to.blur();
+  await expect(to).toHaveValue('2027-06-30');
+});

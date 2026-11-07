@@ -41,7 +41,8 @@ export async function datedSuite(db) {
     schoolName: 'School',
     workspaceName: 'School',
     yearName: '2026–2027',
-    startsOn: '2026-09-01',
+    // Starts mid-month: the first month's monthly grade (kept on the 1st) still belongs to the year.
+    startsOn: '2026-09-15',
     endsOn: '2027-06-30',
     passingScore: 50,
     subjects: ['Math'],
@@ -110,6 +111,11 @@ export async function datedSuite(db) {
     pass(
       'holidays, days outside the year, mid-month monthly days, high scores, term columns and other schools are refused'
     );
+    await save([{enrollmentId: eid, columnId: monthly, day: '2026-09-01', score: 6}]);
+    await rejects([{enrollmentId: eid, columnId: homework, day: '2026-09-01', score: 5}], /DATE_OUTSIDE_YEAR/);
+    await rejects([{enrollmentId: eid, columnId: monthly, day: '2026-08-01', score: 5}], /DATE_OUTSIDE_YEAR/);
+    await save([{enrollmentId: eid, columnId: monthly, day: '2026-09-01', score: null}]);
+    pass('a year starting mid-month keeps its first monthly grade, not a daily grade before it');
     await save([{enrollmentId: eid, columnId: homework, day: '2026-10-04', score: null}]);
     assert.equal(
       (await db.query('SELECT count(*)::int n FROM dated_scores WHERE workspace_id=$1', [wid])).rows[0].n,

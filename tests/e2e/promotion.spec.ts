@@ -21,7 +21,7 @@ test('one button starts the new year: students move on, failing ones stay, the o
     view = page.viewportSize()!;
   expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(4);
   await dialog.getByRole('button', {name: 'نعم، ابدأ السنة الجديدة'}).click();
-  await expect(page.getByRole('heading', {name: 'بدأت سنة 2027–2028'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: /بدأت سنة 2027\u200e?–\u200e?2028/})).toBeVisible();
   await expect(page.getByText('رُحّلوا')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(
     true

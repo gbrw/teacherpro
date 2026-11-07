@@ -1,6 +1,6 @@
 'use client';
 import {createContext, useContext, useEffect, type ReactNode} from 'react';
-import type {Digits} from '@/lib/digits';
+import {keepDateOrder, type Digits} from '@/lib/digits';
 const DigitsContext = createContext<Digits>('arab');
 const latin = '0123456789',
   hindi = '٠١٢٣٤٥٦٧٨٩';
@@ -27,7 +27,7 @@ function normalize(root: Node, to: Digits) {
   const fix = (n: Node) => {
     const v = n.nodeValue;
     if (!v || !/[0-9٠-٩]/.test(v) || untouched(n, v)) return;
-    const next = convertDigits(v, to);
+    const next = keepDateOrder(convertDigits(v, to));
     if (next !== v) n.nodeValue = next;
   };
   if (root.nodeType === Node.TEXT_NODE) return fix(root);

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import {AlertTriangle, CalendarCheck, CalendarX, ChevronLeft, FilePen, PenLine, ShieldCheck, Users} from 'lucide-react';
 import {ar} from '@/i18n/ar';
-import {numberLocale} from '@/lib/digits';
+import {numberLocale, instantText} from '@/lib/digits';
 import {getDigits} from '@/server/digits';
 import {adminAr} from '@/i18n/admin-ar';
 import {weekdayNames} from '@/domain/calendar';
@@ -62,7 +62,6 @@ export async function DashboardView({
   const num = new Intl.NumberFormat(numberLocale(await getDigits()));
   // Digit by digit, so 08:00 keeps its zeros.
   const digits = (s: string) => s.replace(/\d/g, d => num.format(Number(d)));
-  const date = new Intl.DateTimeFormat('ar-IQ', {dateStyle: 'medium', timeZone: 'Asia/Baghdad'});
   const today = new Intl.DateTimeFormat('ar-IQ', {weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Baghdad'});
   const daysLeft = Math.ceil((Date.parse(data.periodEnd) - now) / 86400000);
   const expired = !['trialing', 'active'].includes(data.status) || daysLeft <= 0;
@@ -433,7 +432,7 @@ export async function DashboardView({
       </section>
       {!expired && !endingSoon && (
         <p className="text-center text-xs text-muted-foreground">
-          {ar.subscription}: {ar[data.status]} · {ar.until} {date.format(new Date(data.periodEnd))}
+          {ar.subscription}: {ar[data.status]} · {ar.until} {instantText(data.periodEnd)}
         </p>
       )}
     </div>

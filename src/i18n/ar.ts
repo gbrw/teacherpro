@@ -101,6 +101,8 @@ export const ar = {
   success: 'تم حفظ الإعدادات.',
   retry: 'إعادة المحاولة',
   errorTitle: 'تعذّر تحميل الصفحة',
+  // The short code shown on the error page, to quote when reporting it.
+  errorCode: 'رمز الخطأ',
   errorDescription: 'حاول مجددًا. إذا استمر الخطأ، راجع اتصال الخدمة وإعداد المنصة.',
   notFound: 'هذه الصفحة غير موجودة',
   soon: 'في مرحلة لاحقة',

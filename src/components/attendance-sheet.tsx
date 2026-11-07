@@ -14,6 +14,7 @@ import {
   type AttendanceStatus,
 } from '@/domain/attendance';
 import {defaultWeekdays, holidayOn, type Holiday} from '@/domain/calendar';
+import {todayBaghdad} from '@/lib/digits';
 
 const t = ar.attendanceSheet;
 // One tap moves a cell to the next mark; the common pair (present, absent) comes first:
@@ -85,7 +86,7 @@ export function AttendanceSheet({
     (opened && sections.some(x => x.id === opened.id) ? opened.id : null) ?? sections[0]?.id ?? ''
   );
   const months = year ? monthsBetween(year.startsOn, year.endsOn) : [];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayBaghdad();
   const [month, setMonth] = useState(months.includes(today.slice(0, 7)) ? today.slice(0, 7) : (months[0] ?? ''));
   const weeks = useMemo(() => (month ? monthWeeks(month, weekdays) : []), [month, weekdays]);
   const [week, setWeek] = useState(() =>

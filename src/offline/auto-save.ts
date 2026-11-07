@@ -62,11 +62,21 @@ export async function backgroundOfflineSave(mode: 'live' | 'demo') {
   try {
     const last = Number(localStorage.getItem(lastRunKey) ?? 0);
     if (!outdated && Date.now() - last < 20 * 60 * 1000) return;
-    localStorage.setItem(lastRunKey, String(Date.now()));
   } catch {
     /* Without storage access the throttle is skipped. */
   }
   if ('serviceWorker' in navigator)
     await navigator.serviceWorker.register('/sw.js', {updateViaCache: 'none'}).catch(() => {});
-  await refreshOfflineCopies(mode).catch(() => {});
+  // The throttle starts only once a copy was saved, so a failed attempt (offline, busy server) is tried again on the
+  // next page instead of waiting twenty minutes.
+  const done = await refreshOfflineCopies(mode).then(
+    () => true,
+    () => false
+  );
+  if (done)
+    try {
+      localStorage.setItem(lastRunKey, String(Date.now()));
+    } catch {
+      /* Without storage access the throttle is skipped. */
+    }
 }

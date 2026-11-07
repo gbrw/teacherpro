@@ -14,7 +14,8 @@ async function context(create: boolean) {
   const id = parsed.success ? parsed.data : crypto.randomUUID();
   if (!sessions.has(id)) {
     if (!create) throw new Error('DEMO_SESSION_EXPIRED');
-    if (sessions.size >= 100) throw new Error('DEMO_LIMIT');
+    // The oldest session makes room (a Map keeps insertion order): a busy demo never refuses a new visitor.
+    if (sessions.size >= 100) sessions.delete(sessions.keys().next().value!);
     sessions.set(id, {state: createDemoReports(), receipts: new Map()});
     jar.set('teacherpro-demo-session', id, {httpOnly: true, sameSite: 'lax', secure: false, path: '/', maxAge: 86400});
   }

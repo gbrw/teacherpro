@@ -29,3 +29,7 @@ export const dayText = (iso: string) => {
 // A moment (a timestamp or Date) as its Baghdad day, dd/mm/yy.
 export const instantText = (value: string | number | Date) =>
   dayText(new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Baghdad'}).format(new Date(value)));
+// Today in Baghdad (YYYY-MM-DD), the same on the server and in the browser whatever their own time zone, so a sheet
+// opened at 1 a.m. still opens on today.
+export const todayBaghdad = (now: number | Date = Date.now()) =>
+  new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Baghdad'}).format(now);

@@ -4,6 +4,7 @@ import {NextResponse} from 'next/server';
 import {config} from './config';
 import {database, assertRuntime} from './db';
 import {recordApiError} from './monitoring';
+import {clientAddress} from '@/lib/client-address';
 export function apiError(code: string, status: number) {
   const requestId = crypto.randomUUID();
   recordApiError(status, requestId);
@@ -13,8 +14,7 @@ export function sameOrigin(request: Request) {
   return request.headers.get('origin') === new URL(config().APP_URL).origin;
 }
 export async function rateLimit(request: Request, action: string, grading = false) {
-  // Vercel overwrites x-vercel-forwarded-for. Other hosts share a conservative bucket.
-  const ip = process.env.VERCEL ? (request.headers.get('x-vercel-forwarded-for') ?? 'unknown') : 'local';
+  const ip = clientAddress(request);
   const key = createHmac('sha256', config().RATE_LIMIT_SECRET).update(`${action}:${ip}`).digest('hex');
   const client = await database().connect();
   try {

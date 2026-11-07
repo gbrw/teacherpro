@@ -54,6 +54,7 @@ import {formatPrintDate, pageFooterText, printDateText, usePrintDate} from '@/li
 import {PrintDateField} from './print-date-field';
 import {ar} from '@/i18n/ar';
 import {DateInput} from './date-input';
+import {todayBaghdad} from '@/lib/digits';
 
 const field = 'control';
 const demoTemplatesKey = 'masar-report-templates';
@@ -721,7 +722,7 @@ function ReportsWorkspace({
       studentId: k === 'student' ? null : options.studentId,
     };
     if (k === 'monthly') {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayBaghdad();
       const day = today < year.startsOn ? year.startsOn : today > year.endsOn ? year.endsOn : today;
       const first = `${day.slice(0, 7)}-01`;
       const last = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 0)).toISOString().slice(0, 10);
@@ -762,12 +763,11 @@ function ReportsWorkspace({
     );
   // Sunday to Saturday; 0 = this week, 1 = last week.
   const weekRange = (back: number) => {
-    const now = new Date();
-    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const today = Date.parse(`${todayBaghdad()}T00:00:00Z`);
     const sunday = today - (new Date(today).getUTCDay() + 7 * back) * 86400000;
     return {from: inYear(isoDay(new Date(sunday))), to: inYear(isoDay(new Date(sunday + 6 * 86400000)))};
   };
-  const thisMonth = inYear(isoDay(new Date())).slice(0, 7);
+  const thisMonth = inYear(todayBaghdad()).slice(0, 7);
   const quickPeriods = [
     {label: ar.reportPeriods.thisWeek, range: weekRange(0)},
     {label: ar.reportPeriods.lastWeek, range: weekRange(1)},

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {dayText, instantText, keepDateOrder} from '@/lib/digits';
+import {dayText, instantText, keepDateOrder, todayBaghdad} from '@/lib/digits';
 
 const L = '\u200e';
 describe('keepDateOrder', () => {
@@ -31,5 +31,12 @@ describe('dayText', () => {
   it('gives a moment its Baghdad day', () => {
     // 22:00 UTC on 6 November is already 7 November in Baghdad.
     expect(instantText('2026-11-06T22:00:00Z')).toBe('07/11/26');
+  });
+});
+
+describe('todayBaghdad', () => {
+  it('is already the next day in Baghdad after 21:00 UTC', () => {
+    expect(todayBaghdad(Date.parse('2026-11-07T21:30:00Z'))).toBe('2026-11-08');
+    expect(todayBaghdad(Date.parse('2026-11-07T20:30:00Z'))).toBe('2026-11-07');
   });
 });

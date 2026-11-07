@@ -16,6 +16,7 @@ import {
 import {monthWeeks} from './attendance-sheet';
 import {ReportExport} from './report-export';
 import type {ReportDocument} from '@/domain/reports';
+import {todayBaghdad} from '@/lib/digits';
 
 const t = ar.gradeSheet;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -138,7 +139,7 @@ export function DatedSheet({
   }
   const type = types.find(c => c.id === typeId) ?? types[0];
   const months = useMemo(() => monthsOf(year), [year]);
-  const today = iso(new Date());
+  const today = todayBaghdad();
   const [month, setMonth] = useState(() => months.find(m => today.startsWith(m)) ?? months[0] ?? '');
   const weeks = useMemo(() => (month ? monthWeeks(month) : []), [month]);
   const [week, setWeek] = useState(() =>

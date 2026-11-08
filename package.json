@@ -35,10 +35,10 @@
     "dexie": "4.4.6",
     "exceljs": "4.4.0",
     "html-to-image": "1.11.11",
-    "katex": "0.16.47",
+    "katex": "0.18.2",
     "lucide-react": "1.52.0",
     "mammoth": "1.12.3",
-    "next": "16.4.0",
+    "next": "16.4.3",
     "pdfjs-dist": "6.3.289",
     "pg": "8.23.1",
     "qrcode": "1.5.4",
@@ -47,7 +47,7 @@
     "react-hook-form": "7.89.0",
     "server-only": "0.0.1",
     "tailwind-merge": "3.7.0",
-    "zod": "4.6.5"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
@@ -61,7 +61,7 @@
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.4.0",
+    "eslint-config-next": "16.4.3",
     "fake-indexeddb": "6.2.5",
     "prettier": "3.6.2",
     "tailwindcss": "4.3.3",

@@ -2,6 +2,7 @@ import {NextResponse} from 'next/server';
 import {localDemoEnabled} from '@/server/demo';
 import {apiError} from '@/server/http';
 import {createDemoReports} from '@/demo/report-fixtures';
+import {createDemoCalendar} from '@/demo/calendar-fixtures';
 import {project, parseOfflineCommand} from '@/offline/store';
 import {readJson} from '@/lib/http-body';
 import {cookies} from 'next/headers';
@@ -16,7 +17,9 @@ async function context(create: boolean) {
     if (!create) throw new Error('DEMO_SESSION_EXPIRED');
     // The oldest session makes room (a Map keeps insertion order): a busy demo never refuses a new visitor.
     if (sessions.size >= 100) sessions.delete(sessions.keys().next().value!);
-    sessions.set(id, {state: createDemoReports(), receipts: new Map()});
+    const state = createDemoReports();
+    state.calendar = createDemoCalendar(state.grades.roster.academic);
+    sessions.set(id, {state, receipts: new Map()});
     jar.set('teacherpro-demo-session', id, {httpOnly: true, sameSite: 'lax', secure: false, path: '/', maxAge: 86400});
   }
   return {id, session: sessions.get(id)!};

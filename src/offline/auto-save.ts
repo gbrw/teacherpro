@@ -57,7 +57,7 @@ export async function backgroundOfflineSave(mode: 'live' | 'demo') {
   if (!navigator.onLine || typeof indexedDB === 'undefined') return;
   const outdated = await localStore.snapshots
     .toArray()
-    .then(list => list.some(c => c.mode === 'live' && !c.state.dated))
+    .then(list => list.some(c => c.mode === 'live' && (!c.state.dated || !c.state.calendar)))
     .catch(() => false);
   try {
     const last = Number(localStorage.getItem(lastRunKey) ?? 0);

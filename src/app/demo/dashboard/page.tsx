@@ -4,7 +4,7 @@ import {WorkspaceShell} from '@/components/workspace-shell';
 import {DashboardView} from '@/components/dashboard-view';
 import {createDemoStudents} from '@/demo/student-fixtures';
 import {ar} from '@/i18n/ar';
-import {emptyCalendar} from '@/domain/calendar';
+import {createDemoCalendar} from '@/demo/calendar-fixtures';
 import {dayPlan} from '@/domain/day-plan';
 export const dynamic = 'force-dynamic';
 export default async function DemoDashboard() {
@@ -13,27 +13,8 @@ export default async function DemoDashboard() {
   const a = s.academic;
   const year = a.years.find(y => y.isCurrent) ?? a.years[0];
   const classes = a.classes.filter(c => c.yearId === year.id && !c.archived);
-  // A demo week: the first sections in turn, four lessons every working day.
   const sections = a.sections.filter(x => x.yearId === year.id && !x.archived);
-  const times = [['08:00', '08:45'], ['08:50', '09:35'], ['09:50', '10:35'], ['10:40', '11:25']];
-  const calendar = {
-    ...emptyCalendar,
-    slots: sections.length
-      ? emptyCalendar.weekdays.flatMap(weekday =>
-          times.map(([startsAt, endsAt], i) => ({
-            id: `00000000-0000-4000-8000-0000000009${weekday}${i}`,
-            weekday,
-            period: i + 1,
-            sectionId: sections[(weekday + i) % sections.length].id,
-            subjectId: a.subjects[i % Math.max(a.subjects.length, 1)]?.id ?? null,
-            startsAt,
-            endsAt,
-            note: '',
-            version: 1,
-          }))
-        )
-      : [],
-  };
+  const calendar = createDemoCalendar(a);
   return (
     <WorkspaceShell demo name={a.workspace.name} school={a.workspace.schoolName}>
       <p className="demo-banner mb-5">{ar.demoNotice}</p>

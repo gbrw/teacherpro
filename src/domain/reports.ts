@@ -12,6 +12,7 @@ import {
 } from './grades';
 import {attendanceStats, type AttendanceSnapshot} from './attendance';
 import type {DatedScore} from './dated';
+import type {CalendarSnapshot} from './calendar';
 import {ar} from '@/i18n/ar';
 import {dayText, formatNumber, type Digits} from '@/lib/digits';
 import {authorityBlock, type SchoolProfile} from './school-authority';
@@ -67,6 +68,8 @@ export type ReportSnapshot = {
   grades: GradeSnapshot;
   attendance: AttendanceSnapshot;
   dated?: DatedScore[];
+  // The school calendar and weekly timetable, for the offline page (read only there).
+  calendar?: CalendarSnapshot;
   // The school's authority (migration 0053); absent means a Ministry school.
   school?: Pick<SchoolProfile, 'authority' | 'directorate'>;
 };

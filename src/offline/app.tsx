@@ -1,6 +1,6 @@
 import {useEffect, useState, useRef} from 'react';
 import {createRoot} from 'react-dom/client';
-import {BarChart3, CalendarCheck, ClipboardList, FilePenLine, TriangleAlert, Users, Wifi, WifiOff} from 'lucide-react';
+import {BarChart3, CalendarCheck, CalendarDays, ClipboardList, FilePenLine, TriangleAlert, Users, Wifi, WifiOff} from 'lucide-react';
 import {
   localStore,
   bindActor,
@@ -26,6 +26,7 @@ import type {Digits} from '@/lib/digits';
 import {applyAppearance} from '@/lib/palette';
 import {refreshOfflineCopies, OfflineAccessError} from './auto-save';
 import {OfflineStudents} from './students';
+import {OfflineTimetable} from './timetable';
 import {StatsView} from '@/components/stats-view';
 import {ExamDesigner} from '@/components/exam-designer';
 import {examDefaults} from '@/domain/exam-defaults';
@@ -36,10 +37,11 @@ import {startPwa} from '@/lib/pwa';
 // from the copy saved on this device; every change is kept on the device first and sent, in order, when the
 // connection returns.
 type Info = {actor: string; spaces: {id: string; name: string}[]; state?: ReportSnapshot};
-type Tab = 'grades' | 'attendance' | 'students' | 'stats' | 'exams';
+type Tab = 'grades' | 'attendance' | 'timetable' | 'students' | 'stats' | 'exams';
 const tabs: [Tab, typeof Users][] = [
   ['grades', ClipboardList],
   ['attendance', CalendarCheck],
+  ['timetable', CalendarDays],
   ['students', Users],
   ['stats', BarChart3],
   ['exams', FilePenLine],
@@ -441,6 +443,13 @@ function App() {
                     initial={current.state.attendance}
                     demo={current.mode === 'demo'}
                     saveLocal={keep}
+                  />
+                )}
+                {tab === 'timetable' && (
+                  <OfflineTimetable
+                    calendar={current.state.calendar}
+                    academic={current.state.grades.roster.academic}
+                    now={now}
                   />
                 )}
                 {tab === 'students' && (

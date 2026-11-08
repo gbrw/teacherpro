@@ -22,6 +22,7 @@ vi.mock('@/server/workspaces', () => ({listWorkspaceRefs: m.spaces}));
 vi.mock('@/server/account', () => ({deleteAccount: vi.fn()}));
 vi.mock('@/server/reports', () => ({getReports: m.snapshot}));
 vi.mock('@/server/grades', () => ({getGrades: vi.fn(), mutateGrades: m.grade, listWorkspaceDated: async () => []}));
+vi.mock('@/server/calendar', () => ({calendarOrDefault: async () => undefined}));
 vi.mock('@/server/attendance', () => ({getAttendance: vi.fn(), mutateAttendance: m.attendance}));
 vi.mock('@/server/http', () => ({
   apiError: (code: string, status: number) =>

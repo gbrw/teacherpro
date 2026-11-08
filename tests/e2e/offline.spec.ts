@@ -193,3 +193,13 @@ test('without internet: the student list prints, statistics show, exams open, an
   await page.reload();
   await expect(page.getByText(/آخر حفظ على جهازك قبل 5 أيام/)).toBeVisible();
 });
+test('the offline page shows the timetable from the device copy: the day and the week, read only', async ({page}) => {
+  await page.getByRole('button', {name: 'الجدول', exact: true}).click();
+  await expect(page.getByText('تعديل الجدول يحتاج الإنترنت')).toBeVisible();
+  await expect(page.getByRole('heading', {name: /^(حصصك اليوم|حصص الغد|حصص يوم)/})).toBeVisible();
+  const week = page.getByRole('table');
+  await expect(week.getByRole('row')).toHaveCount(6);
+  await expect(week.getByRole('rowheader', {name: 'الأحد'})).toBeVisible();
+  // Nothing on this tab changes data.
+  await expect(page.getByRole('button', {name: /سجّل الحضور|حفظ|إضافة/})).toHaveCount(0);
+});

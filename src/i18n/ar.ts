@@ -231,6 +231,8 @@ export const ar = {
   withdrawn: 'منسحب',
   unassigned: 'غير ملتحق بالسنة',
   studentProfile: 'ملف الطالب',
+  // From the student's file: the student's attendance and grades for the year, in one printable report.
+  studentReport: 'تقرير الطالب',
   history: 'التاريخ الأكاديمي',
   editEnrollment: 'تعديل الالتحاق',
   enrollStudent: 'إلحاق بالسنة المختارة',

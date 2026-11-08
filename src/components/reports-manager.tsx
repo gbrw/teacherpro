@@ -393,7 +393,10 @@ function ReportsWorkspace({
   generatedAt,
   initialEntitlements,
   initialTemplates,
+  openStudent,
 }: {
+  // A student whose own report opens first (from the student's file).
+  openStudent?: string;
   initial: ReportSnapshot;
   demo?: boolean;
   teacher?: string;
@@ -435,14 +438,19 @@ function ReportsWorkspace({
   const [templates, setTemplates] = useState<ReportTemplates>(initialTemplates ?? {});
   const [layout, setLayout] = useState<ReportLayout>(initialTemplates?.grades?.layout ?? officialLayoutFor('grades'));
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'error'>('idle');
+  const opened = openStudent
+    ? state.grades.roster.enrollments.find(e => e.studentId === openStudent && e.yearId === start.id)
+    : undefined;
   const [options, setOptions] = useState<ReportOptions>({
     ...templateOptions(initialTemplates?.grades),
-    kind: 'grades',
+    kind: opened ? 'student' : 'grades',
     yearId: start.id,
-    classId: firstClass?.id ?? null,
-    sectionId: null,
-    bookId: state.grades.books.find(b => b.yearId === start.id && b.classId === firstClass?.id)?.id ?? null,
-    studentId: null,
+    classId: opened ? opened.classId : (firstClass?.id ?? null),
+    sectionId: opened ? opened.sectionId : null,
+    bookId: opened
+      ? null
+      : (state.grades.books.find(b => b.yearId === start.id && b.classId === firstClass?.id)?.id ?? null),
+    studentId: opened ? openStudent! : null,
     from: start.startsOn,
     to: start.endsOn,
   });

@@ -704,6 +704,14 @@ export function StudentManager({
                 {enrollment && (
                   <Link
                     className={`${button} inline-flex items-center`}
+                    href={`${demo ? '/demo/reports' : '/reports'}?workspace=${s.academic.workspace.id}&student=${selected.id}`}
+                  >
+                    {ar.studentReport}
+                  </Link>
+                )}
+                {enrollment && (
+                  <Link
+                    className={`${button} inline-flex items-center`}
                     href={`${demo ? '/demo/attendance' : '/attendance'}?workspace=${s.academic.workspace.id}&year=${yearId}&class=${enrollment.classId}&section=${enrollment.sectionId}&student=${selected.id}`}
                   >
                     {ar.attendance}

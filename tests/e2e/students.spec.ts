@@ -226,3 +226,13 @@ test('students are a numbered list, and the names can be printed', async ({page}
     await expect(page.locator('body')).toHaveAttribute('data-printed', /قائمة أسماء الطلاب/);
   }
 });
+test("the student's file opens that student's own report, with attendance and grades together", async ({page}) => {
+  const card = page.locator('article').first();
+  const name = (await card.getByRole('heading').first().textContent())!.trim();
+  await card.getByRole('button', {name: 'عرض الملف'}).click();
+  await page.getByRole('dialog').getByRole('link', {name: 'تقرير الطالب'}).click();
+  await expect(page).toHaveURL(/\/demo\/reports\?.*student=/);
+  await expect(page.getByRole('radio', {name: /^تقرير الطالب/})).toBeChecked();
+  await expect(page.locator('.report-paper')).toContainText(name);
+  await expect(page.locator('.report-paper')).toContainText('الحضور');
+});

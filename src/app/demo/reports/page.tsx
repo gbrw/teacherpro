@@ -3,7 +3,7 @@ import {localDemoEnabled} from '@/server/demo';
 import {WorkspaceShell} from '@/components/workspace-shell';
 import {ReportsManager} from '@/components/reports-manager';
 export const dynamic = 'force-dynamic';
-export default async function DemoReports() {
+export default async function DemoReports({searchParams}: {searchParams: Promise<{student?: string}>}) {
   if (!(await localDemoEnabled())) notFound();
   const {createDemoReports} = await import('@/demo/report-fixtures');
   const state = createDemoReports();
@@ -13,7 +13,7 @@ export default async function DemoReports() {
       name={state.grades.roster.academic.workspace.name}
       school={state.grades.roster.academic.workspace.schoolName}
     >
-      <ReportsManager demo initial={state} generatedAt={new Date().toISOString()} />
+      <ReportsManager demo initial={state} generatedAt={new Date().toISOString()} openStudent={(await searchParams).student} />
     </WorkspaceShell>
   );
 }

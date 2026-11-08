@@ -6,15 +6,17 @@ import {listWorkspaceRefs} from '@/server/workspaces';
 import {getReports} from '@/server/reports';
 import {getReportTemplates} from '@/server/report-templates';
 import {getSettings} from '@/server/settings';
+import {z} from 'zod';
 import {WorkspaceShell} from '@/components/workspace-shell';
 import {ReportsManager} from '@/components/reports-manager';
 export const dynamic = 'force-dynamic';
-export default async function ReportsPage({searchParams}: {searchParams: Promise<{workspace?: string}>}) {
+export default async function ReportsPage({searchParams}: {searchParams: Promise<{workspace?: string; student?: string}>}) {
   if (!readiness()) redirect('/setup');
   const u = await requireActor(),
     spaces = await listWorkspaceRefs(u.id);
   if (!spaces.length) redirect('/onboarding');
-  const requested = (await searchParams).workspace,
+  const query = await searchParams,
+    requested = query.workspace,
     ws = requested ? spaces.find(w => w.id === requested) : spaces[0];
   if (!ws) notFound();
   // Independent reads run together instead of one after another.
@@ -34,6 +36,7 @@ export default async function ReportsPage({searchParams}: {searchParams: Promise
         teacher={ws.teacher_name}
         principal={settings.workspace.principalName ?? ''}
         generatedAt={new Date().toISOString()}
+        openStudent={z.uuid().safeParse(query.student).success ? query.student : undefined}
       />
     </WorkspaceShell>
   );

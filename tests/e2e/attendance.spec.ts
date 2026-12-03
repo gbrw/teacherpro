@@ -4,6 +4,8 @@ test.beforeEach(async ({page}) => {
   await page.goto('/demo/attendance');
 });
 test('a weekly sheet from Sunday to Thursday: one tap cycles ✓, ✗, ت, ع, ج and empty', async ({page}) => {
+  // The second week of every month lies wholly inside it, so its Sunday is always open whatever today is.
+  await page.getByRole('tablist', {name: 'أسابيع الشهر'}).getByRole('tab').nth(1).click();
   await expect(page.getByRole('heading', {name: 'الحضور والغياب', level: 1})).toBeVisible();
   const table = page.getByRole('table', {name: 'الحضور والغياب'});
   const heads = table.locator('thead th');
@@ -29,6 +31,8 @@ test('a weekly sheet from Sunday to Thursday: one tap cycles ✓, ✗, ت, ع, �
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
 });
 test('“all present” fills only the empty cells of a day', async ({page}) => {
+  // The second week of every month lies wholly inside it, so its Sunday is always open whatever today is.
+  await page.getByRole('tablist', {name: 'أسابيع الشهر'}).getByRole('tab').nth(1).click();
   const table = page.getByRole('table', {name: 'الحضور والغياب'});
   const first = table.locator('tbody tr').first().locator('td button').first();
   await first.click();

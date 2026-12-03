@@ -866,7 +866,7 @@ export function AdminManager({
                     <span className="min-w-0">
                       <span className="block whitespace-nowrap font-bold">{a.tabs[t]}</span>
                       <span
-                        className={`hidden text-xs lg:block ${current && !center && !platform ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}
+                        className={`hidden text-xs lg:block ${current && !center && !platform ? 'text-primary-foreground' : 'text-muted-foreground'}`}
                       >
                         {a.tabDescriptions[t]}
                       </span>
@@ -890,7 +890,7 @@ export function AdminManager({
                   <span className="min-w-0">
                     <span className="block whitespace-nowrap font-bold">{feedbackAr.admin.title}</span>
                     <span
-                      className={`hidden text-xs lg:block ${center && !platform ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}
+                      className={`hidden text-xs lg:block ${center && !platform ? 'text-primary-foreground' : 'text-muted-foreground'}`}
                     >
                       {feedbackAr.admin.description}
                     </span>
@@ -913,7 +913,7 @@ export function AdminManager({
                   <span className="min-w-0">
                     <span className="block whitespace-nowrap font-bold">{ar.platformAdmin.title}</span>
                     <span
-                      className={`hidden text-xs lg:block ${platform ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}
+                      className={`hidden text-xs lg:block ${platform ? 'text-primary-foreground' : 'text-muted-foreground'}`}
                     >
                       {ar.platformAdmin.description}
                     </span>

@@ -358,7 +358,7 @@ export default async function Home() {
             href={supportTelegram}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-full bg-[#229ED9]/10 px-4 py-2 text-sm font-bold text-[#1b7fae] hover:bg-[#229ED9]/20 dark:text-[#5ec2f0]"
+            className="inline-flex items-center gap-2 rounded-full bg-[#229ED9]/10 px-4 py-2 text-sm font-bold text-[#166b93] hover:bg-[#229ED9]/20 dark:text-[#5ec2f0]"
           >
             <TelegramIcon className="size-4" />
             {ar.support.footer}

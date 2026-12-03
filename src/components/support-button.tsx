@@ -19,7 +19,7 @@ export function SupportButton({desktopOnly = false}: {desktopOnly?: boolean}) {
       rel="noopener noreferrer"
       aria-label={ar.support.label}
       title={ar.support.label}
-      className={`fixed end-4 z-30 ${desktopOnly ? 'hidden lg:flex' : 'flex'} items-center gap-2 rounded-full bg-[#229ED9] p-3 text-white shadow-lg ring-4 ring-white/70 transition hover:scale-105 hover:bg-[#1c8cc2] focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-4 print:hidden dark:ring-black/30 bottom-6 lg:end-6`}
+      className={`fixed end-4 z-30 ${desktopOnly ? 'hidden lg:flex' : 'flex'} items-center gap-2 rounded-full bg-[#177aa9] p-3 text-white shadow-lg ring-4 ring-white/70 transition hover:scale-105 hover:bg-[#1c8cc2] focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-4 print:hidden dark:ring-black/30 bottom-6 lg:end-6`}
     >
       <TelegramIcon />
       <span className="hidden text-sm font-bold sm:inline">{ar.support.short}</span>

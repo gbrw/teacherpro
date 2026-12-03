@@ -9,6 +9,9 @@
   "services": [{"binding": "WORKER_SELF_REFERENCE", "service": "teacherpro"}],
   // next/image (src/app/page.tsx, src/components/screen-shot.tsx) is resized through Cloudflare Images.
   "images": {"binding": "IMAGES"},
+  // Workers cannot verify the Supabase pooler certificate, so the database is reached through Hyperdrive
+  // (configuration "masar-v1-db": teacherpro_app via the session pooler, query caching off). See src/server/db.ts.
+  "hyperdrive": [{"binding": "HYPERDRIVE", "id": "ca77874498bc423d9e874e6e83b6d8ff"}],
   // Keep the variables and secrets entered in the dashboard on every deploy.
   "keep_vars": true,
   // Public, non-secret runtime values. Secrets (DATABASE_URL, RATE_LIMIT_SECRET, AI and payment keys) are entered in
@@ -31,5 +34,7 @@
       "TRUSTED_IP_HEADER": "cf-connecting-ip",
     },
     "images": {"binding": "IMAGES"},
+    "hyperdrive": [{"binding": "HYPERDRIVE", "id": "ca77874498bc423d9e874e6e83b6d8ff"}],
+    "observability": {"enabled": true},
   },
 }

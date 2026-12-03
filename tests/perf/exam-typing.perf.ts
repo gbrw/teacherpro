@@ -33,8 +33,22 @@ function heavyExam() {
   const questions = Array.from({length: 12}, (_, q) =>
     node(`<b>السؤال ${q + 1}</b> حل المعادلة $x^2 + ${q}x - 4 = 0$ ثم بيّن الخطوات`, {
       marks: null,
-      ...(q === 2 ? {table: {rows: [['س', 'ص', 'ع'], ['1', '2', '3'], ['4', '5', '6']], header: true, caption: ''}} : {}),
-      ...(q === 4 ? {quote: {style: 'quran', text: 'قُلْ هُوَ اللَّهُ أَحَدٌ', source: 'سورة الإخلاص: 1', start: 1}} : {}),
+      ...(q === 2
+        ? {
+            table: {
+              rows: [
+                ['س', 'ص', 'ع'],
+                ['1', '2', '3'],
+                ['4', '5', '6'],
+              ],
+              header: true,
+              caption: '',
+            },
+          }
+        : {}),
+      ...(q === 4
+        ? {quote: {style: 'quran', text: 'قُلْ هُوَ اللَّهُ أَحَدٌ', source: 'سورة الإخلاص: 1', start: 1}}
+        : {}),
       ...(q === 6 ? {image: pixel} : {}),
       children: Array.from({length: 3}, (_, b) =>
         node(`فرع ${b + 1}: احسب $\\frac{${b + 1}}{${q + 2}} + \\sqrt{${b + 9}}$`, {

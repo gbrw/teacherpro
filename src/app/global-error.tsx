@@ -11,7 +11,16 @@ export default function GlobalError({reset}: {reset: () => void}) {
             <p style={{lineHeight: 1.8, fontSize: 14, color: '#5f5f66', margin: '20px 0'}}>{ar.errorDescription}</p>
             <button
               onClick={reset}
-              style={{minHeight: 44, padding: '0 20px', border: 0, borderRadius: 10, background: '#0066cc', color: '#fff', fontSize: 15, cursor: 'pointer'}}
+              style={{
+                minHeight: 44,
+                padding: '0 20px',
+                border: 0,
+                borderRadius: 10,
+                background: '#0066cc',
+                color: '#fff',
+                fontSize: 15,
+                cursor: 'pointer',
+              }}
             >
               {ar.retry}
             </button>

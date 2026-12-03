@@ -18,7 +18,8 @@ describe('keepDateOrder', () => {
     expect(keepDateOrder(once)).toBe(once);
   });
   it('leaves ranges without a year and ordinary text alone', () => {
-    for (const text of ['5-10', '٤٥–٥٠ درجة', 'الحصة 3 - 4', 'من 2026 - 5 أيام', '١٢:٣٠']) expect(keepDateOrder(text)).toBe(text);
+    for (const text of ['5-10', '٤٥–٥٠ درجة', 'الحصة 3 - 4', 'من 2026 - 5 أيام', '١٢:٣٠'])
+      expect(keepDateOrder(text)).toBe(text);
   });
 });
 

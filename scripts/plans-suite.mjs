@@ -94,7 +94,9 @@ export async function plansSuite(db) {
     assert.equal(e.features.ai, false);
     assert.equal(e.plan.planCode, 'trial');
     await reject("SELECT private.ai_take($1,'summary',NULL)", [wid], /AI_NOT_IN_PLAN/);
-    pass('a new account gets a 30-day trial of grades and exams without AI, and cannot start with more sections than the trial allows');
+    pass(
+      'a new account gets a 30-day trial of grades and exams without AI, and cannot start with more sections than the trial allows'
+    );
 
     // Twenty active sections at most in the trial; archived ones do not count.
     let ac = await academic();

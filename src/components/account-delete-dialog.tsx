@@ -60,10 +60,7 @@ export function AccountDeleteDialog({
       }}
     >
       <form className="space-y-4 p-6" onSubmit={submit}>
-        <h2
-          id="account-delete-title"
-          className="flex items-center gap-2 text-lg font-bold text-danger"
-        >
+        <h2 id="account-delete-title" className="flex items-center gap-2 text-lg font-bold text-danger">
           <Trash2 className="size-5" />
           {t.title}
         </h2>

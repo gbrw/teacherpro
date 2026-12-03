@@ -9,6 +9,7 @@ test.beforeEach(async ({page}) => {
 test('write the plan of a lesson in the day table and find it again', async ({page}, info) => {
   await expect(page.getByRole('heading', {name: 'دفتر الخطة', level: 1})).toBeVisible();
   const sunday = page.getByRole('region', {name: 'دفتر الخطة · الأحد'});
+  // Phones show each lesson as a card: the headings sit above each field instead of on top of the columns.
   for (const h of [
     'الأهداف السلوكية',
     'الوسائل التعليمية',
@@ -18,7 +19,6 @@ test('write the plan of a lesson in the day table and find it again', async ({pa
     'التقويم',
     'الواجب البيتي',
   ])
-    // Phones show each lesson as a card: the headings sit above each field instead of on top of the columns.
     if (info.project.name === 'mobile')
       await expect(sunday.getByLabel(`${h} · الأحد · الحصة 1`, {exact: true})).toBeVisible();
     else await expect(sunday.getByRole('columnheader', {name: h, exact: true})).toBeVisible();

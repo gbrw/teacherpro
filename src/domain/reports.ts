@@ -515,9 +515,10 @@ export function buildReport(s: ReportSnapshot, input: ReportOptions, generatedAt
     );
     // With no sessions in the period there is nothing to list, except a week's register: a blank sheet to fill by hand.
     const blankWeek = o.kind === 'attendance' && (Date.parse(o.to) - Date.parse(o.from)) / 86400000 <= 6;
-    const listed = !sessions.length && !blankWeek
-      ? []
-      : sortByName(selected.filter(e => roster.includes(e) || records.some(r => r.enrollmentId === e.id)));
+    const listed =
+      !sessions.length && !blankWeek
+        ? []
+        : sortByName(selected.filter(e => roster.includes(e) || records.some(r => r.enrollmentId === e.id)));
     // dd/mm/yy, like every date on the platform.
     const dateText = dayText;
     const wholeYear = o.from === year.startsOn && o.to === year.endsOn;

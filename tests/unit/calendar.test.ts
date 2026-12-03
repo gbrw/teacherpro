@@ -51,7 +51,14 @@ describe('periods per weekday', () => {
     expect(periodsOfDay({periods: 6}, 3)).toBe(6);
   });
   it('accepts seven counts from 0 to 12 only', () => {
-    const base = {workspaceId: crypto.randomUUID(), operationId: crypto.randomUUID(), action: 'days.save', weekdays: [0, 1, 2], periods: 5, baseVersion: 1};
+    const base = {
+      workspaceId: crypto.randomUUID(),
+      operationId: crypto.randomUUID(),
+      action: 'days.save',
+      weekdays: [0, 1, 2],
+      periods: 5,
+      baseVersion: 1,
+    };
     expect(commands.safeParse({...base, dayPeriods: [5, 0, 2, 0, 0, 0, 0]}).success).toBe(true);
     expect(commands.safeParse({...base, dayPeriods: [5, 0, 2]}).success).toBe(false);
     expect(commands.safeParse({...base, dayPeriods: [13, 0, 2, 0, 0, 0, 0]}).success).toBe(false);

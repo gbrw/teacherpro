@@ -10,7 +10,11 @@ import {z} from 'zod';
 import {WorkspaceShell} from '@/components/workspace-shell';
 import {ReportsManager} from '@/components/reports-manager';
 export const dynamic = 'force-dynamic';
-export default async function ReportsPage({searchParams}: {searchParams: Promise<{workspace?: string; student?: string}>}) {
+export default async function ReportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{workspace?: string; student?: string}>;
+}) {
   if (!readiness()) redirect('/setup');
   const u = await requireActor(),
     spaces = await listWorkspaceRefs(u.id);

@@ -166,10 +166,7 @@ export function QuizTaker({token, quiz}: {token: string; quiz: PublicQuiz}) {
         {quiz.instructions && <p className="whitespace-pre-line text-sm leading-7">{quiz.instructions}</p>}
       </header>
       {error && (
-        <p
-          role="alert"
-          className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger"
-        >
+        <p role="alert" className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger">
           {error}
         </p>
       )}

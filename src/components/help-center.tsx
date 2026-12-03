@@ -688,9 +688,7 @@ function ReportForm({api, from, done}: {api: FeedbackApi; from: string; done: (i
             </label>
           ))}
         </div>
-        {category === 'security' && (
-          <p className="text-xs leading-6 text-danger">{f.securityHint}</p>
-        )}
+        {category === 'security' && <p className="text-xs leading-6 text-danger">{f.securityHint}</p>}
       </fieldset>
       <label className="field">
         <span>{f.whatHappened}</span>

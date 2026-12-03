@@ -69,9 +69,7 @@ export function PricingTable({
               >
                 {p === 12 ? 'سنوي' : 'شهري'}
                 {saving > 0 && (
-                  <span
-                    className={`block text-[11px] font-normal ${months === p ? 'text-white/85' : 'text-success'}`}
-                  >
+                  <span className={`block text-[11px] font-normal ${months === p ? 'text-white/85' : 'text-success'}`}>
                     وفّر حتى {number(saving)}%
                   </span>
                 )}

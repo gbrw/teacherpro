@@ -7,9 +7,16 @@ import {dayText} from '@/lib/digits';
 const t = ar.offlineTimetable;
 // The weekly timetable from the copy on the device: the lessons of the day (or the next school day once today's are
 // over) and the week's grid. Read only: changing the timetable needs the internet.
-export function OfflineTimetable({calendar, academic, now}: {calendar?: CalendarSnapshot; academic: AcademicSnapshot; now: number}) {
-  if (!calendar?.slots.length)
-    return <p className="panel p-5 text-sm leading-7">{calendar ? t.empty : t.notSaved}</p>;
+export function OfflineTimetable({
+  calendar,
+  academic,
+  now,
+}: {
+  calendar?: CalendarSnapshot;
+  academic: AcademicSnapshot;
+  now: number;
+}) {
+  if (!calendar?.slots.length) return <p className="panel p-5 text-sm leading-7">{calendar ? t.empty : t.notSaved}</p>;
   const name = (id: string) => {
     const s = academic.sections.find(x => x.id === id);
     const c = academic.classes.find(x => x.id === s?.classId);
@@ -18,7 +25,11 @@ export function OfflineTimetable({calendar, academic, now}: {calendar?: Calendar
   const subject = (id: string | null) => (id ? (academic.subjects.find(x => x.id === id)?.name ?? '') : '');
   const plan = dayPlan(calendar, now);
   const title =
-    plan.when === 'today' ? ar.teacherDay.todayTitle : plan.when === 'tomorrow' ? ar.teacherDay.tomorrowTitle : ar.teacherDay.laterTitle(weekdayNames[plan.weekday]);
+    plan.when === 'today'
+      ? ar.teacherDay.todayTitle
+      : plan.when === 'tomorrow'
+        ? ar.teacherDay.tomorrowTitle
+        : ar.teacherDay.laterTitle(weekdayNames[plan.weekday]);
   const rows = Math.max(0, ...calendar.weekdays.map(d => periodsOn(calendar, d)));
   return (
     <div className="space-y-5">
@@ -29,7 +40,10 @@ export function OfflineTimetable({calendar, academic, now}: {calendar?: Calendar
         </h2>
         <ol className="space-y-2">
           {plan.lessons.map(l => (
-            <li key={l.id} className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-sm">
+            <li
+              key={l.id}
+              className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-sm"
+            >
               <span className="font-bold tabular-nums">{l.startsAt ?? ar.teacherDay.period(String(l.period))}</span>
               <span className="min-w-0 flex-1 truncate">{name(l.sectionId)}</span>
               <span className="truncate text-xs text-muted-foreground">{subject(l.subjectId)}</span>
@@ -60,7 +74,10 @@ export function OfflineTimetable({calendar, academic, now}: {calendar?: Calendar
                     {weekdayNames[d]}
                   </th>
                   {Array.from({length: rows}, (_, i) => {
-                    const slot = i < periodsOn(calendar, d) ? calendar.slots.find(s => s.weekday === d && s.period === i + 1) : undefined;
+                    const slot =
+                      i < periodsOn(calendar, d)
+                        ? calendar.slots.find(s => s.weekday === d && s.period === i + 1)
+                        : undefined;
                     return (
                       <td key={i} className="p-1 text-center align-top">
                         {slot ? (

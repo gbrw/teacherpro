@@ -136,18 +136,12 @@ export function PlanCatalogAdmin({canWrite, demo}: {canWrite: boolean; demo: boo
         <p className="mt-1 max-w-3xl text-sm leading-7 text-muted-foreground">{t.hint}</p>
       </div>
       {error && (
-        <p
-          role="alert"
-          className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger"
-        >
+        <p role="alert" className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger">
           {error}
         </p>
       )}
       {notice && (
-        <p
-          role="status"
-          className="rounded-xl border border-success/30 bg-success/8 p-3 text-sm text-success"
-        >
+        <p role="status" className="rounded-xl border border-success/30 bg-success/8 p-3 text-sm text-success">
           {notice}
         </p>
       )}
@@ -361,9 +355,7 @@ function TierEditor({
                 />
                 {t.offered} ({k === '1' ? t.monthly : t.yearly})
               </label>
-              {k === '12' && saving > 0 && (
-                <p className="text-xs text-success">{t.saving(saving)}</p>
-              )}
+              {k === '12' && saving > 0 && <p className="text-xs text-success">{t.saving(saving)}</p>}
             </div>
           ))}
           <label className="flex items-center gap-2 text-sm sm:col-span-2">

@@ -1,6 +1,16 @@
 import {useEffect, useState, useRef} from 'react';
 import {createRoot} from 'react-dom/client';
-import {BarChart3, CalendarCheck, CalendarDays, ClipboardList, FilePenLine, TriangleAlert, Users, Wifi, WifiOff} from 'lucide-react';
+import {
+  BarChart3,
+  CalendarCheck,
+  CalendarDays,
+  ClipboardList,
+  FilePenLine,
+  TriangleAlert,
+  Users,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
 import {
   localStore,
   bindActor,
@@ -325,10 +335,7 @@ function App() {
         </div>
         <p className="text-sm text-muted-foreground">{ar.offlineSimpleHint}</p>
         {current && now - Date.parse(current.savedAt) > staleDays * 86400000 && (
-          <p
-            role="status"
-            className="flex items-center gap-2 rounded-xl bg-warning/10 p-3 text-sm text-warning"
-          >
+          <p role="status" className="flex items-center gap-2 rounded-xl bg-warning/10 p-3 text-sm text-warning">
             <TriangleAlert className="size-4 shrink-0" />
             {ar.offlineStale(Math.floor((now - Date.parse(current.savedAt)) / 86400000))}
           </p>

@@ -7,9 +7,7 @@ export default async function DemoOnboarding() {
   if (!(await localDemoEnabled())) notFound();
   return (
     <main className="mx-auto max-w-3xl px-5 py-7">
-      <p className="mb-6 rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm leading-7">
-        {ar.demoNotice}
-      </p>
+      <p className="mb-6 rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm leading-7">{ar.demoNotice}</p>
       <h1 className="mb-8 text-3xl font-bold">{ar.onboarding}</h1>
       <OnboardingForm demo />
     </main>

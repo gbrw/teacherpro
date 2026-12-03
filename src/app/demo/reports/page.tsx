@@ -13,7 +13,12 @@ export default async function DemoReports({searchParams}: {searchParams: Promise
       name={state.grades.roster.academic.workspace.name}
       school={state.grades.roster.academic.workspace.schoolName}
     >
-      <ReportsManager demo initial={state} generatedAt={new Date().toISOString()} openStudent={(await searchParams).student} />
+      <ReportsManager
+        demo
+        initial={state}
+        generatedAt={new Date().toISOString()}
+        openStudent={(await searchParams).student}
+      />
     </WorkspaceShell>
   );
 }

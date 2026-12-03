@@ -102,7 +102,8 @@ export function StudentManager({
     : false;
   // Each student's enrollment this year, for the filters and the list (searched per student on every keystroke).
   const enrollmentOf = new Map<string, (typeof s.enrollments)[number]>();
-  for (const e of s.enrollments) if (e.yearId === yearId && !enrollmentOf.has(e.studentId)) enrollmentOf.set(e.studentId, e);
+  for (const e of s.enrollments)
+    if (e.yearId === yearId && !enrollmentOf.has(e.studentId)) enrollmentOf.set(e.studentId, e);
   // Alphabetical, like a paper register; exports follow the same order.
   const results = s.students
     .filter(st => {

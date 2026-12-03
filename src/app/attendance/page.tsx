@@ -7,7 +7,11 @@ import {calendarOrDefault} from '@/server/calendar';
 import {WorkspaceShell} from '@/components/workspace-shell';
 import {AttendanceSheet} from '@/components/attendance-sheet';
 export const dynamic = 'force-dynamic';
-export default async function AttendancePage({searchParams}: {searchParams: Promise<{workspace?: string; section?: string}>}) {
+export default async function AttendancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{workspace?: string; section?: string}>;
+}) {
   if (!readiness()) redirect('/setup');
   const u = await requireActor();
   const spaces = await listWorkspaceRefs(u.id);

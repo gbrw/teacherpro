@@ -31,9 +31,7 @@ export function FollowUpList({
           <UserRoundSearch className="size-5 text-warning" />
           {t.title}
           {list.length > 0 && (
-            <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs text-warning">
-              {list.length}
-            </span>
+            <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs text-warning">{list.length}</span>
           )}
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">{t.hint(absenceLimit)}</p>

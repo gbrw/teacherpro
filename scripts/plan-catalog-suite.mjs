@@ -133,7 +133,7 @@ export async function planCatalogSuite(db) {
       maxSections: 25,
       features: {...exams.features, advanced_analytics: false},
       limits: {...exams.limits, max_students: 2000},
-      periods: {'1': {price: 8000, published: true}, '12': {price: 70000, published: false}},
+      periods: {1: {price: 8000, published: true}, 12: {price: 70000, published: false}},
     });
     const saved = await save(change);
     assert.equal(saved.name, 'الامتحانات والدرجات');
@@ -169,13 +169,17 @@ export async function planCatalogSuite(db) {
     assert.equal(await one("SELECT private.plan_feature($1,'advanced_analytics') r", [wid]), false);
     assert.equal(await one('SELECT private.section_limit_of($1) r', [wid]), 25);
     const logs = (
-      await db.query("SELECT reason,metadata FROM platform_audit_logs WHERE action='plan.tier' AND operation_id=$1", [op])
+      await db.query("SELECT reason,metadata FROM platform_audit_logs WHERE action='plan.tier' AND operation_id=$1", [
+        op,
+      ])
     ).rows;
     assert.equal(logs.length, 1);
     assert.equal(logs[0].metadata.tier, 'exams');
     assert.equal(logs[0].metadata.before.maxSections, 20);
     assert.equal(logs[0].metadata.after.maxSections, 25);
-    pass('a save updates monthly and yearly together, reaches schools on the plan at once, is audited, and applies once');
+    pass(
+      'a save updates monthly and yearly together, reaches schools on the plan at once, is audited, and applies once'
+    );
 
     // A stale editor is refused.
     await as(operator);
@@ -188,13 +192,13 @@ export async function planCatalogSuite(db) {
     for (const bad of [
       cmd(fresh, {reason: 'قصير'.slice(0, 2)}),
       cmd(fresh, {maxSections: 0}),
-      cmd(fresh, {periods: {'1': {price: 0, published: true}, '12': {price: 1, published: true}}}),
-      cmd(fresh, {periods: {'1': {price: 8000, published: true}}}),
+      cmd(fresh, {periods: {1: {price: 0, published: true}, 12: {price: 1, published: true}}}),
+      cmd(fresh, {periods: {1: {price: 8000, published: true}}}),
       cmd(fresh, {features: {...fresh.features, unknown: true}}),
       cmd(fresh, {limits: {...fresh.limits, max_classes: 0}}),
       cmd(fresh, {name: 'الامتحانات · شهري'}),
       cmd(fresh, {tier: 'gold'}),
-      cmd(free, {periods: {'1': {price: 5000, published: true}}}),
+      cmd(free, {periods: {1: {price: 5000, published: true}}}),
     ])
       await reject(saveSql, [JSON.stringify(bad)], /INVALID_INPUT/);
     pass('bad values (no reason, zero sections or price, missing period, unknown feature, prices on FREE) are refused');

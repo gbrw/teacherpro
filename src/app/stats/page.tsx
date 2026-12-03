@@ -18,11 +18,7 @@ export default async function StatsPage({searchParams}: {searchParams: Promise<{
   const [initial, settings] = await Promise.all([getReports(u.id, ws.id), getSettings(u.id, ws.id)]);
   return (
     <WorkspaceShell workspaceId={ws.id} name={ws.name} school={ws.school_name}>
-      <StatsView
-        key={ws.id}
-        initial={initial}
-        teacher={settings.profile.fullName}
-      />
+      <StatsView key={ws.id} initial={initial} teacher={settings.profile.fullName} />
     </WorkspaceShell>
   );
 }

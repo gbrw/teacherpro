@@ -198,10 +198,7 @@ export function PlanBook({
         </div>
       </div>
       {error && (
-        <p
-          role="alert"
-          className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger"
-        >
+        <p role="alert" className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger">
           {error}
         </p>
       )}
@@ -381,7 +378,9 @@ function PlanRow({
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void commit();
       }}
     >
-      <td data-label={t.period} className={`${cell} plan-period w-12 text-center font-bold`}>{draft.period ?? '·'}</td>
+      <td data-label={t.period} className={`${cell} plan-period w-12 text-center font-bold`}>
+        {draft.period ?? '·'}
+      </td>
       <td data-label={t.section} className={`${cell} w-36`}>
         {row.fixed ? (
           sectionName(draft.sectionId)

@@ -206,18 +206,12 @@ export function TimetableManager({
         </button>
       </div>
       {error && (
-        <p
-          role="alert"
-          className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger"
-        >
+        <p role="alert" className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger">
           {error}
         </p>
       )}
       {notice && (
-        <p
-          role="status"
-          className="rounded-xl border border-success/30 bg-success/8 p-3 text-sm text-success"
-        >
+        <p role="status" className="rounded-xl border border-success/30 bg-success/8 p-3 text-sm text-success">
           {notice}
         </p>
       )}
@@ -291,9 +285,7 @@ export function TimetableManager({
             </tbody>
           </table>
         </div>
-        <p className="border-t border-border p-4 text-sm">
-          {t.load(load)}
-        </p>
+        <p className="border-t border-border p-4 text-sm">{t.load(load)}</p>
       </section>
       {draft && (
         <section aria-labelledby="slot-title" className="panel space-y-4 p-5">

@@ -119,18 +119,12 @@ export function PlatformAdmin({
   return (
     <div className="space-y-6">
       {error && (
-        <p
-          role="alert"
-          className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger"
-        >
+        <p role="alert" className="rounded-xl border border-danger/30 bg-danger/8 p-3 text-sm text-danger">
           {error}
         </p>
       )}
       {notice && (
-        <p
-          role="status"
-          className="rounded-xl border border-success/30 bg-success/8 p-3 text-sm text-success"
-        >
+        <p role="status" className="rounded-xl border border-success/30 bg-success/8 p-3 text-sm text-success">
           {notice}
         </p>
       )}

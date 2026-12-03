@@ -168,8 +168,7 @@ export function BillingManager({
                   {statusNames[effective ? e.status : ['active', 'trialing'].includes(e.status) ? 'expired' : e.status]}
                 </p>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  نهاية الفترة:{' '}
-                  <time>{instantText(e.endsAt)}</time>
+                  نهاية الفترة: <time>{instantText(e.endsAt)}</time>
                 </p>
               </>
             )}

@@ -1,12 +1,25 @@
 import 'server-only';
 import {Pool, type PoolClient} from 'pg';
+import {getCloudflareContext} from '@opennextjs/cloudflare';
 import {config} from './config';
 import {recordTransaction, recordIdleConnectionError} from './monitoring';
 let pool: Pool | undefined;
+// Workers only trust public certificate authorities, and the Supabase pooler presents its own, so on Cloudflare the
+// database is reached through the Hyperdrive binding, which holds the same teacherpro_app credentials. Elsewhere, or
+// without the binding, DATABASE_URL is used as before.
+function connectionString() {
+  if (perCall()) {
+    try {
+      const hyperdrive = (getCloudflareContext().env as {HYPERDRIVE?: {connectionString: string}}).HYPERDRIVE;
+      if (hyperdrive?.connectionString) return hyperdrive.connectionString;
+    } catch {}
+  }
+  return config().DATABASE_URL;
+}
 function newPool(max: number) {
   // Timeouts are set per transaction (below), not as startup parameters, so pooled Neon (PgBouncer) URLs work.
   const created = new Pool({
-    connectionString: config().DATABASE_URL,
+    connectionString: connectionString(),
     max,
     connectionTimeoutMillis: 10000,
     idleTimeoutMillis: 30000,

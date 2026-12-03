@@ -18,7 +18,7 @@ Settings ← Build:
 |---|---|
 | Build command | `pnpm run cf:build` |
 | Deploy command | `pnpm run cf:deploy` |
-| Non-production branch deploy command | `pnpm exec opennextjs-cloudflare upload` |
+| Previews Base ← Build command | `pnpm run cf:build` (Preview command يبقى `npx wrangler preview`) |
 | Root directory | `/` |
 
 **Build variables**، لأن Next.js يضمّنها في الملفات وقت البناء:

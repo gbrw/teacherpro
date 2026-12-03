@@ -16,4 +16,10 @@
     "TRUSTED_IP_HEADER": "cf-connecting-ip",
   },
   "observability": {"enabled": true},
+  // Branch builds ("wrangler preview") read their own settings. The self-reference service binding is not available
+  // there, so previews run without OpenNext cache revalidation (this app uses none).
+  "previews": {
+    "vars": {"TRUSTED_IP_HEADER": "cf-connecting-ip"},
+    "images": {"binding": "IMAGES"},
+  },
 }

@@ -11,7 +11,12 @@
   "images": {"binding": "IMAGES"},
   // Keep the variables and secrets entered in the dashboard on every deploy.
   "keep_vars": true,
+  // Public, non-secret runtime values. Secrets (DATABASE_URL, RATE_LIMIT_SECRET, AI and payment keys) are entered in
+  // the dashboard. The Build variables in the dashboard must carry the same NEXT_PUBLIC_* and APP_URL values.
   "vars": {
+    "APP_URL": "https://masar-iq.app",
+    "NEXT_PUBLIC_SUPABASE_URL": "https://mufmdgtlmqxpxogtljdh.supabase.co",
+    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_oIFsnftkJwu9mAz8y5DTqQ_g2hJSkbP",
     // Cloudflare sets and overwrites this header with the visitor's address (see src/lib/client-address.ts).
     "TRUSTED_IP_HEADER": "cf-connecting-ip",
   },
@@ -19,7 +24,12 @@
   // Branch builds ("wrangler preview") read their own settings. The self-reference service binding is not available
   // there, so previews run without OpenNext cache revalidation (this app uses none).
   "previews": {
-    "vars": {"TRUSTED_IP_HEADER": "cf-connecting-ip"},
+    "vars": {
+      "APP_URL": "https://cloudflare-opennext-teacherpro.gha22c1043.workers.dev",
+      "NEXT_PUBLIC_SUPABASE_URL": "https://mufmdgtlmqxpxogtljdh.supabase.co",
+      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_oIFsnftkJwu9mAz8y5DTqQ_g2hJSkbP",
+      "TRUSTED_IP_HEADER": "cf-connecting-ip",
+    },
     "images": {"binding": "IMAGES"},
   },
 }

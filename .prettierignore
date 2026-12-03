@@ -10,3 +10,5 @@ test-results/
 tmp/
 next-env.d.ts
 docs/email-templates/*.html
+.open-next/
+.wrangler/

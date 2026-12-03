@@ -5,6 +5,8 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   globalIgnores([
+    '.open-next/**',
+    '.wrangler/**',
     '.next/**',
     'next-env.d.ts',
     'test-results/**',

@@ -17,3 +17,9 @@ tmp/
 .env*
 .claude/
 apply-*.sql
+
+# Cloudflare (OpenNext)
+.open-next/
+.wrangler/
+.dev.vars*
+cloudflare-env.d.ts

@@ -3,18 +3,43 @@ import {Pool, type PoolClient} from 'pg';
 import {config} from './config';
 import {recordTransaction, recordIdleConnectionError} from './monitoring';
 let pool: Pool | undefined;
+function newPool(max: number) {
+  // Timeouts are set per transaction (below), not as startup parameters, so pooled Neon (PgBouncer) URLs work.
+  const created = new Pool({
+    connectionString: config().DATABASE_URL,
+    max,
+    connectionTimeoutMillis: 10000,
+    idleTimeoutMillis: 30000,
+  });
+  created.on('error', recordIdleConnectionError);
+  return created;
+}
 export function database() {
-  if (!pool) {
-    // Timeouts are set per transaction (below), not as startup parameters, so pooled Neon (PgBouncer) URLs work.
-    pool = new Pool({
-      connectionString: config().DATABASE_URL,
-      max: 5,
-      connectionTimeoutMillis: 10000,
-      idleTimeoutMillis: 30000,
-    });
-    pool.on('error', recordIdleConnectionError);
-  }
+  if (!pool) pool = newPool(5);
   return pool;
+}
+// Cloudflare Workers cannot use a socket that was opened while serving another request, so there each call gets its
+// own connection, closed before the call returns. Everywhere else the shared pool is reused.
+const perCall = () => typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
+export async function connect(): Promise<{client: PoolClient; done: (broken?: boolean) => Promise<void>}> {
+  if (!perCall()) {
+    const client = await database().connect();
+    return {client, done: async (broken = false) => client.release(broken)};
+  }
+  const own = newPool(1);
+  try {
+    const client = await own.connect();
+    return {
+      client,
+      done: async (broken = false) => {
+        client.release(broken);
+        await own.end().catch(() => {});
+      },
+    };
+  } catch (error) {
+    await own.end().catch(() => {});
+    throw error;
+  }
 }
 // A connection's role cannot change, so the check runs once per pooled connection instead of once per request.
 const verified = new WeakSet<PoolClient>();
@@ -27,7 +52,7 @@ export async function assertRuntime(client: PoolClient) {
   verified.add(client);
 }
 export async function transaction<T>(actorId: string, fn: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await database().connect();
+  const {client, done} = await connect();
   const started = performance.now();
   let begun = false;
   let failed = false;
@@ -60,6 +85,6 @@ export async function transaction<T>(actorId: string, fn: (client: PoolClient) =
     throw error;
   } finally {
     recordTransaction(performance.now() - started, failed);
-    client.release(broken);
+    await done(broken);
   }
 }

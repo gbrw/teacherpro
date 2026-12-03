@@ -2,7 +2,7 @@ import 'server-only';
 import {createHmac} from 'node:crypto';
 import {NextResponse} from 'next/server';
 import {config} from './config';
-import {database, assertRuntime} from './db';
+import {connect, assertRuntime} from './db';
 import {recordApiError} from './monitoring';
 import {clientAddress} from '@/lib/client-address';
 export function apiError(code: string, status: number) {
@@ -16,7 +16,7 @@ export function sameOrigin(request: Request) {
 export async function rateLimit(request: Request, action: string, grading = false) {
   const ip = clientAddress(request);
   const key = createHmac('sha256', config().RATE_LIMIT_SECRET).update(`${action}:${ip}`).digest('hex');
-  const client = await database().connect();
+  const {client, done} = await connect();
   try {
     await assertRuntime(client);
     const {rows} = await client.query<{allowed: boolean}>(
@@ -27,6 +27,6 @@ export async function rateLimit(request: Request, action: string, grading = fals
     );
     return rows[0].allowed;
   } finally {
-    client.release();
+    await done();
   }
 }

@@ -22,7 +22,10 @@
     "test:rls": "node --env-file=.env.local scripts/test-rls.mjs",
     "setup:check": "node scripts/check-setup.mjs",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:deploy": "opennextjs-cloudflare deploy",
+    "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "5.3.0",
@@ -38,7 +41,7 @@
     "katex": "0.18.2",
     "lucide-react": "1.52.0",
     "mammoth": "1.12.3",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "pdfjs-dist": "6.3.289",
     "pg": "8.23.1",
     "qrcode": "1.5.4",
@@ -52,6 +55,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
     "@electric-sql/pglite": "0.5.8",
+    "@opennextjs/cloudflare": "1.20.17",
     "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "4.3.3",
     "@types/node": "26.6.4",
@@ -61,11 +65,12 @@
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "fake-indexeddb": "6.2.5",
     "prettier": "3.6.2",
     "tailwindcss": "4.3.3",
     "typescript": "6.0.3",
-    "vitest": "5.0.3"
+    "vitest": "5.0.3",
+    "wrangler": "4.165.0"
   }
 }

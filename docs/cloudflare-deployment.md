@@ -48,3 +48,24 @@ Settings ← Build:
 - لم يُختبر التغليف محلياً، لأن Windows يرفض إنشاء symlink دون Developer Mode، ولا يوجد WSL أو Docker صالح. **أول بناء على Cloudflare هو أول اختبار للتغليف.** وقد يتجاوز حجم الـWorker حد الخطة المجانية، فيحتاج خطة Workers Paid.
 - أصبح كل طلب يفتح اتصالاً جديداً بقاعدة البيانات، فالزمن أعلى من Vercel. ‏Hyperdrive من Cloudflare يقلل ذلك لاحقاً، لكنه يربط المشروع بـCloudflare أكثر.
 - التغييرات المحفوظة على أجهزة المعلمين تحت الرابط القديم لا يراها الرابط الجديد.
+
+## قاعدة البيانات عبر Hyperdrive
+
+الـWorker لا يثق إلا بالجهات العامة لإصدار الشهادات، وpooler ‏Supabase يقدّم شهادة من جهة Supabase الخاصة، فيفشل الاتصال المباشر بـ`UnknownIssuer`. لذلك يمر الاتصال على Cloudflare عبر Hyperdrive:
+
+- الإعداد `masar-v1-db`: ‏`teacherpro_app` عبر session pooler (المنفذ 5432)، والتخزين المؤقت للاستعلامات **مطفأ**.
+- الربط `HYPERDRIVE` موجود في `wrangler.jsonc` للإنتاج وللمعاينات.
+- `src/server/db.ts` يأخذ الاتصال من `env.HYPERDRIVE` على Workers فقط. ‏`DATABASE_URL` يبقى مطلوباً كسر، ويُستعمل خارج Cloudflare.
+- عند تغيير كلمة `teacherpro_app` يجب تحديثها في Hyperdrive وفي `DATABASE_URL` معاً.
+
+## خطة التحويل إلى `masar-iq.app`
+
+قبل البدء: نجاح قبول المعاينة، وموافقة المالك.
+
+1. **أسرار الإنتاج** (Settings ← Runtime variables ← Production، نوع Secret، والحفظ بلا نشر): `DATABASE_URL` و`RATE_LIMIT_SECRET` ومفتاح الذكاء المستعمل. ‏Hyperdrive مشترك ولا يحتاج شيئاً جديداً.
+2. **الدمج**: `cloudflare/opennext` إلى `main`. يبني Cloudflare وينشر بـ`pnpm run cf:deploy`، فيحل التطبيق محل النسخة المؤقتة على `masar-iq.app` (النطاق مربوط أصلاً).
+3. **Supabase**: ‏Site URL ← `https://masar-iq.app`. ‏Redirect URLs الخاصة بـ`masar-iq.app` مضافة مسبقاً، وتبقى روابط Vercel مؤقتاً.
+4. **فحص سريع**: الصفحة الرئيسية 200، و`/dashboard` يحوّل إلى `/login`، وCSP بـnonce، والدخول والخروج بحساب الاختبار، وفتح لوحة التحكم، و`curl -I` يعرض HSTS. الشهادة من Cloudflare (SSL: Full).
+5. **المراقبة**: Workers ← teacherpro ← Observability (السجلات مفعّلة)، ولوحة Hyperdrive، وSupabase ← Logs.
+6. **التراجع**: Deployments ← النسخة المؤقتة السابقة ← Rollback، أو إرجاع `main` إلى `a42987a` ثم البناء. التراجع لا يعيد كلمة المرور القديمة. إن رجع Vercel يوماً فيحتاج `DATABASE_URL` الجديد قبل أن يعمل.
+7. **بعد الاستقرار**: إزالة روابط `masar-wine.vercel.app` من Supabase، وتفعيل التجديد التلقائي للنطاق، وإبلاغ المعلمين بالرابط الجديد مع تنبيه أن البيانات غير المزامنة على الرابط القديم تبقى في متصفحهم القديم.

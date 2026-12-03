@@ -16,7 +16,7 @@ function connectionString() {
   }
   return config().DATABASE_URL;
 }
-function newPool(max: number) {
+function newPool(max: number, closing?: {done: boolean}) {
   // Timeouts are set per transaction (below), not as startup parameters, so pooled Neon (PgBouncer) URLs work.
   const created = new Pool({
     connectionString: connectionString(),
@@ -24,7 +24,10 @@ function newPool(max: number) {
     connectionTimeoutMillis: 10000,
     idleTimeoutMillis: 30000,
   });
-  created.on('error', recordIdleConnectionError);
+  // A per-call pool that is being closed on purpose may report the socket closing; that is not a fault.
+  created.on('error', error => {
+    if (!closing?.done) recordIdleConnectionError(error);
+  });
   return created;
 }
 export function database() {
@@ -39,12 +42,14 @@ export async function connect(): Promise<{client: PoolClient; done: (broken?: bo
     const client = await database().connect();
     return {client, done: async (broken = false) => client.release(broken)};
   }
-  const own = newPool(1);
+  const closing = {done: false};
+  const own = newPool(1, closing);
   try {
     const client = await own.connect();
     return {
       client,
       done: async (broken = false) => {
+        closing.done = true;
         client.release(broken);
         await own.end().catch(() => {});
       },

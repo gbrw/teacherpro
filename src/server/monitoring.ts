@@ -23,9 +23,13 @@ export function recordTransaction(durationMs: number, failed: boolean) {
   state.totalTransactionMs += durationMs;
   state.maxTransactionMs = Math.max(state.maxTransactionMs, durationMs);
 }
-export function recordIdleConnectionError() {
+export function recordIdleConnectionError(error?: unknown) {
   state.idleConnectionErrors++;
-  console.error(JSON.stringify({event: 'database_idle_connection_error'}));
+  // The code only (for example ECONNRESET or 57P01), never the message, which can name hosts.
+  const code = (error as {code?: unknown} | undefined)?.code;
+  console.error(
+    JSON.stringify({event: 'database_idle_connection_error', code: typeof code === 'string' ? code : undefined})
+  );
 }
 export function monitoringSnapshot() {
   return {

@@ -27,9 +27,12 @@ Settings ← Build:
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
-**Variables and Secrets** للـWorker، وتُقرأ وقت التشغيل:
+انتبه: كل فرع معاينة يأخذ نسخة من إعدادات Previews Base عند أول بناء له، ولا يتحدث بعدها. لتغيير إعدادات فرع موجود ادخل إلى Overview ← الفرع ← Settings.
 
-- متغيرات عادية: `APP_URL` و`NEXT_PUBLIC_SUPABASE_URL` و`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` بنفس قيم البناء، و`AUTH_GOOGLE_ENABLED` و`AUTH_APPLE_ENABLED` و`PAYMENTS_MODE` وأسماء النماذج كما هي على Vercel.
+**متغيرات التشغيل**:
+
+- القيم العامة موجودة في `wrangler.jsonc`: ‏`APP_URL` و`NEXT_PUBLIC_SUPABASE_URL` و`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` و`TRUSTED_IP_HEADER`، للإنتاج تحت `vars` وللمعاينات تحت `previews.vars`. يجب أن تطابق متغيرات البناء.
+- `AUTH_GOOGLE_ENABLED` و`AUTH_APPLE_ENABLED` و`PAYMENTS_MODE` وأسماء النماذج اختيارية، وتُضاف من اللوحة عند الحاجة.
 - **Secret**: `DATABASE_URL`، وهو رابط `teacherpro_app` عبر pooler بالمنفذ 6543، بالإضافة إلى `RATE_LIMIT_SECRET` ومفاتيح AI و`WAYL_*`.
 - **لا تضف** `MIGRATION_DATABASE_URL` ولا `TEST_DATABASE_URL`، ولا `ENABLE_LOCAL_DEMO=true`.
 
